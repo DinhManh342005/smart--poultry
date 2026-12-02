@@ -1,0 +1,51 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.env
+.venv/
+.uv/
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+
+# Node / pnpm
+apps/web/node_modules/
+apps/web/.next/
+apps/android/.gradle/
+apps/android/build/
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/.electron/
+
+
+# Secrets / data
+.env
+.env.local
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+data/external/*
+!data/external/.gitkeep
+
+# Others
+**/target/
+**/build/
+**/.gradle/
+**/node_modules/
+**/dist/
+**/.mvn/wrapper/maven-wrapper.jar
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.mp4
+**/*.avi

@@ -1,0 +1,27 @@
+server:
+  port: ${BACKEND_PORT:8080}
+
+spring:
+  application:
+    name: smart-poultry-backend
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/smart_poultry}
+    username: ${SPRING_DATASOURCE_USERNAME:poultry_app}
+    password: ${SPRING_DATASOURCE_PASSWORD:change_me_local}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+logging:
+  level:
+    root: INFO
+    com.example.poultry: DEBUG

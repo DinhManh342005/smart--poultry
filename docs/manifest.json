@@ -1,0 +1,23 @@
+{
+  "project": "Smart Poultry Farm Monitoring and Management System with AI Integration",
+  "documentation_pack_version": "0.1.0",
+  "status": "Draft / Proposed",
+  "source_baseline": "Đặc tả tổng thể dự án – phiên bản 1.0",
+  "documents": [
+    "README.md",
+    "00_PROJECT_GUIDE.md",
+    "01_SRS_REQUIREMENTS.md",
+    "architecture/SYSTEM_ARCHITECTURE.md",
+    "architecture/DATA_ARCHITECTURE.md",
+    "specifications/backend/BACKEND_SPECIFICATION.md",
+    "specifications/ai/AI_SPECIFICATION.md",
+    "specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md",
+    "specifications/frontend/FRONTEND_SPECIFICATION.md",
+    "contracts/api/API_CONTRACT.md",
+    "quality/TEST_STRATEGY.md",
+    "operations/LOCAL_DEVELOPMENT.md",
+    "operations/IMPLEMENTATION_PLAN.md",
+    "decisions/OPEN_DECISIONS.md"
+  ],
+  "note": "Technical proposals and TBD items require project-owner approval before being treated as frozen contracts."
+}

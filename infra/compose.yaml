@@ -1,0 +1,75 @@
+name: smart-poultry
+
+# This docker-compose file defines the services required for the Smart Poultry application, including MySQL, backend, AI service, and web frontend. Each service is configured with necessary environment variables, ports, volumes, and health checks to ensure proper operation and inter-service communication.
+services:
+# MySQL service is configured with environment variables for database name, user, and passwords. It exposes port 3306 and uses a volume for data persistence. A health check is included to ensure the MySQL service is running properly.
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: smart_poultry
+      MYSQL_USER: poultry_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in infra/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in infra/.env}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+# Backend service is built from the backend directory and configured with environment variables for database connection and JWT secret. It exposes port 8080 and depends on the MySQL service being healthy before starting. A health check is included to verify the backend service is running properly.
+  backend:
+    image: smart-poultry-backend:latest
+    build:
+      context: ../services/backend
+    environment:
+      BACKEND_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/smart_poultry
+      SPRING_DATASOURCE_USERNAME: poultry_app
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in infra/.env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+# AI service is built from the AI directory and configured with an environment variable for its port. It exposes port 8000 and includes a health check to ensure the AI service is running properly.
+  ai:
+    image: smart-poultry-ai:latest
+    build:
+      context: ../services/ai
+    environment:
+      AI_SERVICE_PORT: 8000
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/internal/v1/health').status==200 else 1)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+# Web frontend service is built from the web directory and configured to expose port 5173. It depends on the backend service being started before it can run.
+  web:
+    image: smart-poultry-web:latest
+    build:
+      context: ../apps/web
+    ports:
+      - "${WEB_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_started
+
+# Volumes section defines a named volume for MySQL data persistence, ensuring that the database data is retained across container restarts and recreations.
+volumes:
+  mysql_data:

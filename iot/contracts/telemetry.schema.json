@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "deviceId",
+    "metric",
+    "value",
+    "unit",
+    "timestamp",
+    "dataOrigin"
+  ],
+  "properties": {
+    "deviceId": {
+      "type": "string"
+    },
+    "houseId": {
+      "type": "string"
+    },
+    "metric": {
+      "type": "string"
+    },
+    "value": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "MISSING"
+      ]
+    },
+    "dataOrigin": {
+      "enum": [
+        "SIMULATED",
+        "REAL_OBSERVATION"
+      ]
+    }
+  }
+}

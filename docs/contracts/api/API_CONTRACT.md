@@ -1,0 +1,446 @@
+# DOC-07 — API Contract
+
+## 1. General conventions
+
+- Base path: `/api/v1`.
+- Content type: `application/json; charset=utf-8`.
+- Authentication: Bearer access token for user endpoints; device authentication mechanism is `TBD`.
+- Timestamp: ISO-8601 with timezone; server stores UTC.
+- Pagination: `page` (0-based), `size`, `sort`.
+- IDs are opaque to clients.
+- All request/response examples are illustrative until marked Approved.
+
+## 2. Standard response
+
+Success:
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {"requestId": "req-123"},
+  "error": null
+}
+```
+
+Failure:
+```json
+{
+  "success": false,
+  "data": null,
+  "meta": {"requestId": "req-123"},
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "details": []
+  }
+}
+```
+
+## 3. Endpoint catalogue
+
+### Identity
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/login` | Login |
+| POST | `/auth/logout` | Logout |
+| GET | `/users/me` | Current profile |
+| PATCH | `/users/me` | Update own profile |
+| GET | `/admin/users` | List users |
+| POST | `/admin/users` | Create user |
+| PATCH | `/admin/users/{userId}` | Update user |
+| PATCH | `/admin/users/{userId}/status` | Lock/unlock |
+
+### Farm / House
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/farms` | List farms |
+| POST | `/farms` | Create farm |
+| GET | `/farms/{farmId}` | Farm detail |
+| PATCH | `/farms/{farmId}` | Update farm |
+| GET | `/houses` | List/filter houses |
+| POST | `/houses` | Create house |
+| GET | `/houses/{houseId}` | House detail |
+| PATCH | `/houses/{houseId}` | Update house |
+| GET | `/houses/{houseId}/overview` | House summary |
+
+### Flock
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/flocks` | List/filter flocks |
+| POST | `/flocks` | Create flock |
+| GET | `/flocks/{flockId}` | Flock detail |
+| PATCH | `/flocks/{flockId}` | Update flock |
+| POST | `/flocks/{flockId}/daily-records` | Add daily record |
+| GET | `/flocks/{flockId}/daily-records` | Query timeline |
+| POST | `/flocks/{flockId}/events` | Add flock event |
+| POST | `/flocks/{flockId}/complete` | Complete flock |
+
+### Care
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/feed-types` | Feed catalogue |
+| GET/POST | `/flocks/{flockId}/feed-records` | Feed records |
+| GET/POST | `/flocks/{flockId}/water-records` | Water records |
+| GET/POST | `/flocks/{flockId}/care-schedules` | Care schedules |
+| POST | `/care-schedules/{scheduleId}/records` | Record completion |
+| GET | `/flocks/{flockId}/care-records` | Care history |
+
+### IoT
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/iot/telemetry` | Ingest telemetry |
+| GET | `/houses/{houseId}/sensors/latest` | Latest readings |
+| GET | `/houses/{houseId}/sensors/history` | Historical readings |
+| GET | `/devices` | List devices |
+| POST | `/devices` | Register device |
+| GET | `/devices/{deviceId}` | Device detail/status |
+
+### Media / AI
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/media` | Upload media |
+| GET | `/media` | List media |
+| GET | `/media/{mediaId}` | Media metadata |
+| POST | `/media/{mediaId}/analysis-jobs` | Create analysis job |
+| GET | `/analysis-jobs/{jobId}` | Job status |
+| GET | `/analysis-jobs/{jobId}/result` | Analysis result |
+| POST | `/ai/anomaly-analysis` | Optional on-demand analysis |
+| POST | `/ai/forecast` | Optional on-demand forecast |
+
+### Alert
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/alerts` | List/filter alerts |
+| GET | `/alerts/{alertId}` | Alert detail |
+| POST | `/alerts/{alertId}/acknowledge` | Acknowledge |
+| POST | `/alerts/{alertId}/status` | Update processing state |
+
+### Control
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/houses/{houseId}/control-mode` | Current mode |
+| PUT | `/houses/{houseId}/control-mode` | Change mode |
+| GET | `/houses/{houseId}/control-policies` | List policies |
+| PUT | `/houses/{houseId}/control-policies/{policyId}` | Update policy |
+| POST | `/devices/{deviceId}/commands` | Request command |
+| GET | `/devices/{deviceId}/commands` | Command history |
+| POST | `/recommendations/{recommendationId}/accept` | Accept AI suggestion |
+| POST | `/recommendations/{recommendationId}/reject` | Reject AI suggestion |
+
+### Reporting
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/dashboard/summary` | Dashboard |
+| GET | `/reports/flocks/{flockId}` | Flock report |
+| GET | `/reports/houses/{houseId}/environment` | Environment report |
+| GET | `/reports/control-history` | Control history |
+
+## 4. Inter-service AI contract
+
+Backend → AI Service:
+- `POST /internal/v1/vision/detect`
+- `POST /internal/v1/timeseries/anomaly`
+- `POST /internal/v1/timeseries/forecast`
+- `POST /internal/v1/risk/evaluate`
+
+AI Service responses must include:
+- `requestId`
+- `taskType`
+- `modelName`
+- `modelVersion`
+- `generatedAt`
+- `resultSchemaVersion`
+- structured `result`
+- structured `warnings`/`limitations`
+
+Exact Pydantic schemas and OpenAPI definitions must be added before parallel implementation of BE and AI. This document currently provides the endpoint inventory, not the final field-by-field contract.
+
+## 5. Idempotency and retry
+
+- Telemetry ingestion uses `messageId` or idempotency key.
+- Device command creation uses idempotency key.
+- Job creation should prevent duplicate job creation on client retry where appropriate.
+- Retry policy must distinguish transient failures from invalid input.
+- Never retry actuator command blindly without checking command status/idempotency.
+
+## 6. API completion checklist
+
+For every endpoint, add:
+- Purpose and requirement IDs.
+- Auth requirement and permission.
+- Path/query parameters.
+- Request schema and validation.
+- Success response schema.
+- Error codes/statuses.
+- Pagination/filter behavior.
+- Idempotency/retry semantics.
+- Example request/response.
+- Contract tests or OpenAPI definition.
+
+## Chi tiết bổ sung — Request/Response chi tiết
+
+Tất cả timestamp dùng ISO-8601 có múi giờ, backend lưu UTC. Base path: `/api/v1`.
+
+### Envelope chuẩn (áp dụng mọi endpoint)
+
+**Thành công:**
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": { "requestId": "req-123", "timestamp": "2026-12-02T10:00:00Z" },
+  "error": null
+}
+```
+
+**Thất bại:**
+```json
+{
+  "success": false,
+  "data": null,
+  "meta": { "requestId": "req-123", "timestamp": "2026-12-02T10:00:00Z" },
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "details": [ { "field": "email", "issue": "invalid format" } ]
+  }
+}
+```
+
+Mã lỗi chuẩn: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `RESOURCE_CONFLICT`, `BUSINESS_RULE_VIOLATION`, `DEVICE_UNAVAILABLE`, `AI_SERVICE_UNAVAILABLE`, `AI_RESPONSE_INVALID`, `INTERNAL_ERROR`. Không dùng HTTP 200 cho lỗi nghiệp vụ.
+
+### Identity
+
+**POST /auth/login**
+Request:
+```json
+{ "username": "string", "password": "string" }
+```
+Response data:
+```json
+{ "accessToken": "string", "refreshToken": "string", "expiresIn": 3600, "user": { "id": "...", "username": "...", "roles": ["ADMIN"] } }
+```
+
+**POST /auth/logout**
+Request: `{ "refreshToken": "string" }`. Response data: `{}`.
+
+**GET /users/me**
+Response data: `{ "id": "...", "username": "...", "email": "...", "roles": [...], "houseAssignments": [...] }`.
+
+**PATCH /users/me**
+Request: các trường có thể cập nhật (email, fullName...). Response data: user đã cập nhật.
+
+**Admin: GET/POST /admin/users, PATCH /admin/users/{userId}, PATCH /admin/users/{userId}/status**
+Response data: danh sách/chi tiết user; status lock/unlock.
+
+### Farm / House
+
+**GET /farms** — params: page, size, sort, name, status.
+Response data: `{ content: [...], totalElements, totalPages, page, size }`.
+Item farm: `{ id, code, name, address, status, createdAt, updatedAt }`.
+
+**POST /farms**
+Request: `{ code, name, address?, status? }`. Response: farm đã tạo.
+
+**GET /farms/{farmId}**
+Response: chi tiết farm.
+
+**PATCH /farms/{farmId}**
+Request: các trường cho phép cập nhật.
+
+**GET /houses** — params: page, size, farmId, status.
+Response: danh sách house kèm farm.
+
+**POST /houses**
+Request: `{ farmId, code, name, capacity, status }`. Response: house đã tạo.
+
+**GET /houses/{houseId}**
+Response: chi tiết house.
+
+**PATCH /houses/{houseId}**
+
+**GET /houses/{houseId}/overview**
+Response: `{ house, deviceCount, flockCount, openAlertCount, latestSensors: [...] }`.
+
+### Flock
+
+**GET /flocks** — params: page, size, houseId, status, breedType.
+Response: danh sách flock.
+
+**POST /flocks**
+Request: `{ houseId, code, breedType?, startDate, initialCount, sourceType }`. Response: flock đã tạo.
+
+**GET /flocks/{flockId}**
+Response: chi tiết flock kèm tuổi đàn, giai đoạn phát triển.
+
+**PATCH /flocks/{flockId}**
+
+**POST /flocks/{flockId}/daily-records**
+Request: `{ recordDate, currentCount, averageWeight?, feedAmount?, waterAmount?, sourceType, notes? }`. Response: bản ghi đã tạo.
+
+**GET /flocks/{flockId}/daily-records** — params: from, to.
+Response: timeline theo ngày.
+
+**POST /flocks/{flockId}/events**
+Request: `{ eventType, quantity, occurredAt, reason?, sourceType }`. Response: event đã tạo.
+
+**POST /flocks/{flockId}/complete**
+Response: flock đã đóng.
+
+### Care
+
+**GET/POST /feed-types**
+Item: `{ id, name, description?, unit }`.
+
+**GET/POST /flocks/{flockId}/feed-records**
+Request: `{ recordDate, amount, unit, feedTypeId }`. Response: bản ghi đã tạo.
+
+**GET/POST /flocks/{flockId}/water-records**
+Request: `{ recordDate, amount, unit }`.
+
+**GET/POST /flocks/{flockId}/care-schedules**
+Request: `{ title, type, scheduledAt, assignee?, description? }`.
+
+**POST /care-schedules/{scheduleId}/records**
+Request: `{ completedAt, result, note? }`. Response: completion record.
+
+**GET /flocks/{flockId}/care-records**
+
+### IoT
+
+**POST /iot/telemetry**
+Request (một đợt có thể chứa nhiều readings):
+```json
+{
+  "deviceId": "string",
+  "houseId": "string",
+  "messageId": "unique-message-id",
+  "measuredAt": "2026-12-01T10:15:00Z",
+  "sourceType": "SIMULATED",
+  "readings": [
+    { "metric": "TEMPERATURE", "value": 29.4, "unit": "Cel" },
+    { "metric": "HUMIDITY", "value": 68.0, "unit": "%" }
+  ]
+}
+```
+Response data: `{ accepted: true, messageId, storedCount }`. Duplicate `messageId` → không lưu lần thứ hai.
+
+**GET /houses/{houseId}/sensors/latest**
+Response: `{ houseId, sensors: [ { deviceId, metric, value, unit, measuredAt, receivedAt, qualityStatus } ] }`.
+
+**GET /houses/{houseId}/sensors/history** — params: metric, from, to, page.
+Response: danh sách readings theo thời gian.
+
+**GET /devices**
+Response: danh sách thiết bị kèm trạng thái.
+
+**POST /devices**
+Request: `{ houseId, deviceCode, deviceType, protocol?, configuration? }`.
+
+**GET /devices/{deviceId}**
+Response: chi tiết thiết bị, trạng thái kết nối, lastSeen.
+
+### Media / AI
+
+**POST /media** — multipart upload.
+Request fields: file, houseId?, flockId?, sourceType, sourceDataset?.
+Response data: `{ id, storageKey, mediaType, fileSize, sourceType, createdAt }`.
+
+**GET /media** — params: houseId, flockId, mediaType, sourceType.
+Response: danh sách media metadata.
+
+**GET /media/{mediaId}**
+Response: metadata chi tiết.
+
+**POST /media/{mediaId}/analysis-jobs**
+Request: `{ taskType, modelName?, modelVersion?, parameters? }`.
+Response data: `{ jobId, status, taskType, createdAt }`.
+
+**GET /analysis-jobs/{jobId}**
+Response: `{ id, taskType, status, modelName, modelVersion, startedAt, completedAt, error? }`.
+
+**GET /analysis-jobs/{jobId}/result**
+Response: `{ jobId, resultSchemaVersion, result, artifactStorageKey?, createdAt }`.
+
+**POST /ai/anomaly-analysis**
+Request: `{ houseId, from, to, metrics[] }`.
+Response: `{ anomalyScore, flags[], evidence[], modelName, modelVersion, generatedAt }`.
+
+**POST /ai/forecast**
+Request: `{ houseId, metric, horizonMinutes, historyMinutes? }`.
+Response: `{ targetTime, horizonSeconds, value, uncertainty?, modelName, modelVersion, generatedAt }`.
+
+### Inter-service AI (Backend → AI Service)
+
+Base path nội bộ: `/internal/v1`.
+
+**POST /internal/v1/vision/detect**
+Request: `{ jobId, mediaUrl, samplingPolicy?, confidenceThreshold? }`.
+Response: `{ requestId, taskType: "DETECTION", modelName, modelVersion, generatedAt, resultSchemaVersion, result: { detections: [ { frameIndex, timestampMs, classId, className, confidence, bbox: [x,y,w,h], imageWidth, imageHeight } ], sampledFrameStats, countPerFrame }, warnings }`.
+
+**POST /internal/v1/timeseries/anomaly**
+Request: `{ houseId, series: [ { measuredAt, value } ], modelName? }`.
+Response: `{ requestId, taskType: "ANOMALY", anomalyScore, flags[], evaluatedWindow, evidence, modelName, modelVersion, generatedAt }`.
+
+**POST /internal/v1/timeseries/forecast**
+Request: `{ houseId, metric, horizonMinutes, history: [ { measuredAt, value } ] }`.
+Response: `{ requestId, taskType: "FORECAST", targetTime, horizonSeconds, value, uncertainty?, modelName, modelVersion, generatedAt }`.
+
+**POST /internal/v1/risk/evaluate**
+Request: `{ houseId, sensorValues[], forecasts[], regionObservations[] }`.
+Response: `{ requestId, taskType: "RISK", level: "NORMAL/ATTENTION/PRIORITY_CHECK", evidence[], recommendations: [ { actionCode, targetType, targetId, reason, validUntil, requiresHumanApproval, safetyConstraints[] } ] }`.
+
+### Alert
+
+**GET /alerts** — params: status, severity, houseId, from, to, page.
+Response: danh sách alert.
+
+**GET /alerts/{alertId}**
+Response: chi tiết alert kèm evidence.
+
+**POST /alerts/{alertId}/acknowledge**
+Request: `{ actorId? }`. Response: alert đã cập nhật.
+
+**POST /alerts/{alertId}/status**
+Request: `{ status: "IN_PROGRESS/RESOLVED/DISMISSED", actorId? }`.
+
+### Control
+
+**GET /houses/{houseId}/control-mode**
+Response: `{ houseId, mode: "MANUAL/AI_ASSISTED/AUTOMATIC", policyId?, enabled }`.
+
+**PUT /houses/{houseId}/control-mode**
+Request: `{ mode, actorId }`. Response: mode đã thay đổi.
+
+**GET /houses/{houseId}/control-policies**
+Response: danh sách policy phiên bản.
+
+**PUT /houses/{houseId}/control-policies/{policyId}**
+Request: policy JSON (xem ví dụ trong DOC-05). Response: policy đã cập nhật.
+
+**POST /devices/{deviceId}/commands**
+Request: `{ commandType, desiredState, sourceMode, idempotencyKey, actorId? }`.
+Response: `{ commandId, status, issuedAt }`.
+
+**GET /devices/{deviceId}/commands**
+Response: lịch sử lệnh.
+
+**POST /recommendations/{recommendationId}/accept**
+Response: lệnh điều khiển đã sinh từ recommendation (nếu chấp nhận).
+
+**POST /recommendations/{recommendationId}/reject**
+Response: recommendation đã bị từ chối, không sinh lệnh.
+
+### Reporting
+
+**GET /dashboard/summary**
+Response: `{ farms[], houses[], openAlerts[], latestSensors[], latestAI[] }`.
+
+**GET /reports/flocks/{flockId}**
+Response: timeline flock, care records, events.
+
+**GET /reports/houses/{houseId}/environment**
+Response: biến thiên nhiệt độ, độ ẩm theo khoảng thời gian.
+
+**GET /reports/control-history**
+Response: lịch sử lệnh và quyết định điều khiển.
