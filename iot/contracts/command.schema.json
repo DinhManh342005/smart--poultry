@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-poultry.local/contracts/command.schema.json",
+  "title": "Actuator command",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandId", "deviceId", "command", "issuedAt", "expiresAt", "source"],
+  "properties": {
+    "commandId": {
+      "type": "string",
+      "description": "Idempotency key. Device must reject a repeated commandId."
+    },
+    "deviceId": {
+      "type": "string"
+    },
+    "houseId": {
+      "type": "string"
+    },
+    "command": {
+      "enum": ["ON", "OFF", "SET_LEVEL", "OPEN", "CLOSE"]
+    },
+    "level": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Required when command is SET_LEVEL."
+    },
+    "issuedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Device must reject the command after this time."
+    },
+    "source": {
+      "enum": ["MANUAL", "AI_ASSISTED", "AUTOMATIC", "FAILSAFE"]
+    },
+    "policyVersion": {
+      "type": "string",
+      "description": "Required when source is AUTOMATIC."
+    },
+    "safetyConstraints": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "command": { "const": "SET_LEVEL" } },
+        "required": ["command"]
+      },
+      "then": { "required": ["level"] }
+    },
+    {
+      "if": {
+        "properties": { "source": { "const": "AUTOMATIC" } },
+        "required": ["source"]
+      },
+      "then": { "required": ["policyVersion"] }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-poultry.local/contracts/ack.schema.json",
+  "title": "Command acknowledgement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandId", "deviceId", "status", "acknowledgedAt"],
+  "properties": {
+    "commandId": {
+      "type": "string"
+    },
+    "deviceId": {
+      "type": "string"
+    },
+    "status": {
+      "enum": ["ACCEPTED", "APPLIED", "REJECTED", "FAILED", "EXPIRED"]
+    },
+    "reason": {
+      "type": "string",
+      "description": "Human-readable reason. Required for REJECTED, FAILED and EXPIRED."
+    },
+    "acknowledgedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observedState": {
+      "enum": ["ON", "OFF", "UNKNOWN"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "enum": ["REJECTED", "FAILED", "EXPIRED"] } },
+        "required": ["status"]
+      },
+      "then": { "required": ["reason"] }
+    }
+  ]
+}

@@ -91,7 +91,7 @@ smart-poultry/
 │   │   ├── SYSTEM_ARCHITECTURE.md
 │   │   └── DATA_ARCHITECTURE.md
 │   │
-│   ├── specifications/         # Đặc tả từng thành phần
+│   ├── specifications/         # Đặc tả từng thành phần (kèm quy ước lập trình)
 │   │   ├── backend/
 │   │   ├── ai/
 │   │   ├── frontend/
@@ -107,44 +107,45 @@ smart-poultry/
 │   │   └── data-dictionary/
 │   │
 │   ├── quality/                # Kiểm thử và nghiệm thu
-│   ├── operations/              # Cài đặt, chạy, triển khai
-│   └── decisions/               # Lịch sử quyết định kiến trúc (ADR)
+│   ├── operations/             # Cài đặt, chạy, triển khai
+│   └── decisions/              # Lịch sử quyết định kiến trúc (ADR)
 │
 ├── apps/                       # Các ứng dụng giao diện
 │   ├── web/
-│   ├── android/
-│   └── desktop/
+│   ├── android/                # (kế hoạch, chưa có trong repo)
+│   └── desktop/                # (kế hoạch, chưa có trong repo)
 │
 ├── services/                   # Các service xử lý nghiệp vụ
 │   ├── backend/                # Spring Boot + Maven
 │   │   ├── pom.xml
 │   │   ├── mvnw
 │   │   ├── mvnw.cmd
-│   │   └── src/
-│   │       ├── main/
-│   │       │   ├── java/
-│   │       │   └── resources/
-│   │       └── test/
+│   │   ├── src/
+│   │   │   ├── main/
+│   │   │   │   ├── java/
+│   │   │   │   └── resources/
+│   │   │   └── test/
+│   │   └── config/             # checkstyle, editorconfig (kế hoạch)
 │   │
-│   └── ai/                     # Python + FastAPI
+│   └── ai/                     # Python + FastAPI (uv)
 │       ├── pyproject.toml
 │       ├── uv.lock
-│       ├── src/
-│       │   └── poultry_ai/
-│       │       ├── api/
-│       │       ├── models/
-│       │       ├── inference/
-│       │       ├── training/
-│       │       ├── preprocessing/
-│       │       └── evaluation/
+│       ├── app/
+│       │   ├── api/
+│       │   ├── schemas/
+│       │   ├── services/
+│       │   ├── pipelines/
+│       │   ├── models/
+│       │   ├── evaluation/
+│       │   └── core/
 │       └── tests/
 │
 ├── iot/                        # ESP32, Wokwi, giao thức IoT
-│   ├── firmware/
-│   ├── simulator/
-│   └── contracts/
+│   ├── firmware/               # (PlatformIO + C++ skeleton, chưa compile trên host)
+│   ├── simulator/              # (Wokwi diagram/toml, các kịch bản JSON)
+│   └── contracts/              # telemetry, command, ack schema JSON
 │
-├── data/                       # Quản lý dữ liệu AI
+├── data/                       # Quản lý dữ liệu AI (hiện chưa có thư mục thực)
 │   ├── manifests/
 │   ├── raw/
 │   ├── processed/
@@ -153,15 +154,14 @@ smart-poultry/
 │
 ├── infra/                      # Hạ tầng và môi trường chạy
 │   ├── compose.yaml
-│   ├── Dockerfiles/
-│   ├── database/
-│   └── monitoring/
+│   ├── .env.example
+│   └── (Dockerfiles ở mỗi service, chưa tách thư mục chung)
 │
 ├── scripts/                    # Script hỗ trợ toàn dự án
 │
 └── .github/                    # Quy trình làm việc trên GitHub
-    ├── workflows/              # CI/CD
-    ├── ISSUE_TEMPLATE/
+    ├── workflows/              # (kế hoạch)
+    ├── ISSUE_TEMPLATE/         # (kế hoạch)
     └── pull_request_template.md
 ```
 

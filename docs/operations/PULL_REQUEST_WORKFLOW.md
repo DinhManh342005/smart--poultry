@@ -30,7 +30,7 @@ git push origin <tên-nhánh>
 
 1. Push nhánh lên remote (lệnh trên đã làm).
 2. Vào GitHub/GitLab, mở PR nhắm vào `main`.
-3. Điền mẫu PR (xem `.github/pull_request_template.md`).
+3. Điền mẫu PR (xem [pull_request_template.md](../../.github/pull_request_template.md)).
 4. Gắn nhãn (ví dụ: `backend`, `web`, `ai`, `iot`, `docs`).
 5. Gán 1 người trong nhóm làm reviewer.
 
@@ -70,7 +70,7 @@ Reviewer comment trên PR, người tạo sửa xong rồi duyệt merge.
 
 ## 📝 5. Cập nhật task sau merge
 
-Cập nhật trạng thái task trong `IMPLEMENTATION_PLAN.md`:
+Cập nhật trạng thái task trong [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
 
 | Task ID | Status | PR link | Test result |
 |---------|--------|---------|-------------|

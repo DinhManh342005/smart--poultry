@@ -1,11 +1,11 @@
-.PHONY: help up down logs ps build-images infra-up infra-down backend-run backend-lint backend-test backend-build ai-run ai-lint ai-format ai-test web-run web-lint web-format web-test lint format test build
+.PHONY: help up down logs ps build-images infra-up infra-down backend-run backend-lint backend-format backend-test backend-build ai-run ai-lint ai-format ai-test web-run web-lint web-format web-test lint format test build
 
 help:
 	@echo "== Full Docker stack =="
 	@echo "up | down | logs | ps | build-images"
 	@echo "== Local dev (per service) =="
 	@echo "infra-up | infra-down"
-	@echo "backend-run | backend-lint | backend-test | backend-build"
+	@echo "backend-run | backend-lint | backend-format | backend-test | backend-build"
 	@echo "ai-run | ai-lint | ai-format | ai-test"
 	@echo "web-run | web-lint | web-format | web-test"
 	@echo "== Aggregate =="
@@ -42,6 +42,9 @@ backend-run:
 backend-lint:
 	cd services/backend && ./mvnw -q -B validate
 
+backend-format:
+	cd services/backend && ./mvnw -q -B spring-javaformat:apply
+
 backend-test:
 	cd services/backend && ./mvnw -B test
 
@@ -74,7 +77,7 @@ web-test:
 
 lint: backend-lint ai-lint web-lint
 
-format: ai-format web-format
+format: backend-format ai-format web-format
 
 test: backend-test ai-test web-test
 

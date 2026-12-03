@@ -1,0 +1,23 @@
+{
+  "scenarioId": "normal",
+  "description": "Stable temperature and humidity within valid range; no actuator commands.",
+  "dataOrigin": "SIMULATED",
+  "durationSeconds": 300,
+  "readings": [
+    {
+      "metric": "TEMPERATURE",
+      "behavior": "constant",
+      "unit": "Cel",
+      "value": 28.5,
+      "intervalSeconds": 5
+    },
+    {
+      "metric": "HUMIDITY",
+      "behavior": "constant",
+      "unit": "%",
+      "value": 65.0,
+      "intervalSeconds": 5
+    }
+  ],
+  "commands": []
+}

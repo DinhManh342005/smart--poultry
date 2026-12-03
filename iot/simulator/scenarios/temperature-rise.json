@@ -1,0 +1,24 @@
+{
+  "scenarioId": "temperature-rise",
+  "description": "Temperature rises gradually past the configured upper threshold to exercise a warning/control path.",
+  "dataOrigin": "SIMULATED",
+  "durationSeconds": 600,
+  "readings": [
+    {
+      "metric": "TEMPERATURE",
+      "behavior": "linear",
+      "unit": "Cel",
+      "startValue": 26.0,
+      "endValue": 36.0,
+      "intervalSeconds": 10
+    },
+    {
+      "metric": "HUMIDITY",
+      "behavior": "constant",
+      "unit": "%",
+      "value": 62.0,
+      "intervalSeconds": 10
+    }
+  ],
+  "commands": []
+}

@@ -1,0 +1,39 @@
+{
+  "scenarioId": "command-ack",
+  "description": "Manual fan ON command accepted and applied; then a second command while busy is rejected.",
+  "dataOrigin": "SIMULATED",
+  "durationSeconds": 180,
+  "readings": [
+    {
+      "metric": "TEMPERATURE",
+      "behavior": "constant",
+      "unit": "Cel",
+      "value": 29.0,
+      "intervalSeconds": 5
+    }
+  ],
+  "commands": [
+    {
+      "atSeconds": 30,
+      "source": "MANUAL",
+      "command": "ON",
+      "target": "FAN",
+      "expect": "APPLIED"
+    },
+    {
+      "atSeconds": 31,
+      "source": "MANUAL",
+      "command": "OFF",
+      "target": "FAN",
+      "expect": "REJECTED",
+      "reason": "actuator busy"
+    },
+    {
+      "atSeconds": 60,
+      "source": "MANUAL",
+      "command": "OFF",
+      "target": "FAN",
+      "expect": "APPLIED"
+    }
+  ]
+}

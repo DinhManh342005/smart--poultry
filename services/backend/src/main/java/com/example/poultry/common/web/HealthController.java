@@ -11,8 +11,9 @@ import java.util.Map;
 @RequestMapping("/api/v1")
 public class HealthController {
 
-    @GetMapping("/health")
-    public ApiResponse<Map<String, String>> health() {
-        return ApiResponse.ok(Map.of("status", "UP", "service", "smart-poultry-backend"));
-    }
+	@GetMapping("/health")
+	public ApiResponse<Map<String, String>> health() {
+		return ApiResponse.ok(Map.of("status", "UP", "service", "smart-poultry-backend"));
+	}
+
 }

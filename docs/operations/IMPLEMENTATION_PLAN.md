@@ -2,7 +2,7 @@
 
 ## 1. Mục đích
 
-Phân rã công việc thành task nhỏ, nêu dependency và acceptance criteria để giao cho agent thực hiện. Bổ sung cho `operations/LOCAL_DEVELOPMENT.md` (DOC-10). Mỗi task phải có task ID, requirement IDs, in-scope/out-of-scope, expected behavior, API/DB impact, tests, dependencies/blockers.
+Phân rã công việc thành task nhỏ, nêu dependency và acceptance criteria để giao cho agent thực hiện. Bổ sung cho [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) (DOC-10). Mỗi task phải có task ID, requirement IDs, in-scope/out-of-scope, expected behavior, API/DB impact, tests, dependencies/blockers.
 
 ## 2. Nguyên tắc giao task
 

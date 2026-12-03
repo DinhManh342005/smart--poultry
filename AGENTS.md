@@ -23,8 +23,8 @@ Phải:
 - Báo cáo chính xác đã đổi gì và chưa test gì.
 
 Không được:
-- L revendication test đã qua nếu chưa chạy.
-- L revendication integration hoạt động khi chỉ mock.
+- Khai báo test đã qua nếu chưa chạy.
+- Khai báo integration hoạt động khi chỉ mock.
 - Thay inference thực bằng hardcode.
 - Thay persistence bằng in-memory.
 - Bypass authorization để tiện.
@@ -36,30 +36,39 @@ Không được:
 | Mục tiêu | Lệnh | Ý nghĩa |
 |---|---|---|
 | `make help` | | Liệt kê lệnh |
-| `make infra-up` | `docker compose -f infra/compose.yaml up -d` | Khởi động MySQL |
-| `make infra-down` | `docker compose -f infra/compose.yaml down` | Dừng MySQL |
-| `make backend-lint` | `cd services/backend && ./mvnw ...` | Lint Java (tùy plugin) |
-| `make backend-test` | `cd services/backend && ./mvnw test` | Test Backend |
+| `make infra-up` | `docker compose -f infra/compose.yaml up -d mysql` | Khởi động MySQL |
+| `make infra-down` | `docker compose -f infra/compose.yaml down` | Dừng stack |
+| `make backend-lint` | `cd services/backend && ./mvnw -B validate` | Validate format Java |
+| `make backend-format` | `cd services/backend && ./mvnw spring-javaformat:apply` | Format Java |
+| `make backend-test` | `cd services/backend && ./mvnw -B test` | Test Backend |
 | `make ai-lint` | `cd services/ai && uv run ruff check .` | Lint Python |
 | `make ai-format` | `cd services/ai && uv run ruff format .` | Format Python |
 | `make ai-test` | `cd services/ai && uv run pytest` | Test AI Service |
-| `make web-lint` | `cd apps/web && pnpm exec eslint .` | Lint TS (tùy config) |
-| `make web-format` | `cd apps/web && pnpm exec prettier --write .` | Format TS |
-| `make web-test` | `cd apps/web && pnpm test` | Test Web |
+| `make web-lint` | `cd apps/web && npm run lint` | Lint TS |
+| `make web-format` | `cd apps/web && npm run format` | Format TS |
+| `make web-test` | `cd apps/web && npm test` | Test Web |
 
-## 4. Quy ước đặt tên
+## 4. Quy ước lập trình
+
+Chi tiết theo từng thành phần:
+- Backend: [BACKEND_SPECIFICATION.md](docs/specifications/backend/BACKEND_SPECIFICATION.md) mục "Quy ước lập trình — Java / Spring Boot".
+- AI: [AI_SPECIFICATION.md](docs/specifications/ai/AI_SPECIFICATION.md) mục "Quy ước lập trình — Python / FastAPI".
+- Frontend: [FRONTEND_SPECIFICATION.md](docs/specifications/frontend/FRONTEND_SPECIFICATION.md) mục "Quy ước lập trình — React / TypeScript".
+- IoT/firmware: [IOT_AND_CONTROL_SPECIFICATION.md](docs/specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) mục "Quy ước lập trình — Firmware ESP32 / Simulator".
+
+## 5. Quy ước đặt tên
 
 - Branch: `feature/<module>-<short-name>`, `fix/<module>-<short-name>`, `docs/<topic>`.
 - Commit: một thay đổi nhất quán, không trộn refactor lớn với feature.
 - Mã định danh: REQ, BR, API, ENT, TC, ADR, TASK (xem [`docs/00_PROJECT_GUIDE.md`](docs/00_PROJECT_GUIDE.md) mục 3).
 
-## 5. Bảo mật
+## 6. Bảo mật
 
 - Không commit `.env`, secret, token, private key, model weights, raw datasets.
 - `.env` đã có trong `.gitignore`; chỉ commit `infra/.env.example`.
 - Không log mật khẩu/token.
 
-## 6. Báo cáo hoàn thành task
+## 7. Báo cáo hoàn thành task
 
 ```markdown
 ## Completed
@@ -85,7 +94,7 @@ Không được:
 - ...
 ```
 
-## 7. Nguồn sự thật
+## 8. Nguồn sự thật
 
 - [`docs/README.md`](docs/README.md) — index toàn bộ tài liệu.
 - [`docs/00_PROJECT_GUIDE.md`](docs/00_PROJECT_GUIDE.md) — quy tắc quản lý tài liệu và mã định danh.

@@ -17,6 +17,7 @@
     "quality/TEST_STRATEGY.md",
     "operations/LOCAL_DEVELOPMENT.md",
     "operations/IMPLEMENTATION_PLAN.md",
+    "operations/PULL_REQUEST_WORKFLOW.md",
     "decisions/OPEN_DECISIONS.md"
   ],
   "note": "Technical proposals and TBD items require project-owner approval before being treated as frozen contracts."

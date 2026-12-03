@@ -1,10 +1,10 @@
 # DOC-04 — AI Service Specification
 
-## 1. Mục tiêu
+## 1. Mục tiêu 🎯
 
 AI Service xử lý các tác vụ suy luận và phân tích dữ liệu. Service không sở hữu nghiệp vụ quản lý trang trại, không truy cập trực tiếp MySQL của Backend và không điều khiển actuator.
 
-## 2. Thành phần
+## 2. Thành phần 🧩
 
 **PROPOSED structure**
 ```text
@@ -27,7 +27,7 @@ ai-service/
 └── requirements.txt
 ```
 
-## 3. AI task catalogue
+## 3. AI task catalogue 📋
 
 | Task ID | Bài toán | Input | Output | Mức |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ ai-service/
 | AI-CV-04 | Behavior/activity analysis | Video | Activity labels | Extension; dataset dependent |
 | AI-TS-04 | Feed/water trend anomaly | Daily records | Trend/anomaly | Extension |
 
-## 4. Computer vision pipeline
+## 4. Computer vision pipeline 👁️
 
 1. Validate media type, dimensions and duration.
 2. Decode video and sample frames using configured sampling policy.
@@ -69,7 +69,7 @@ Count semantics:
 
 Region configuration must define coordinate system and overlap behavior. A detection overlapping multiple regions needs a deterministic policy (center point, maximum intersection, or multi-membership); select and document before implementation.
 
-## 5. Model and dataset governance
+## 5. Model and dataset governance 📊
 
 For every dataset/model record:
 - Name and source URL/DOI.
@@ -86,7 +86,7 @@ Do not mix frames from the same source video across train and test if this cause
 
 Public dataset media are not automatically evidence of the demo flock. Preserve source metadata and label `PUBLIC_DATASET`.
 
-## 6. Anomaly detection
+## 6. Anomaly detection ⚠️
 
 Input: timestamped, validated telemetry series and sensor metadata.
 Candidate methods: rule/statistical baseline first; Isolation Forest or other ML method only if dataset and evaluation justify it.
@@ -101,7 +101,7 @@ Output:
 
 Missing/stale/invalid sensor data is a data-quality/connectivity condition; do not silently treat it as a normal numeric reading.
 
-## 7. Forecasting
+## 7. Forecasting 🔮
 
 Initial target horizon: 5–15 minutes, as stated in [Project Baseline](../../01_PROJECT_BASELINE.md). The exact horizon, sampling interval and minimum history are `TBD`.
 - Build persistence/last-value and moving-average baselines.
@@ -113,7 +113,7 @@ Initial target horizon: 5–15 minutes, as stated in [Project Baseline](../../01
 
 Do not claim forecast accuracy before evaluation.
 
-## 8. Risk and recommendation
+## 8. Risk and recommendation ⚖️
 
 Risk aggregation should be explainable and traceable. It may combine:
 - Current valid sensor values.
@@ -137,7 +137,7 @@ Recommendation output should contain:
 
 Recommendations are not prescriptions. No diagnosis, medicine selection or dosage generation.
 
-## 9. AI API behavior
+## 9. AI API behavior 🔌
 
 - Validate request schema.
 - Return explicit model/version.
@@ -147,7 +147,7 @@ Recommendations are not prescriptions. No diagnosis, medicine selection or dosag
 - Return typed errors.
 - Do not return arbitrary natural-language-only payload where structured data is required.
 
-## 10. Hardware and performance constraints
+## 10. Hardware and performance constraints ⚡
 
 Development hardware includes an NVIDIA RTX 3050 with 4 GB VRAM. Therefore:
 - Start with compact pretrained detection models.
@@ -158,7 +158,7 @@ Development hardware includes an NVIDIA RTX 3050 with 4 GB VRAM. Therefore:
 - Measure VRAM, RAM and inference time.
 - Training is optional until a suitable labeled dataset and baseline are ready; first validate inference and data pipeline.
 
-## 11. AI evaluation and release gate
+## 11. AI evaluation and release gate 📈
 
 Vision:
 - Precision, Recall, mAP at stated IoU threshold.
@@ -324,3 +324,145 @@ Phát triển dùng NVIDIA RTX 3050 4 GB VRAM:
 **Forecasting:** MAE, RMSE; so sánh baseline; lỗi theo forecast horizon.
 
 Quy tắc release: không chấp nhận model chỉ vì một vài ảnh demo nhìn đúng. Phải lưu evaluation script, split definition, metrics và known failure cases. Không invention target score trước khi đánh giá; báo dataset size, split strategy, hardware, model version và limitations.
+
+## Quy ước lập trình — Python / FastAPI 🐍🚀
+
+**Trạng thái:** `PROPOSED` — cần Tech Lead duyệt trước khi dùng làm điều kiện review bắt buộc. Không thay thế [DOC-00](../../00_PROJECT_GUIDE.md) hay [DOC-10](../../operations/LOCAL_DEVELOPMENT.md).
+
+### 1. Runtime, dependency và môi trường 📦
+
+- Python 3.12 (Docker image dùng `python3.12`); `requires-python` trong `pyproject.toml` phải bao phủ version này.
+- Quản lý dependency bằng **uv**: `pyproject.toml` + `uv.lock`. `uv.lock` **phải commit**; không dùng `pip install` trực tiếp, không tạo `requirements.txt` song song.
+- Dependency mới: thêm bằng `uv add <pkg>` (dev: `uv add --group dev <pkg>`), kèm lý do và license. Ưu tiên thư viện đã có trong lock.
+- Pin phiên bản tối thiểu (`>=x.y`) trong `pyproject.toml`; lock giữ phiên bản chính xác.
+- Không import thư viện nặng (torch, ultralytics, opencv) ở module top-level của API nếu chỉ dùng trong pipeline; lazy import để health check vẫn chạy khi thiếu model.
+
+### 2. Đặt tên 🏷️
+
+| Thành phần | Quy ước | Ví dụ |
+|---|---|---|
+| Package / module | `snake_case`, danh từ số ít | `app/pipelines/forecasting/baseline.py` |
+| Class | PascalCase | `ForecastService`, `TelemetryReading` |
+| Hàm / biến | snake_case | `predict_next_window()`, `input_window` |
+| Hằng số | UPPER_SNAKE | `DEFAULT_HORIZON_SECONDS` |
+| Private | tiền tố `_` | `_normalize_frames()` |
+| Pydantic model request | hậu tố `Request` | `AnalyzeImageRequest` |
+| Pydantic model response | hậu tố `Response` | `ForecastResponse` |
+| Abstract base / Protocol | hậu tố `Protocol` hoặc `Base` | `DetectorProtocol` |
+| Exception | hậu tố `Error` | `ModelNotLoadedError` |
+| Test file | `test_<module>.py` | `test_forecasting.py` |
+| Test function | `test_<hành_vi>_<điều_kiện>` | `test_forecast_rejects_empty_series` |
+
+Quy ước dữ liệu:
+- Field JSON: **snake_case** khớp [API Contract](../../contracts/api/API_CONTRACT.md) cho endpoint `/internal/v1`.
+- Không tự đổi tên field của contract; nếu cần alias dùng `Field(alias=...)` và ghi rõ.
+- Enum dùng `str, Enum` và serialize theo value; không trả `int` cho enum.
+- Giữ thuật ngữ domain gốc: `flock`, `house`, `telemetry`, `forecast`, `anomaly`, `risk`, `recommendation`.
+
+### 3. Cấu trúc package (bắt buộc) 📦
+
+```text
+services/ai/
+├── app/
+│   ├── main.py            # tạo FastAPI app, mount router
+│   ├── api/               # router theo miền, không chứa thuật toán
+│   │   ├── health.py
+│   │   ├── vision.py
+│   │   ├── timeseries.py
+│   │   └── risk.py
+│   ├── schemas/           # Pydantic request/response
+│   ├── services/          # orchestration use case (job, model lifecycle)
+│   ├── pipelines/         # thuật toán thuần
+│   │   ├── vision/
+│   │   ├── anomaly/
+│   │   ├── forecasting/
+│   │   └── risk/
+│   ├── models/            # registry metadata + loader
+│   └── core/              # config, logging, errors
+├── tests/
+├── scripts/               # CLI: evaluation, dataset build
+└── artifacts/             # KHÔNG commit
+```
+
+Quy tắc:
+- Router chỉ validate request, gọi service, trả response. Không đọc file, không chạy model trực tiếp.
+- `pipelines/` là hàm thuần (pure) khi có thể: input rõ ràng, không side effect, test được không cần FastAPI.
+- `models/` quản lý load/cache/version; pipeline không tự `torch.load` rải rác.
+- `core/` chứa `Settings`, logging, exception gốc; **không** chứa logic AI.
+- Không import chéo giữa các nhánh `pipelines/*`; chia sẻ qua `pipelines/common/` hoặc `core/`.
+
+### 4. Router và schema 🔀
+
+```python
+router = APIRouter(prefix="/vision", tags=["vision"])
+
+@router.post("/analyze", response_model=AnalyzeImageResponse)
+async def analyze_image(payload: AnalyzeImageRequest) -> AnalyzeImageResponse:
+    return vision_service.analyze(payload)
+```
+
+- Mọi endpoint khai báo `response_model` và `status_code` rõ ràng.
+- Prefix router theo miền; prefix toàn cục `/internal/v1` gắn ở `main.py` (hiện có).
+- Request/response là Pydantic model `BaseModel`; **không** nhận/trả `dict` tự do ở biên.
+- Dùng `Field(..., ge=..., le=..., max_length=...)` để chặn input; giới hạn kích thước file/thời lượng xử lý ở schema.
+- Model cấu hình `model_config = ConfigDict(extra="forbid")` cho request để phát hiện field lạ.
+- Không trả stack trace; lỗi đi qua exception handler chung ở `core/errors.py`.
+- Endpoint nặng (video, training) chạy trong `BackgroundTask`/job; **không** giữ request mở (xem mục 9 tài liệu gốc).
+- Endpoint nội bộ: chỉ gọi từ Backend; không tự thêm auth công khai nếu chưa có quyết định.
+
+### 5. Kiểu dữ liệu và thời gian ⏱️
+
+- Type hint bắt buộc cho mọi hàm public; `mypy`/`pyright` chạy ở chế độ strict cho `app/` (khuyến nghị, chưa bật mặc định).
+- Không dùng `Any` trừ khi bọc thư viện bên thứ ba; nếu dùng phải có comment lý do.
+- Thời gian: `datetime` aware (UTC), serialize ISO-8601; **không** dùng timestamp naive.
+- Số đo cảm biến: `float` kèm `unit` tường minh; không trả số không đơn vị.
+- Kết quả model luôn kèm `model_name`, `model_version`, `generated_at`, `result_schema_version` (mục 4 tài liệu gốc).
+
+### 6. Cấu hình và secret 🔐
+
+- `app/core/config.py` dùng `pydantic-settings`; đọc env (`AI_SERVICE_PORT`, đường dẫn artifact, device).
+- Không hardcode đường dẫn tuyệt đối của máy dev; dùng `Path` tương đối + biến môi trường.
+- Không commit model weights (`*.pt`, `*.onnx`, `*.pth` đã ignore), dataset thô hay file media.
+- Giá trị mặc định trong `Settings` chỉ dành cho local và phải an toàn (ví dụ model path rỗng → trả lỗi rõ, không crash import).
+
+### 7. Logging và lỗi 📝❌
+
+- `logging` chuẩn, logger theo module: `logger = logging.getLogger(__name__)`; không `print`.
+- Log có `request_id`/`job_id`; log thời gian inference, VRAM/RAM nếu đo được.
+- Không log nội dung ảnh/video, không log dữ liệu cá nhân.
+- Exception phân tầng: `AppError` (base) → `ValidationError`, `ModelNotLoadedError`, `InferenceError`, `UpstreamUnavailableError`; handler map sang HTTP status và body lỗi có `code`.
+- Không `except Exception: pass`.
+
+### 8. Format, lint và type ✨🧹
+
+- `ruff` là công cụ duy nhất cho lint + format: `line-length = 100`, `target-version = "py311"` (đồng bộ `pyproject.toml`).
+- Rule set tối thiểu: `E,F,I,UP,B,SIM` (mở rộng dần, không tắt rule không lý do).
+- `make ai-format` = `uv run ruff format .`; `make ai-lint` = `uv run ruff check .`; cả hai phải sạch trước PR.
+- Import theo thứ tự ruff/isort: stdlib → third-party → first-party `app.*`.
+- Không để code chết, biến không dùng, `# noqa` không kèm lý do.
+
+### 9. Test ✅
+
+- `pytest`; test đặt trong `tests/`, mirror cấu trúc `app/`.
+- Test API dùng `fastapi.testclient.TestClient` (đã có `httpx` trong dev group).
+- Pipeline test bằng dữ liệu tổng hợp nhỏ, cố định seed; **không** phụ thuộc GPU cho test mặc định — có marker `@pytest.mark.gpu` và skip khi không có CUDA.
+- Không gọi model thật trong unit test; dùng fake/stub theo `DetectorProtocol`.
+- Test đánh giá model tách riêng (`scripts/` hoặc `tests/evaluation/`), chạy thủ công, ghi metric vào artifact.
+- Không `time.sleep`; dùng `freezegun`/inject clock khi cần kiểm tra thời gian.
+
+### 10. Hiệu năng và tài nguyên ⚡
+
+- Không load model trong mỗi request; cache theo `lru_cache`/singleton ở `models/registry.py`.
+- Đo và log thời gian inference; giới hạn batch và độ phân giải theo mục 10 tài liệu gốc (RTX 3050 4 GB).
+- Giải phóng tensor/buffer sau job dài; không giữ toàn bộ video trong RAM.
+- Có CPU fallback cho smoke test; ghi rõ thiết bị đã dùng trong kết quả.
+
+### 11. Checklist review nhanh 📋
+
+- [ ] Router mỏng, logic ở `services/`/`pipelines/`.
+- [ ] Schema Pydantic có validation và `extra="forbid"`.
+- [ ] Kết quả có `model_version`, `generated_at`, `result_schema_version`.
+- [ ] Không import nặng top-level; model được cache.
+- [ ] `ruff check` + `ruff format --check` sạch; test pass.
+- [ ] Không commit artifact/weight/dataset.
+- [ ] Docs/contract cập nhật nếu output đổi.
