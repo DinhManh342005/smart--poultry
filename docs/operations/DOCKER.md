@@ -23,7 +23,7 @@ Nếu chưa có: tải tại [docker.com](https://www.docker.com/).
 File `infra/.env.example` đã có sẵn. Bạn **phải sao chép** thành `infra/.env` và sửa giá trị cho phù hợp trước khi chạy:
 
 ```bash
-cd /home/manhdinh/Documents/PTPMNhung/CuoiKy/smart-poultry
+cd **/smart-poultry
 cp infra/.env.example infra/.env
 ```
 

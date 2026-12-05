@@ -26,7 +26,6 @@ apps/desktop/node_modules/
 apps/desktop/dist/
 apps/desktop/.electron/
 
-
 # Secrets / data
 .env
 .env.local
@@ -49,3 +48,6 @@ data/external/*
 **/*.onnx
 **/*.mp4
 **/*.avi
+
+
+.claude/
