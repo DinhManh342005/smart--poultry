@@ -157,16 +157,21 @@ def detect_missing_stale_data(
         return []
 
     flags = []
-    now = datetime.utcnow()
+    # Use same tz as latest point to avoid offset-naive/aware mismatch
+    latest = series[-1].measured_at
+    if latest.tzinfo is not None:
+        from datetime import timezone
+        now = datetime.now(timezone.utc)
+    else:
+        now = datetime.utcnow()
 
     # Check for stale latest reading
-    latest = series[-1].measured_at
     age_minutes = (now - latest).total_seconds() / 60
     if age_minutes > max_age_minutes:
         flags.append(AnomalyFlag(
             timestamp=latest,
             value=series[-1].value,
-            expected_range=[],
+            expected_range=[series[-1].value, series[-1].value],
             anomaly_score=0.8,
             severity="HIGH",
             rule_triggered="stale_data",
@@ -179,7 +184,7 @@ def detect_missing_stale_data(
             flags.append(AnomalyFlag(
                 timestamp=series[i].measured_at,
                 value=series[i].value,
-                expected_range=[],
+                expected_range=[series[i].value, series[i].value],
                 anomaly_score=0.6,
                 severity="MEDIUM",
                 rule_triggered="data_gap",

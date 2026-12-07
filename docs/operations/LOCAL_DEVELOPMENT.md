@@ -96,6 +96,9 @@ An agent must not:
 - Latest state/history.
 - Data quality and threshold alerts.
 
+**Hướng dẫn chạy IoT miễn phí (Wokwi Free + Public Tunnel):**  
+Xem [`FREE_IOT_TUNNEL_GUIDE.md`](FREE_IOT_TUNNEL_GUIDE.md) — dùng `cloudflared`/`ngrok` expose `localhost:8080` ra public URL, cấu hình ESP32 gửi HTTP qua tunnel, không cần Wokwi Private Gateway trả phí.
+
 ### Phase 4 — Control foundation
 - Device adapter.
 - Manual control.

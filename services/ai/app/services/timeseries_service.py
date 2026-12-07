@@ -36,10 +36,11 @@ class TimeseriesService:
 
         try:
             series = request.series
-            if len(series) < request.min_history_points if hasattr(request, 'min_history_points') else 10:
+            min_points = request.min_history_points if hasattr(request, 'min_history_points') else 10
+            if len(series) < min_points:
                 raise InsufficientDataError(
-                    f"Need at least 10 data points for anomaly detection",
-                    required=10,
+                    f"Need at least {min_points} data points for anomaly detection",
+                    required=min_points,
                     available=len(series),
                     request_id=request_id,
                 )

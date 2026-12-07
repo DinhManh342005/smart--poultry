@@ -4,10 +4,19 @@ from typing import List, Tuple, Optional
 import cv2
 import numpy as np
 import logging
+from urllib.parse import urlparse
 
 from app.core.logging import get_logger
 
 logger = get_logger("frame_sampler")
+
+
+def _resolve_media_path(media_url: str) -> str:
+    """Resolve media URL to local file path. Supports file:// and raw paths."""
+    if media_url.startswith("file://"):
+        parsed = urlparse(media_url)
+        return parsed.path
+    return media_url
 
 
 async def sample_frames(
@@ -20,9 +29,12 @@ async def sample_frames(
 
     Returns list of (frame_array, timestamp_ms).
     """
+    # Resolve media URL to local path
+    media_path = _resolve_media_path(media_url)
+
     # Determine if image or video
-    if media_url.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp', '.tiff')):
-        return [_load_image(media_url)]
+    if media_path.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp', '.tiff')):
+        return [_load_image(media_path)]
 
     # Video processing
     cap = cv2.VideoCapture(media_url)
