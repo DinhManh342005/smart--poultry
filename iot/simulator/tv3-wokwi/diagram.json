@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "author": "TV3 - Smart Poultry",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dhtA",
+      "top": -120,
+      "left": -170,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "mqA",
+      "top": 110,
+      "left": -230,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dhtB",
+      "top": -120,
+      "left": 210,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "mqB",
+      "top": 110,
+      "left": 260,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "esp:3V3",
+      "dhtA:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "dhtA:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D19",
+      "dhtA:SDA",
+      "green",
+      []
+    ],
+    [
+      "esp:VIN",
+      "mqA:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "mqA:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D34",
+      "mqA:AO",
+      "orange",
+      []
+    ],
+    [
+      "esp:3V3",
+      "dhtB:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "dhtB:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D18",
+      "dhtB:SDA",
+      "green",
+      []
+    ],
+    [
+      "esp:VIN",
+      "mqB:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "mqB:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D35",
+      "mqB:AO",
+      "orange",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

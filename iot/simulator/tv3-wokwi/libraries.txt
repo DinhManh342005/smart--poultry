@@ -1,0 +1,5 @@
+# Smart Poultry - IoT Tuan 1 (TV3)
+# WiFi.h, HTTPClient.h, time.h, Arduino.h: da co san trong ESP32 Arduino core.
+# DHTesp.h duoc cung cap boi DHT sensor library for ESPx.
+DHT sensor library for ESPx@1.19.0
+ArduinoJson@7.4.3
