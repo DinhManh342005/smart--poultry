@@ -2,6 +2,13 @@
 
 File này định nghĩa quy tắc agent phải tuân thủ khi sửa code trong repo `smart-poultry`. Nội dung trích từ và đồng bộ với `docs/` (nguồn sự thật).
 
+## 0. Chuẩn AI Engineering và thứ tự ưu tiên
+
+- Quy tắc an toàn, approval gates và Definition of Done nằm ở [`docs/ai-standard/`](docs/ai-standard/README.md). Đây là bắt buộc, đọc trước khi làm việc.
+- Superpowers skills cung cấp quy trình (brainstorming, plan, TDD, verification, review). Khi xung đột, thứ tự là: `docs/ai-standard/` > `AGENTS.md` và `docs/` > skill.
+- Enforcement (dùng chung luật ở `scripts/agent_policy.sh`): hook `.claude/hooks/guard.sh` (Claude Code), hook `.agents/hooks/guard.sh` (Antigravity), `scripts/check_standard.sh` và CI.
+- Hook chặn hành động nhóm C và hỏi xác nhận nhóm B. Nếu hook báo chặn hoặc hỏi, không tìm cách lách; dừng và hỏi người dùng.
+
 ## 1. Bắt buộc trước khi viết code
 
 - Đọc [`README.md`](README.md), [`docs/01_PROJECT_BASELINE.md`](docs/01_PROJECT_BASELINE.md), [`docs/00_PROJECT_GUIDE.md`](docs/00_PROJECT_GUIDE.md).
@@ -16,7 +23,8 @@ Phải:
 - Tái dùng convention và dependencies hiện có.
 - Thay đổi nhỏ nhất, nhất quán. Không viết lại file không liên quan.
 - Không bịa endpoint, cột, enum hay quy tắc nghiệp vụ.
-- Hỏi trước khi thay đổi kiến trúc, authentication, chiến lược DB, hợp đồng API hoặc an toàn điều khiển tự động.
+- Hỏi trước khi thay đổi kiến trúc, authentication, chiến lược DB, hợp đồng API hoặc an toàn điều khiển tự động (chi tiết: nhóm B/C trong [`00_APPROVAL_GATES.md`](docs/ai-standard/00_APPROVAL_GATES.md)).
+- ADR "Accepted" chưa có nghĩa DEC đã APPROVED; xem [`03_DECISION_STATUS.md`](docs/ai-standard/03_DECISION_STATUS.md).
 - Không để secret trong source control.
 - Thêm/cập nhật test khi thay đổi hành vi.
 - Cập nhật docs khi hợp đồng/hành vi thay đổi.

@@ -50,4 +50,6 @@ data/external/*
 **/*.avi
 
 
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/

@@ -66,7 +66,7 @@ services/ai/
 ### 2. Backend Migration (TV2 — Đạt) — `/services/backend/`
 ```
 services/backend/src/main/resources/db/migration/
-└── V1__init_schema.sql            # Complete schema (23 tables, UUID PKs)
+└── V1__init_schema.sql            # Complete schema (29 tables, UUID PKs)
 ```
 
 **Covers all modules:**

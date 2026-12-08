@@ -27,3 +27,7 @@
 - [ ] Đã cập nhật docs nếu hợp đồng/hành vi thay đổi
 - [ ] Không commit secret/.env/raw dataset
 - [ ] Có ít nhất 1 reviewer
+- [ ] Thay đổi nhóm B (contract, migration, dependency, auth, infra, ngưỡng/policy) đã được duyệt: <ai/ở đâu>
+- [ ] Không đụng nhóm C (điều khiển thiết bị trực tiếp, AUTOMATIC, hardcode ngưỡng, tự duyệt DEC)
+- [ ] `bash scripts/check_standard.sh` pass
+- [ ] Phần chưa test / chỉ mock được nêu rõ ở mục Risks
