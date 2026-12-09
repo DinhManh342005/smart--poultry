@@ -1,0 +1,7 @@
+package com.example.poultry.iot.domain;
+
+public enum DeviceType {
+
+	GATEWAY, SENSOR_TEMP_HUM, SENSOR_AIR_QUALITY, CAMERA, ACTUATOR_FAN, ACTUATOR_HEATER, ACTUATOR_LIGHT, ACTUATOR_VENT
+
+}
