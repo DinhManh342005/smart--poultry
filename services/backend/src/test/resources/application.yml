@@ -13,3 +13,13 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  security:
+    cors-allowed-origins: http://localhost:5173
+    jwt:
+      secret: test-only-jwt-hmac-key-at-least-32-bytes-long
+      access-token-ttl-seconds: 3600
+      issuer: smart-poultry-backend-test
+    bootstrap-admin:
+      enabled: false
