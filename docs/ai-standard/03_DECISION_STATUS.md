@@ -18,8 +18,8 @@ Cho đến khi owner xác nhận, agent coi ADR là "đề xuất đã có tài 
 
 | Sai lệch | Bằng chứng |
 |---|---|
-| `V1` là PostgreSQL, hệ thống chạy MySQL 8.4 | `CREATE EXTENSION`, `TIMESTAMPTZ` trong V1; `compose.yaml`, `application.yml` dùng MySQL |
-| Chưa có Flyway trong `pom.xml` / `application.yml` | schema không được áp dụng ở runtime và test |
+| `V1` đã chuyển sang MySQL 8.4 (`CHAR(36)`, `DATETIME(3)`, `JSON`) | Đã đồng bộ với `compose.yaml` và `application.yml` (2026-12-09) |
+| Flyway đã cấu hình trong `pom.xml` / `application.yml` | Đã kiểm chứng áp dụng đủ 29 bảng qua `@SpringBootTest` (H2 MySQL mode) |
 | Số bảng trong `TEAM_HANDOFF.md` | đã sửa thành 29, khớp migration |
 | Backend không có readiness | chỉ có `GET /api/v1/health` |
 | Healthcheck compose của AI không bắt trạng thái degraded | `/health` luôn 200 |
