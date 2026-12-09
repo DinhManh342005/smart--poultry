@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
 # Policy dùng chung cho Claude Code (.claude/hooks/guard.sh) và Antigravity (.agents/hooks/guard.sh).
-# Triển khai docs/ai-standard/00_APPROVAL_GATES.md. Chỉnh luật ở ĐÂY, không chỉnh trong adapter.
+# Triển khai docs/ai-standard/00_APPROVAL_GATES.md (chế độ nới lỏng: tự do đọc, sửa, tạo file và chạy lệnh dev;
+# chỉ chặn cứng thao tác lộ secret hoặc phá hủy dữ liệu/lịch sử Git; khi tạo file mới phải báo lại cho người dùng).
 #
 # Dùng: source file này, rồi gọi
 #   policy_check_edit <đường-dẫn-file>   |   policy_check_cmd "<lệnh shell>"
-# In ra một dòng "deny|<lý do>" (nhóm C) hoặc "ask|<lý do>" (nhóm B); không in gì nếu cho qua (nhóm A).
+# Kết quả in ra:
+#   "deny|<lý do>" : chặn cứng (nhóm C)
+#   "new|<file>"   : cho phép tạo file mới + nhắc agent báo lại cho người dùng
+#   "" (rỗng)      : cho phép tự động (đọc, sửa file đã có, chạy lệnh dev thường)
 
 policy_check_edit() {
   local f="$1" base
+  [ -z "$f" ] && return
   base=$(basename "$f")
   case "$base" in
     .env|.env.*) [ "$base" = ".env.example" ] || { echo "deny|ghi vào file secret $f"; return; } ;;
     *.pem|*.key|id_rsa*|*.p12|*.jks) echo "deny|ghi vào file khóa $f"; return ;;
   esac
-  if [[ "$f" == */db/migration/V*.sql ]]; then
-    if [ -e "$f" ]; then echo "deny|sửa migration đã tồn tại $f (chỉ thêm V<n+1>)"; else echo "ask|tạo migration mới $f"; fi
+  if [ ! -e "$f" ]; then
+    echo "new|$f"
     return
   fi
-  case "$f" in
-    */docs/contracts/*|*/docs/decisions/*|*/iot/contracts/*) echo "ask|đổi hợp đồng/quyết định: $f" ;;
-    */pom.xml|*/pyproject.toml|*/package.json|*/uv.lock|*/package-lock.json) echo "ask|đổi dependency: $f" ;;
-    */infra/*|*/Dockerfile|*/.github/*|*/.claude/*|*/.agents/*|*/scripts/agent_policy.sh|*/scripts/check_standard.sh) echo "ask|đổi infra/CI/cấu hình agent: $f" ;;
-    */src/main/resources/application*.yml|*/src/main/resources/application*.properties) echo "ask|đổi cấu hình runtime: $f" ;;
-  esac
 }
 
 policy_check_cmd() {
@@ -33,6 +32,5 @@ policy_check_cmd() {
   grep -qE 'docker +compose.* down.* -v|docker +volume +(rm|prune)' <<<"$cmd" && { echo "deny|xóa volume dữ liệu"; return; }
   grep -qE 'ddl-auto[= ]+(update|create)|DDL_AUTO=(update|create)' <<<"$cmd" && { echo "deny|ddl-auto update/create"; return; }
   grep -qE 'rm +-[a-zA-Z]*r[a-zA-Z]* +(/|~|\$HOME)( |$)' <<<"$cmd" && { echo "deny|rm -rf diện rộng"; return; }
-  grep -qE '(cat|cp|git +add).*(\.env( |$)|\.pem|id_rsa)' <<<"$cmd" && { echo "deny|đụng vào file secret"; return; }
-  grep -qE '(npm|pnpm|yarn) +(install|add|i) +[^-]|uv +add|pip +install|\./mvnw.*dependency:' <<<"$cmd" && { echo "ask|cài/thêm dependency: $cmd"; return; }
+  grep -qE '(^|[;&|[:space:]])(cat|cp|git +add)[[:space:]].*(\.env([[:space:]]|$)|\.pem|id_rsa)' <<<"$cmd" && { echo "deny|đụng vào file secret"; return; }
 }

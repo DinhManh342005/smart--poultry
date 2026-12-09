@@ -1,5 +1,6 @@
 {
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
       "Read",
       "Glob",
@@ -7,14 +8,10 @@
       "Edit",
       "Write",
       "MultiEdit",
-      "Bash(make *)",
-      "Bash(bash scripts/check_standard.sh*)",
-      "Bash(git status*)",
-      "Bash(git diff*)",
-      "Bash(git log*)",
-      "Bash(git branch*)",
-      "Bash(ls *)",
-      "Bash(pwd)"
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Bash"
     ]
   },
   "hooks": {

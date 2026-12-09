@@ -7,7 +7,7 @@ File này định nghĩa quy tắc agent phải tuân thủ khi sửa code trong
 - Quy tắc an toàn, approval gates và Definition of Done nằm ở [`docs/ai-standard/`](docs/ai-standard/README.md). Đây là bắt buộc, đọc trước khi làm việc.
 - Superpowers skills cung cấp quy trình (brainstorming, plan, TDD, verification, review). Khi xung đột, thứ tự là: `docs/ai-standard/` > `AGENTS.md` và `docs/` > skill.
 - Enforcement (dùng chung luật ở `scripts/agent_policy.sh`): hook `.claude/hooks/guard.sh` (Claude Code), hook `.agents/hooks/guard.sh` (Antigravity), `scripts/check_standard.sh` và CI.
-- Hook chặn hành động nhóm C và hỏi xác nhận nhóm B. Nếu hook báo chặn hoặc hỏi, không tìm cách lách; dừng và hỏi người dùng.
+- Agent được cấp quyền tự động đọc, sửa file, tạo file mới và chạy lệnh dev; hook chỉ chặn cứng hành động nguy hiểm nhóm C (secret, force-push, xóa volume...). **Mỗi khi tạo thêm file mới, agent bắt buộc báo lại tên file và mục đích từng file cho người dùng.**
 
 ## 1. Bắt buộc trước khi viết code
 
@@ -28,7 +28,7 @@ Phải:
 - Không để secret trong source control.
 - Thêm/cập nhật test khi thay đổi hành vi.
 - Cập nhật docs khi hợp đồng/hành vi thay đổi.
-- Báo cáo chính xác đã đổi gì và chưa test gì.
+- Báo cáo chính xác đã đổi gì và chưa test gì. **Nếu có tạo thêm file mới, bắt buộc liệt kê rõ từng file mới tạo và mục đích của nó.**
 
 Không được:
 - Khai báo test đã qua nếu chưa chạy.
@@ -83,7 +83,8 @@ Chi tiết theo từng thành phần:
 - ...
 
 ## Files changed
-- ...
+- Modified: ...
+- New files created (bắt buộc nêu rõ mục đích từng file): ...
 
 ## Requirements addressed
 - ...

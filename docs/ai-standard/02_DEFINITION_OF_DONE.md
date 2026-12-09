@@ -8,7 +8,7 @@ Agent chỉ được nói "xong", "đã sửa" hoặc "test pass" khi đã chạ
 - [ ] Đã chạy `make lint` và `make test` cho phần bị ảnh hưởng, ghi lệnh và kết quả thật.
 - [ ] `scripts/check_standard.sh` pass.
 - [ ] Hợp đồng đổi thì đã cập nhật docs (API_CONTRACT, DATA_ARCHITECTURE, spec).
-- [ ] Thay đổi nhóm B đã được duyệt (ghi ai duyệt, ở đâu).
+- [ ] Nếu có tạo thêm file mới: đã liệt kê đầy đủ từng file mới tạo và mục đích của nó cho người dùng.
 - [ ] Số liệu nêu trong docs (số bảng, số endpoint) đã đối chiếu với code.
 - [ ] Không có secret, `.env`, weights, raw dataset trong diff.
 - [ ] Phần chưa test hoặc chỉ mock được nêu rõ, không gọi là tích hợp thật.

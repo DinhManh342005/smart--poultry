@@ -2,7 +2,6 @@
 # Adapter Antigravity (PreToolUse). Luật nằm ở scripts/agent_policy.sh.
 # Contract: stdin = JSON {toolCall:{name,args}}, stdout = JSON {decision, reason}; exit 0.
 # LƯU Ý: PreToolUse BẮT BUỘC phải có trường "decision" ("allow" | "deny" | "ask" | "force_ask").
-# Trả về {} (thiếu decision) sẽ khiến Antigravity từ chối mọi tool call, kể cả read_file.
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck source=../../scripts/agent_policy.sh
@@ -27,9 +26,15 @@ if [ -z "$res" ]; then
 fi
 
 kind=${res%%|*}; why=${res#*|}
-if [ "$kind" = "deny" ]; then
-  jq -n --arg r "Approval gate C: $why. Xem docs/ai-standard/00_APPROVAL_GATES.md" '{decision:"deny",reason:$r}'
-else
-  jq -n --arg r "Approval gate B: $why. Cần người dùng duyệt (docs/ai-standard/00_APPROVAL_GATES.md)." '{decision:"ask",reason:$r}'
-fi
+case "$kind" in
+  deny)
+    jq -n --arg r "Chặn an toàn (nhóm C): $why. Xem docs/ai-standard/00_APPROVAL_GATES.md" '{decision:"deny",reason:$r}'
+    ;;
+  ask)
+    jq -n --arg r "Cần xác nhận (nhóm B): $why." '{decision:"ask",reason:$r}'
+    ;;
+  new|*)
+    echo '{"decision":"allow"}'
+    ;;
+esac
 exit 0

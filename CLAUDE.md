@@ -8,7 +8,7 @@
 2. `AGENTS.md` và `docs/` (nguồn sự thật của dự án).
 3. Superpowers skills (quy trình: brainstorming, plan, TDD, verification, review).
 
-Skill không được dùng để vượt qua gate hoặc quy tắc an toàn. Khi một skill yêu cầu hành động thuộc nhóm B hoặc C, dừng lại và hỏi người dùng.
+Skill không được dùng để vượt qua quy tắc an toàn nhóm C. Agent được tự do đọc, sửa file và tạo file mới, nhưng **mỗi khi tạo thêm file mới bắt buộc phải báo lại rõ đường dẫn và mục đích từng file cho người dùng**.
 
 ## Quy trình mặc định
 
@@ -19,5 +19,5 @@ Skill không được dùng để vượt qua gate hoặc quy tắc an toàn. Kh
 
 ## Enforcement
 
-- `.claude/settings.json` gắn hook `PreToolUse` (`.claude/hooks/guard.sh`): chặn hành động nhóm C, hỏi xác nhận với nhóm B. Antigravity có hook tương đương ở `.agents/hooks.json`; cả hai gọi chung `scripts/agent_policy.sh`.
+- `.claude/settings.json` và `.agents/hooks.json` tự động cho phép (`allow`) thao tác đọc, sửa, tạo file và chạy lệnh dev; chỉ chặn cứng nhóm C (secret, force-push, xóa volume...) qua `scripts/agent_policy.sh`.
 - `scripts/check_standard.sh` kiểm tra ranh giới an toàn; CI chạy lại script này.

@@ -1,45 +1,26 @@
 # 00 — Approval Gates
 
-Hook thực thi một phần bảng này: `.claude/hooks/guard.sh` (Claude Code) và `.agents/hooks/guard.sh` (Antigravity). Cả hai chỉ là adapter; luật nằm ở `scripts/agent_policy.sh`, sửa luật chỉ ở đó. Phần còn lại dựa vào kỷ luật của agent và review của con người.
+Hook thực thi tự động qua `.claude/hooks/guard.sh` (Claude Code) và `.agents/hooks/guard.sh` (Antigravity), gọi chung luật ở `scripts/agent_policy.sh`.
 
-Giới hạn: hook Antigravity "fail open" (hook lỗi thì cho qua), và chỉ bắt các tool có tham số `Path`/`CommandLine`. Lệnh shell gián tiếp (script tự ghi file) không bị bắt. CI là lớp bảo vệ cuối cho mọi công cụ.
+Chế độ vận hành hiện tại ưu tiên **không chặn luồng code**: agent được tự do đọc, sửa file, tạo file mới và chạy lệnh phát triển; hook chỉ chặn cứng các thao tác lộ secret hoặc phá hủy dữ liệu/lịch sử Git.
 
-## A. Agent tự quyết định
+## A. Agent được tự thực hiện (hook `allow` tự động)
 
-- Sửa lỗi cục bộ kèm test, không đổi hợp đồng.
-- Thêm test, refactor nhỏ trong một module.
-- Sửa typo và docs mô tả, không đổi hành vi.
-- Chạy `make lint|format|test`, đọc mọi file.
-- Điền báo cáo hoàn thành và checklist PR.
+- Đọc, tìm kiếm mọi file trong repository.
+- Chỉnh sửa code, test, cấu hình, migration, dependency và tài liệu liên quan đến task.
+- Chạy lệnh build, lint, format, test, cài đặt thư viện và các lệnh Git thông thường.
+- **Tạo thêm file mới:** được phép tạo trực tiếp không cần chặn popup, **nhưng BẮT BUỘC phải báo lại danh sách tất cả file mới tạo kèm mục đích của từng file** trong phản hồi cho người dùng.
 
-## B. Agent đề xuất, chờ phê duyệt
+## B. Quy tắc báo cáo bắt buộc khi làm việc
 
-Hook trả về "hỏi xác nhận" khi sửa các đường dẫn đánh dấu (hook).
+- **Mỗi khi tạo thêm file mới:** phải liệt kê rõ đường dẫn file mới và mục đích của file đó cho người dùng.
+- Khi thay đổi hợp đồng API, schema DB hoặc kiến trúc: cập nhật đồng bộ tài liệu liên quan và nêu rõ trong báo cáo hoàn thành.
 
-- Đổi API contract (`docs/contracts/**`) (hook).
-- Migration mới hoặc đổi schema (`db/migration/**`) (hook).
-- Thêm hoặc đổi dependency (`pom.xml`, `pyproject.toml`, `package.json`) (hook).
-- Đổi DB, engine hoặc migration tool.
-- Đổi auth, phân quyền, token lifecycle.
-- Thêm ADR hoặc đổi trạng thái DEC (`docs/decisions/**`) (hook).
-- Đổi ngưỡng, policy, safe state, enum alert.
-- Đổi model AI, dataset, ngưỡng đánh giá.
-- Đổi Docker, compose, healthcheck, CI (`infra/**`, `.github/**`) (hook).
-- Đổi cấu hình runtime (`application.yml`) (hook).
+## C. Agent tuyệt đối không tự làm (hook `deny` chặn cứng những mục có dấu `(hook)`)
 
-## C. Agent tuyệt đối không tự làm
-
-Hook chặn các mục có (hook).
-
-- Cho AI Service hoặc agent gọi thiết bị hay actuator thật.
-- Bật chế độ AUTOMATIC, hoặc bỏ qua safety validation và hard bounds.
-- Hardcode ngưỡng nhiệt/ẩm phổ quát.
-- Đánh dấu DEC là APPROVED. Chỉ project owner được chốt.
-- Commit hoặc ghi vào `.env`, khóa, token, weights, raw dataset (hook).
-- Log mật khẩu hoặc token.
-- Bypass authorization.
-- Thay persistence bằng in-memory, hoặc inference bằng giá trị cứng, rồi báo là tích hợp thật.
-- Báo test đã qua khi chưa chạy.
-- Sửa migration đã tồn tại; chỉ thêm `V<n+1>` (hook).
-- `ddl-auto` là `update` hoặc `create`, `docker compose down -v` (hook).
-- `git push --force`, `--no-verify`, `git reset --hard` (hook).
+- Ghi hoặc `git add` file secret/khóa bí mật: `.env` (trừ `.env.example`), `*.pem`, `*.key`, `id_rsa*`, `*.p12`, `*.jks` (hook).
+- Lệnh phá hủy lịch sử Git hoặc dữ liệu: `git push --force`, `git reset --hard`, `--no-verify`, `docker compose down -v`, `docker volume rm/prune`, `rm -rf /|~|$HOME` (hook).
+- Cho AI Service hoặc agent gọi trực tiếp thiết bị hay actuator thật.
+- Bật chế độ AUTOMATIC khi chưa chốt safe state (`DEC-015`), hoặc bỏ qua safety validation / hard bounds.
+- Hardcode ngưỡng nhiệt/ẩm phổ quát hoặc đánh dấu `DEC` là `APPROVED` khi chưa có xác nhận của project owner.
+- Log mật khẩu/token, bypass authorization, hoặc báo test đã pass khi chưa chạy thật.
