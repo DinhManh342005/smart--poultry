@@ -20,4 +20,4 @@ Dùng mẫu ở `AGENTS.md` §7. Hai mục không được bỏ trống: **Tests
 ## Giới hạn hiện biết
 
 - Chưa có CI chạy thật trên repo này (workflow vừa được thêm, chưa được kiểm chứng).
-- `V1__init_schema.sql` là cú pháp PostgreSQL trong khi hệ thống dùng MySQL, và chưa có Flyway; test backend không chứng minh schema. Xem `03_DECISION_STATUS.md`.
+- Flyway và `V1__init_schema.sql` (MySQL 8.4) hiện được kiểm chứng trong `@SpringBootTest` qua H2 (`MODE=MySQL`); cần chạy thêm đối chiếu trên container MySQL 8.4 thật khi test tích hợp. Xem `03_DECISION_STATUS.md`.

@@ -8,9 +8,36 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 . "$root/scripts/agent_policy.sh"
 
 input=$(cat)
-name=$(printf '%s' "$input" | jq -r '(.toolCall.name // "") | ascii_downcase')
-cmd=$(printf '%s' "$input" | jq -r '.toolCall.args | (.CommandLine // .commandLine // .command // "")')
-path=$(printf '%s' "$input" | jq -r '.toolCall.args | (.Path // .path // .TargetFile // .targetFile // .AbsolutePath // .absolutePath // .File // .file // "")')
+
+if command -v jq >/dev/null 2>&1; then
+  name=$(printf '%s' "$input" | jq -r '(.toolCall.name // "") | ascii_downcase')
+  cmd=$(printf '%s' "$input" | jq -r '.toolCall.args | (.CommandLine // .commandLine // .command // "")')
+  path=$(printf '%s' "$input" | jq -r '.toolCall.args | (.Path // .path // .TargetFile // .targetFile // .AbsolutePath // .absolutePath // .File // .file // "")')
+else
+  eval "$(
+    printf '%s' "$input" | node -e '
+      const fs = require("fs");
+      let d = {};
+      try { d = JSON.parse((fs.readFileSync(0, "utf8") || "{}").replace(/^\uFEFF/, "")); } catch {}
+      const tc = d.toolCall || {};
+      const a = tc.args || {};
+      const q = (s) => JSON.stringify(String(s ?? ""));
+      const name = String(tc.name || "").toLowerCase();
+      const cmd = a.CommandLine || a.commandLine || a.command || "";
+      const p = a.Path || a.path || a.TargetFile || a.targetFile || a.AbsolutePath || a.absolutePath || a.File || a.file || "";
+      process.stdout.write(`name=${q(name)}\ncmd=${q(cmd)}\npath=${q(p)}\n`);
+    '
+  )"
+fi
+
+emit_json() {
+  local decision="$1" reason="$2"
+  if command -v jq >/dev/null 2>&1; then
+    jq -n --arg d "$decision" --arg r "$reason" '{decision:$d,reason:$r}'
+  else
+    node -e 'console.log(JSON.stringify({decision: process.argv[1], reason: process.argv[2]}))' "$decision" "$reason"
+  fi
+}
 
 res=""
 if [ -n "$cmd" ]; then
@@ -28,10 +55,10 @@ fi
 kind=${res%%|*}; why=${res#*|}
 case "$kind" in
   deny)
-    jq -n --arg r "Chặn an toàn (nhóm C): $why. Xem docs/ai-standard/00_APPROVAL_GATES.md" '{decision:"deny",reason:$r}'
+    emit_json "deny" "Chặn an toàn (nhóm C): $why. Xem docs/ai-standard/00_APPROVAL_GATES.md"
     ;;
   ask)
-    jq -n --arg r "Cần xác nhận (nhóm B): $why." '{decision:"ask",reason:$r}'
+    emit_json "ask" "Cần xác nhận (nhóm B): $why."
     ;;
   new|*)
     echo '{"decision":"allow"}'
