@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { DEMO_DASHBOARD, fetchLiveDashboard, type DashboardModel } from "@/api/dashboard";
+import { useAuth } from "@/auth/AuthContext";
 
 export type DashboardStatus = "loading" | "data" | "empty" | "error";
 export type DashboardSource = "live" | "demo";
@@ -14,10 +15,15 @@ export interface DashboardState {
 }
 
 export function useDashboard(): DashboardState {
-  const [status, setStatus] = useState<DashboardStatus>("loading");
-  const [model, setModel] = useState<DashboardModel | null>(null);
+  const { token } = useAuth();
+  // "Xem bản demo (không cần backend)" stores the literal token "demo"; that
+  // session must never hit the API, it starts straight on sample data.
+  const isDemoSession = token === "demo";
+
+  const [status, setStatus] = useState<DashboardStatus>(isDemoSession ? "data" : "loading");
+  const [model, setModel] = useState<DashboardModel | null>(isDemoSession ? DEMO_DASHBOARD : null);
   const [error, setError] = useState<string | null>(null);
-  const [source, setSource] = useState<DashboardSource>("live");
+  const [source, setSource] = useState<DashboardSource>(isDemoSession ? "demo" : "live");
 
   const loadLive = useCallback(() => {
     setStatus("loading");
@@ -41,6 +47,9 @@ export function useDashboard(): DashboardState {
   }, []);
 
   useEffect(() => {
+    if (isDemoSession) {
+      return;
+    }
     let cancelled = false;
     fetchLiveDashboard()
       .then((data) => {
@@ -61,7 +70,7 @@ export function useDashboard(): DashboardState {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemoSession]);
 
   return { status, model, error, source, loadLive, loadDemo };
 }
