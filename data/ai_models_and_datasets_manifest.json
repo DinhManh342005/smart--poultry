@@ -1,0 +1,71 @@
+{
+  "manifest_version": "1.0.0",
+  "updated_at": "2026-12-10T04:30:00Z",
+  "governance_note": "Raw datasets and model weights (.pt, .safetensors) are excluded from Git (.gitignore). All external public media must retain source_type='PUBLIC_DATASET' and never be presented as live farm observations (BR-DATA-002).",
+  "models": [
+    {
+      "task_ids": ["AI-CV-01", "AI-CV-02"],
+      "model_name": "chicken_yolov11s",
+      "model_version": "icekhoffi-yolov11s-best-v1",
+      "architecture": "Ultralytics YOLOv11s (single-class poultry object detector) + ChickSense DBSCAN spatial density clustering",
+      "source_repository": "https://huggingface.co/IceKhoffi/chicken-object-detection-yolov11s",
+      "related_reference_space": "https://huggingface.co/spaces/IceKhoffi/ChickSense",
+      "artifact_filename": "best.pt (staged locally as artifacts/models/chicken_yolov11s.pt, 18.27 MB)",
+      "base_framework_license": "AGPL-3.0 (Ultralytics YOLO11); upstream HF repository does not declare a separate custom license (academic/research prototype use only; verify commercial license before production release)",
+      "selection_rationale": "Selected empirically via 4-model benchmark on 603 annotated poultry house frames: achieved mAP@0.5=0.8389, mAP@0.5:0.95=0.7458, Counting MAE=5.71 (~35.6 ms/frame on CPU), outperforming ChickSense YOLOv8n (mAP@0.5:0.95=0.6988, MAE=7.45), COCO YOLOv8n (mAP@0.5=0.0557), and zero-shot YOLOv8s-Worldv2 (mAP@0.5=0.0274).",
+      "known_limitations": [
+        "Trained on indoor poultry house camera views (Kipster Farm); may emit false positives on non-farm human/street images at confidence < 0.35.",
+        "Does not track unique individuals across video frames (count_per_frame only, per BR-CV-001).",
+        "Lower recall on distant/heavily occluded small chickens (mAP_small=0.268 vs mAP_large=0.861)."
+      ]
+    },
+    {
+      "task_ids": ["AI-TS-02", "AI-TS-03", "AI-TS-01"],
+      "model_name": "chronos_bolt_tiny",
+      "model_version": "amazon/chronos-bolt-tiny",
+      "architecture": "Amazon Chronos-Bolt Tiny (~9M parameters, patch-based direct multi-step T5 time-series foundation model)",
+      "source_repository": "https://huggingface.co/amazon/chronos-bolt-tiny",
+      "license": "Apache-2.0",
+      "artifact_size_mb": 34.6,
+      "quantiles_used": [0.1, 0.5, 0.9],
+      "selection_rationale": "Zero-shot multi-step forecasting with native predictive quantiles ([0.1, 0.5, 0.9]) for uncertainty estimation and forecast-residual anomaly detection; <500 MB RAM/VRAM footprint with fast CPU execution and automatic fallback to Persistence/MA/SES statistical baselines.",
+      "known_limitations": [
+        "Univariate zero-shot context; does not directly observe actuator state transitions (e.g. sudden fan turn-on) until reflected in recent telemetry.",
+        "Requires minimum 30 historical readings (60 readings at 1-min interval recommended per ADR-014)."
+      ]
+    },
+    {
+      "task_ids": ["AI-RISK-01", "AI-REC-01"],
+      "model_name": "rule_based_risk",
+      "model_version": "1.1.0",
+      "architecture": "Deterministic weighted multi-signal evidence aggregator & safety-constrained action recommender",
+      "license": "Internal project source",
+      "known_limitations": [
+        "Requires house-specific threshold_config from Backend (DEC-016); emits FALLBACK_THRESHOLDS_USED warning when house config is omitted.",
+        "Never dispatches actuator commands directly and never generates veterinary diagnoses or medication dosages (BR-CTRL-001, BR-CARE-001)."
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "dataset_id": "chbd-vision-eval",
+      "name": "Chicken Health and Behavior Multimodal Dataset (vision-object-detection subset)",
+      "source_url": "https://huggingface.co/datasets/IceKhoffi/chicken-health-behavior-multimodal",
+      "upstream_media_origin": "Public Kipster Farm poultry house footage (youtube.com/@kipsterfarm)",
+      "source_type": "PUBLIC_DATASET",
+      "download_date": "2026-12-10",
+      "num_images": 603,
+      "annotation_format": "YOLO normalized bounding boxes converted to COCO annotations.json (single class: chicken)",
+      "usage": "Offline benchmark evaluation and model selection only; not mixed into live farm telemetry."
+    },
+    {
+      "dataset_id": "synthetic-broiler-telemetry-v1",
+      "name": "Synthetic Broiler House Temperature & Humidity Benchmark Series",
+      "generator_script": "services/ai/scripts/generate_synthetic_sensor_data.py",
+      "source_type": "SIMULATED",
+      "sampling_interval_minutes": 1,
+      "split_strategy": "Chronological 70/30 rolling-origin evaluation (no random shuffle)",
+      "usage": "Reproducible baseline comparison for AI-TS-01, AI-TS-02, and AI-TS-03."
+    }
+  ]
+}

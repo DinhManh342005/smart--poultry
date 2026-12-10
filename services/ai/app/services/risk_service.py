@@ -1,61 +1,56 @@
 """Risk evaluation service."""
 
-from datetime import datetime
-from typing import List
-import uuid
-import logging
+from __future__ import annotations
 
-from app.schemas.risk import RiskRequest, RiskResponse, RiskResult
-from app.schemas.common import BaseAIResponse, WarningInfo
-from app.pipelines.risk.aggregator import evaluate_risk
-from app.pipelines.risk.recommender import get_recommendations_for_evidence
-from app.services.model_registry import model_registry
-from app.core.errors import ModelNotLoadedError, InferenceError
+import uuid
+from datetime import UTC, datetime
+
+from app.core.errors import InferenceError, ModelNotLoadedError
 from app.core.logging import get_logger
+from app.pipelines.risk.aggregator import evaluate_risk
+from app.schemas.common import WarningInfo
+from app.schemas.risk import RiskRequest, RiskResponse
+from app.services.model_registry import model_registry
 
 logger = get_logger("risk_service")
 
 
 class RiskService:
-    """Orchestrates risk evaluation and recommendation generation."""
+    """Orchestrates risk evaluation (AI-RISK-01) and recommendations (AI-REC-01)."""
 
     async def evaluate(self, request: RiskRequest) -> RiskResponse:
-        """Evaluate risk level and generate recommendations."""
+        """Evaluate aggregated risk level and generate safety-constrained recommendations."""
         request_id = str(uuid.uuid4())
 
         try:
-            # Core risk evaluation
-            risk_result = evaluate_risk(request)
-
-            # Enhance recommendations using recommender module
-            enhanced_recs = get_recommendations_for_evidence(
-                evidence=risk_result.evidence,
-                risk_level=risk_result.level,
-                flock_age_days=request.flock_age_days,
-            )
-
-            # Merge: keep aggregator's recommendations as primary, add any missing from recommender
-            existing_codes = {r.action_code for r in risk_result.recommendations}
-            for rec in enhanced_recs:
-                if rec.action_code not in existing_codes:
-                    risk_result.recommendations.append(rec)
+            risk_result, used_fallback = evaluate_risk(request)
+            warnings: list[WarningInfo] = []
+            if used_fallback:
+                warnings.append(
+                    WarningInfo(
+                        code="FALLBACK_THRESHOLDS_USED",
+                        message=(
+                            "House-specific threshold_config was not provided for one or more "
+                            "metrics; service fallback configuration was applied (DEC-016)"
+                        ),
+                    )
+                )
 
             return RiskResponse(
                 request_id=request_id,
                 task_type="RISK",
-                model_name="rule_based_risk",
+                model_name=model_registry.get_name("risk"),
                 model_version=model_registry.get_version("risk"),
-                generated_at=datetime.utcnow(),
+                generated_at=datetime.now(UTC),
                 result_schema_version="1.0",
                 result=risk_result,
-                warnings=[],
+                warnings=warnings,
             )
-
         except (ModelNotLoadedError, InferenceError):
             raise
-        except Exception as e:
-            logger.error(f"Risk evaluation failed: {e}", exc_info=True)
-            raise InferenceError(str(e), "rule_based_risk", request_id)
+        except Exception as exc:
+            logger.error(f"Risk evaluation failed: {exc}", exc_info=True)
+            raise InferenceError(str(exc), "rule_based_risk", request_id) from exc
 
 
 risk_service = RiskService()
