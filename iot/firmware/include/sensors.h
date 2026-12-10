@@ -10,10 +10,12 @@ enum class SensorState {
 
 struct SensorReading {
     float value;
-    const char *unit;
+    const char* unit;
     SensorState state;
     uint32_t measuredAtMs;
 };
+
+bool isWithinEngineeringBounds(float value, float minValid, float maxValid);
 
 class DhtSensor {
    public:

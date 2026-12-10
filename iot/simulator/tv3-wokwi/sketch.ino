@@ -47,12 +47,15 @@ static const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 static const uint32_t WIFI_RETRY_INTERVAL_MS  = 30000;
 
 // --- Chu ky & Backoff (khong dung delay() chan loop) ---
-static const bool     PRINT_ONLY_DEFAULT       = false;
-static const uint32_t HTTP_TIMEOUT_MS          = 15000;
-static const uint32_t TELEMETRY_INTERVAL_MS    = 10000;
-static const uint32_t COMMAND_POLL_INTERVAL_MS = 5000;
-static const uint32_t BACKOFF_BASE_MS          = 5000;
-static const uint32_t BACKOFF_MAX_MS           = 60000;
+// Moi zone gui moi 15s (2 zone xen ke cach nhau 7.5s) de tranh don dap TLS tren Wokwi
+static const bool     PRINT_ONLY_DEFAULT         = false;
+static const uint32_t HTTP_CONNECT_TIMEOUT_MS    = 20000;
+static const uint32_t HTTP_TIMEOUT_MS            = 25000;
+static const uint32_t ZONE_STEP_INTERVAL_MS      = 7500;
+static const uint32_t COMMAND_POLL_INTERVAL_MS   = 5000;
+static const uint32_t MIN_HTTP_GAP_MS            = 1500;
+static const uint32_t BACKOFF_BASE_MS            = 5000;
+static const uint32_t BACKOFF_MAX_MS             = 60000;
 
 // --- Gioi han ky thuat cam bien ---
 static const float TEMP_MIN_VALID = -40.0f, TEMP_MAX_VALID = 80.0f;
@@ -128,11 +131,19 @@ static RuntimeConfig cfg;
 static ActuatorState actuator = { false, 0 };
 
 static bool     ntpStarted        = false;
-static uint32_t lastTelemetryMs   = 0;
+static uint32_t lastZoneStepMs    = 0;
+static size_t   nextZoneIndex     = 0;
 static uint32_t lastCommandPollMs = 0;
+static uint32_t lastHttpFinishMs  = 0;
 static uint32_t lastWifiTryMs     = 0;
 static bool     warnedNoBackend   = false;
 static uint32_t bootNonce         = 0;
+
+// Tai su dung ket noi TCP/TLS Keep-Alive giua cac lan gui de tranh bat tay TLS 15s moi lan
+static WiFiClient       sharedPlainClient;
+static WiFiClientSecure sharedSecureClient;
+static HTTPClient       sharedHttp;
+static bool             tlsConfigured = false;
 
 // Bo nho vong chong thuc thi trung idempotencyKey
 static const size_t DEDUP_RING_SIZE = 8;
@@ -382,48 +393,71 @@ static size_t buildTelemetryContractJson(Zone& z, const Reading& r, const char* 
   return (n > 0 && n < len) ? n : 0;
 }
 
-// ============================== HTTP HELPER (HTTP & HTTPS) ==============================
-static int performHttpRequest(const char* method, const char* url, const char* requestBody,
-                              char* responseBuf, size_t responseBufLen) {
-  bool isHttps = (strcmp(cfg.scheme, "https") == 0);
-  WiFiClient plainClient;
-  WiFiClientSecure secureClient;
-  HTTPClient http;
-  http.useHTTP10(true);  // Tranh Transfer-Encoding: chunked cua Tomcat de ArduinoJson parse sach
-  http.setTimeout(HTTP_TIMEOUT_MS);
+// ============================== HTTP HELPER (KEEP-ALIVE TLS REUSE) ==============================
+static void resetSharedHttpConnection() {
+  sharedHttp.end();
+  sharedSecureClient.stop();
+  sharedPlainClient.stop();
+}
 
-  bool begun = false;
-  if (isHttps) {
-    secureClient.setInsecure();  // Demo Cloudflare Tunnel TLS
-    begun = http.begin(secureClient, url);
-  } else {
-    begun = http.begin(plainClient, url);
+static int executeSingleHttpAttempt(const char* method, const char* url, const char* requestBody,
+                                    char* responseBuf, size_t responseBufLen) {
+  bool isHttps = (strcmp(cfg.scheme, "https") == 0);
+  if (isHttps && !tlsConfigured) {
+    sharedSecureClient.setInsecure();  // Demo Cloudflare Tunnel TLS
+    sharedSecureClient.setTimeout(HTTP_TIMEOUT_MS / 1000);
+    tlsConfigured = true;
   }
+
+  sharedHttp.setReuse(true);  // Giu ket noi Keep-Alive qua Cloudflare Tunnel
+  sharedHttp.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  sharedHttp.setTimeout(HTTP_TIMEOUT_MS);
+
+  bool begun = isHttps ? sharedHttp.begin(sharedSecureClient, url)
+                       : sharedHttp.begin(sharedPlainClient, url);
   if (!begun) {
-    http.end();
+    resetSharedHttpConnection();
     return -1000;
   }
 
   if (cfg.deviceToken[0] != '\0') {
-    http.addHeader(DEVICE_TOKEN_HEADER, cfg.deviceToken);
+    sharedHttp.addHeader(DEVICE_TOKEN_HEADER, cfg.deviceToken);
   }
   int statusCode = -1;
   if (strcmp(method, "POST") == 0) {
-    http.addHeader("Content-Type", "application/json");
-    statusCode = http.POST((uint8_t*)requestBody, strlen(requestBody));
+    sharedHttp.addHeader("Content-Type", "application/json");
+    statusCode = sharedHttp.POST((uint8_t*)requestBody, strlen(requestBody));
   } else {
-    statusCode = http.GET();
+    statusCode = sharedHttp.GET();
   }
 
   if (statusCode > 0 && responseBuf != nullptr && responseBufLen > 0) {
-    String payload = http.getString();
+    String payload = sharedHttp.getString();
     size_t copyLen = payload.length();
     if (copyLen >= responseBufLen) copyLen = responseBufLen - 1;
     memcpy(responseBuf, payload.c_str(), copyLen);
     responseBuf[copyLen] = '\0';
+  } else if (statusCode > 0) {
+    sharedHttp.getString();  // Xa het body de giu stream Keep-Alive sach
   }
-  http.end();
+
+  if (statusCode < 0) {
+    resetSharedHttpConnection();
+  } else {
+    sharedHttp.end();  // Voi setReuse(true), end() giu socket mo cho request ke tiep
+  }
   return statusCode;
+}
+
+static int performHttpRequest(const char* method, const char* url, const char* requestBody,
+                              char* responseBuf, size_t responseBufLen) {
+  int code = executeSingleHttpAttempt(method, url, requestBody, responseBuf, responseBufLen);
+  if (code < 0 && WiFi.status() == WL_CONNECTED) {
+    // Neu socket Keep-Alive cu vua bi server dong, mo ket noi moi va thu lai ngay 1 lan
+    code = executeSingleHttpAttempt(method, url, requestBody, responseBuf, responseBufLen);
+  }
+  lastHttpFinishMs = millis();
+  return code;
 }
 
 // ============================== GUI TELEMETRY ==============================
@@ -689,6 +723,7 @@ static void handleSerialCommand(char* line) {
       else if (strncmp(hostArg, "http://", 7) == 0) hostArg += 7;
       size_t n = strlen(hostArg);
       while (n > 0 && hostArg[n - 1] == '/') hostArg[--n] = '\0';
+      resetSharedHttpConnection();
       strncpy(cfg.scheme, "https", sizeof(cfg.scheme) - 1);
       strncpy(cfg.host, hostArg, sizeof(cfg.host) - 1);
       cfg.host[sizeof(cfg.host) - 1] = '\0';
@@ -703,6 +738,7 @@ static void handleSerialCommand(char* line) {
     char* hostArg = strtok(nullptr, " \t");
     char* portArg = strtok(nullptr, " \t");
     if (hostArg && portArg) {
+      resetSharedHttpConnection();
       strncpy(cfg.scheme, "http", sizeof(cfg.scheme) - 1);
       strncpy(cfg.host, hostArg, sizeof(cfg.host) - 1);
       cfg.port = (uint16_t)atoi(portArg);
@@ -808,7 +844,7 @@ void setup() {
   Serial.println("=== Smart Poultry IoT Wokwi - Telemetry & Command v1.0 ===");
   startWifi();
   printHelp();
-  lastTelemetryMs   = millis() - TELEMETRY_INTERVAL_MS;
+  lastZoneStepMs    = millis() - ZONE_STEP_INTERVAL_MS;
   lastCommandPollMs = millis();
 }
 
@@ -817,15 +853,19 @@ void loop() {
   maintainWifi();
 
   uint32_t nowMs = millis();
-  if (nowMs - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {
-    lastTelemetryMs = nowMs;
-    Serial.println("---------------- CHU KY TELEMETRY ----------------");
-    for (size_t i = 0; i < ZONE_COUNT; i++) {
-      processZone(zones[i]);
-    }
+  // Gui xen ke tung zone (ZONE_A roi 7.5s sau ZONE_B) de tranh nghen TLS tren Wokwi
+  if (nowMs - lastZoneStepMs >= ZONE_STEP_INTERVAL_MS) {
+    lastZoneStepMs = nowMs;
+    Zone& z = zones[nextZoneIndex];
+    nextZoneIndex = (nextZoneIndex + 1) % ZONE_COUNT;
+    Serial.printf("---------------- TELEMETRY [%s] ----------------\n", z.id);
+    processZone(z);
+    nowMs = millis();
   }
 
-  if (nowMs - lastCommandPollMs >= COMMAND_POLL_INTERVAL_MS) {
+  // Chi poll command khi cach lan goi HTTP truoc it nhat MIN_HTTP_GAP_MS
+  if ((nowMs - lastCommandPollMs >= COMMAND_POLL_INTERVAL_MS) &&
+      (nowMs - lastHttpFinishMs >= MIN_HTTP_GAP_MS)) {
     lastCommandPollMs = nowMs;
     pollPendingCommands();
   }

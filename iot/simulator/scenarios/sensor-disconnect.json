@@ -1,23 +1,25 @@
 {
   "scenarioId": "sensor-disconnect",
-  "description": "Sensor stops responding after 120s; firmware must emit no numeric reading and mark the metric unavailable.",
-  "dataOrigin": "SIMULATED",
+  "description": "Sensor stops responding after 120s; firmware must emit no fake numeric reading for the failed metric.",
+  "sourceType": "SIMULATED",
   "durationSeconds": 300,
   "readings": [
     {
       "metric": "TEMPERATURE",
       "behavior": "disconnect",
-      "unit": "Cel",
+      "unit": "CEL",
+      "quality": "GOOD",
       "value": 27.0,
-      "intervalSeconds": 5,
+      "intervalSeconds": 10,
       "disconnectAfterSeconds": 120
     },
     {
       "metric": "HUMIDITY",
       "behavior": "constant",
-      "unit": "%",
+      "unit": "PERCENT",
+      "quality": "GOOD",
       "value": 60.0,
-      "intervalSeconds": 5
+      "intervalSeconds": 10
     }
   ],
   "commands": []
