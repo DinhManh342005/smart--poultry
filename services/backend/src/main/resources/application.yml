@@ -45,3 +45,8 @@ app:
       username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
       email: ${BOOTSTRAP_ADMIN_EMAIL:admin@smartpoultry.local}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  iot:
+    shared-device-token: ${IOT_DEVICE_TOKEN:local-dev-device-token-change-in-env}
+    stale-threshold-seconds: ${IOT_STALE_THRESHOLD_SECONDS:300}
+    max-clock-skew-seconds: ${IOT_MAX_CLOCK_SKEW_SECONDS:86400}
+    command-timeout-seconds: ${IOT_COMMAND_TIMEOUT_SECONDS:60}

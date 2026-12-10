@@ -37,81 +37,38 @@
       "top": 110,
       "left": 260,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledFan",
+      "top": -145,
+      "left": 25,
+      "attrs": { "color": "cyan", "label": "FAN (GPIO26)" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rFan",
+      "top": -80,
+      "left": 15,
+      "attrs": { "value": "220" }
     }
   ],
   "connections": [
-    [
-      "esp:3V3",
-      "dhtA:VCC",
-      "red",
-      []
-    ],
-    [
-      "esp:GND.1",
-      "dhtA:GND",
-      "black",
-      []
-    ],
-    [
-      "esp:D19",
-      "dhtA:SDA",
-      "green",
-      []
-    ],
-    [
-      "esp:VIN",
-      "mqA:VCC",
-      "red",
-      []
-    ],
-    [
-      "esp:GND.1",
-      "mqA:GND",
-      "black",
-      []
-    ],
-    [
-      "esp:D34",
-      "mqA:AO",
-      "orange",
-      []
-    ],
-    [
-      "esp:3V3",
-      "dhtB:VCC",
-      "red",
-      []
-    ],
-    [
-      "esp:GND.2",
-      "dhtB:GND",
-      "black",
-      []
-    ],
-    [
-      "esp:D18",
-      "dhtB:SDA",
-      "green",
-      []
-    ],
-    [
-      "esp:VIN",
-      "mqB:VCC",
-      "red",
-      []
-    ],
-    [
-      "esp:GND.2",
-      "mqB:GND",
-      "black",
-      []
-    ],
-    [
-      "esp:D35",
-      "mqB:AO",
-      "orange",
-      []
-    ]
+    [ "esp:3V3", "dhtA:VCC", "red", [] ],
+    [ "esp:GND.1", "dhtA:GND", "black", [] ],
+    [ "esp:D19", "dhtA:SDA", "green", [] ],
+    [ "esp:VIN", "mqA:VCC", "red", [] ],
+    [ "esp:GND.1", "mqA:GND", "black", [] ],
+    [ "esp:D34", "mqA:AO", "orange", [] ],
+    [ "esp:3V3", "dhtB:VCC", "red", [] ],
+    [ "esp:GND.2", "dhtB:GND", "black", [] ],
+    [ "esp:D18", "dhtB:SDA", "green", [] ],
+    [ "esp:VIN", "mqB:VCC", "red", [] ],
+    [ "esp:GND.2", "mqB:GND", "black", [] ],
+    [ "esp:D35", "mqB:AO", "orange", [] ],
+    [ "esp:D26", "rFan:1", "cyan", [] ],
+    [ "rFan:2", "ledFan:A", "cyan", [] ],
+    [ "ledFan:C", "esp:GND.2", "black", [] ]
   ],
   "dependencies": {}
 }

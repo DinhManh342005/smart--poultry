@@ -45,7 +45,7 @@ POST /api/v1/devices/{deviceId}/commands
 Device polls:
 ```
 GET /api/v1/devices/{deviceId}/commands/pending
-Authorization: Bearer <device-token>
+X-Device-Token: <device-token>
 ```
 
 ### Response (200)
@@ -74,7 +74,7 @@ Authorization: Bearer <device-token>
 Device reports execution result:
 ```
 POST /api/v1/devices/{deviceId}/commands/{commandId}/ack
-Authorization: Bearer <device-token>
+X-Device-Token: <device-token>
 ```
 
 ### Request

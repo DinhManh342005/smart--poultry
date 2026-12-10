@@ -36,6 +36,7 @@ import com.example.poultry.farm.repository.HouseThresholdRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -58,14 +59,17 @@ public class FarmService implements HouseCatalogService {
 
 	private final JdbcTemplate jdbcTemplate;
 
+	private final ObjectProvider<LatestSensorProvider> latestSensorProvider;
+
 	public FarmService(FarmRepository farmRepository, HouseRepository houseRepository,
 			HouseThresholdRepository houseThresholdRepository, HouseDeviceRepository houseDeviceRepository,
-			JdbcTemplate jdbcTemplate) {
+			JdbcTemplate jdbcTemplate, ObjectProvider<LatestSensorProvider> latestSensorProvider) {
 		this.farmRepository = farmRepository;
 		this.houseRepository = houseRepository;
 		this.houseThresholdRepository = houseThresholdRepository;
 		this.houseDeviceRepository = houseDeviceRepository;
 		this.jdbcTemplate = jdbcTemplate;
+		this.latestSensorProvider = latestSensorProvider;
 	}
 
 	@Transactional(readOnly = true)
@@ -179,8 +183,11 @@ public class FarmService implements HouseCatalogService {
 				"SELECT COUNT(*) FROM flocks WHERE house_id = ? AND status = 'ACTIVE'", Long.class, houseId);
 		Long openAlertCount = this.jdbcTemplate
 			.queryForObject("SELECT COUNT(*) FROM alerts WHERE house_id = ? AND status = 'OPEN'", Long.class, houseId);
+		LatestSensorProvider provider = this.latestSensorProvider.getIfAvailable();
+		List<Object> latestSensors = provider == null ? List.of()
+				: List.copyOf(provider.findLatestSensorsForHouse(houseId));
 		return new HouseOverviewResponse(house, deviceCount, flockCount == null ? 0L : flockCount,
-				openAlertCount == null ? 0L : openAlertCount, List.of());
+				openAlertCount == null ? 0L : openAlertCount, latestSensors);
 	}
 
 	@Transactional(readOnly = true)
@@ -221,6 +228,19 @@ public class FarmService implements HouseCatalogService {
 		if (!this.houseRepository.existsById(houseId)) {
 			throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "House not found: " + houseId);
 		}
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<String> resolveHouseId(String houseIdOrCode) {
+		if (houseIdOrCode == null || houseIdOrCode.isBlank()) {
+			return Optional.empty();
+		}
+		String trimmed = houseIdOrCode.trim();
+		if (this.houseRepository.existsById(trimmed)) {
+			return Optional.of(trimmed);
+		}
+		return this.houseRepository.findFirstByCodeIgnoreCase(trimmed).map(HouseEntity::getId);
 	}
 
 	@Override

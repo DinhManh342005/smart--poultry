@@ -31,6 +31,11 @@ services:
       SPRING_DATASOURCE_USERNAME: poultry_app
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in infra/.env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env}
+      IOT_DEVICE_TOKEN: ${IOT_DEVICE_TOKEN:-local-dev-device-token-change-in-env}
+      BOOTSTRAP_ADMIN_ENABLED: ${BOOTSTRAP_ADMIN_ENABLED:-false}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@smartpoultry.local}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
