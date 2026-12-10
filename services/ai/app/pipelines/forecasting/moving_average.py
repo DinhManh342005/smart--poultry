@@ -1,111 +1,71 @@
-"""Advanced forecasting models - ARIMA, Prophet wrappers (optional)."""
+"""Statistical ARIMA forecasting wrapper (optional benchmark comparison)."""
 
-from typing import List, Optional
-from datetime import datetime, timedelta
+from __future__ import annotations
+
+from datetime import timedelta
+
 import numpy as np
-import logging
 
-from app.schemas.timeseries import TelemetryPoint, ForecastPoint
 from app.core.logging import get_logger
+from app.pipelines.forecasting.persistence import moving_average_forecast
+from app.schemas.timeseries import ForecastPoint, TelemetryPoint
 
-logger = get_logger("forecasting_advanced")
+logger = get_logger("forecasting_arima")
 
 
 def arima_forecast(
-    history: List[TelemetryPoint],
+    history: list[TelemetryPoint],
     horizon_minutes: int,
-    order: tuple = (1, 1, 1),
+    order: tuple[int, int, int] = (1, 1, 1),
     sampling_interval_min: int = 1,
-) -> List[ForecastPoint]:
-    """
-    ARIMA forecast using statsmodels.
-
-    Requires: pip install statsmodels
-    """
+) -> list[ForecastPoint]:
+    """ARIMA forecast using statsmodels, falling back cleanly to moving average."""
     try:
         from statsmodels.tsa.arima.model import ARIMA
     except ImportError:
-        logger.warning("statsmodels not available, using moving average baseline")
-        from app.pipelines.forecasting.persistence import moving_average_forecast
-        return moving_average_forecast(history, horizon_minutes)
+        logger.warning("statsmodels not installed, falling back to moving average")
+        return moving_average_forecast(
+            history,
+            horizon_minutes,
+            sampling_interval_min=sampling_interval_min,
+        )
 
     if len(history) < 30:
-        logger.warning("Insufficient data for ARIMA, using baseline")
-        from app.pipelines.forecasting.persistence import moving_average_forecast
-        return moving_average_forecast(history, horizon_minutes)
+        return moving_average_forecast(
+            history,
+            horizon_minutes,
+            sampling_interval_min=sampling_interval_min,
+        )
 
-    values = np.array([p.value for p in history])
+    values = np.array([p.value for p in history], dtype=float)
+    steps = max(1, horizon_minutes // max(1, sampling_interval_min))
 
     try:
         model = ARIMA(values, order=order)
         fitted = model.fit()
-
-        forecast_result = fitted.forecast(steps=horizon_minutes // sampling_interval_min)
-        forecast_values = forecast_result.predicted_mean
-        conf_int = forecast_result.conf_int(alpha=0.05)  # 95% CI
+        fc_res = fitted.get_forecast(steps=steps)
+        pred_mean = np.asarray(fc_res.predicted_mean, dtype=float)
+        conf_int = np.asarray(fc_res.conf_int(alpha=0.05), dtype=float)
 
         last_time = history[-1].measured_at
-        forecasts = []
-
-        for i, (val, (lower, upper)) in enumerate(zip(forecast_values, conf_int)):
-            h = (i + 1) * sampling_interval_min
-            target_time = last_time + timedelta(minutes=h)
-            uncertainty = float((upper - lower) / 2) if upper > lower else None
-            forecasts.append(ForecastPoint(
-                target_time=target_time,
-                horizon_seconds=h * 60,
-                value=float(val),
-                uncertainty=uncertainty,
-            ))
-
+        forecasts: list[ForecastPoint] = []
+        for idx in range(steps):
+            h = (idx + 1) * sampling_interval_min
+            lower, upper = float(conf_int[idx, 0]), float(conf_int[idx, 1])
+            uncertainty = (upper - lower) / 2.0 if upper > lower else None
+            forecasts.append(
+                ForecastPoint(
+                    target_time=last_time + timedelta(minutes=h),
+                    horizon_seconds=h * 60,
+                    value=float(pred_mean[idx]),
+                    uncertainty=uncertainty,
+                )
+            )
         return forecasts
-
-    except Exception as e:
-        logger.error(f"ARIMA forecast failed: {e}")
-        from app.pipelines.forecasting.persistence import moving_average_forecast
-        return moving_average_forecast(history, horizon_minutes)
-
-
-def select_best_baseline(
-    history: List[TelemetryPoint],
-    horizon_minutes: int,
-    test_size: int = 10,
-) -> str:
-    """
-    Select best baseline model using rolling validation.
-
-    Returns: 'persistence', 'moving_average', 'exponential_smoothing'
-    """
-    from app.pipelines.forecasting.persistence import (
-        persistence_forecast, moving_average_forecast, exponential_smoothing_forecast, evaluate_forecast_accuracy
-    )
-
-    if len(history) < test_size + 20:
-        return "moving_average"
-
-    # Split
-    train = history[:-test_size]
-    test = history[-test_size:]
-    test_values = [p.value for p in test]
-
-    models = {
-        "persistence": lambda h: persistence_forecast(h, horizon_minutes),
-        "moving_average": lambda h: moving_average_forecast(h, horizon_minutes),
-        "exponential_smoothing": lambda h: exponential_smoothing_forecast(h, horizon_minutes),
-    }
-
-    best_model = "moving_average"
-    best_rmse = float('inf')
-
-    for name, model_fn in models.items():
-        try:
-            preds = model_fn(train)
-            pred_values = [p.value for p in preds[:len(test_values)]]
-            metrics = evaluate_forecast_accuracy(test_values, pred_values)
-            if metrics.get('rmse', float('inf')) < best_rmse:
-                best_rmse = metrics['rmse']
-                best_model = name
-        except Exception:
-            continue
-
-    return best_model
+    except Exception as exc:
+        logger.warning(f"ARIMA fit failed ({exc}), falling back to moving average")
+        return moving_average_forecast(
+            history,
+            horizon_minutes,
+            sampling_interval_min=sampling_interval_min,
+        )

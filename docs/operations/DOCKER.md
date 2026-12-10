@@ -41,8 +41,8 @@ MYSQL_ROOT_PASSWORD=change_me_root_local
 BACKEND_PORT=8080
 JWT_SECRET=change_me_jwt_secret_min_32_chars
 
-# AI Service (host port -> container 8000)
-AI_SERVICE_PORT=8000
+# AI Service (host port -> container 8001)
+AI_SERVICE_PORT=8001
 
 # Web (host port -> container 80)
 WEB_PORT=5173
@@ -100,14 +100,18 @@ docker compose -f infra/compose.yaml down -v
 
 ---
 
-## 🌐 4. Các port và dịch vụ
+## 🌐 4. Các port và giao tiếp mạng Docker
 
-| Dịch vụ | Container port | Host port (mặc định) | Truy cập |
-|---------|----------------|----------------------|----------|
-| MySQL | 3306 | `${MYSQL_PORT}` (mặc định 3306) | `localhost:3306` |
-| Backend (Spring Boot) | 8080 | `${BACKEND_PORT}` (mặc định 8080) | `http://localhost:8080` |
-| AI Service (FastAPI) | 8000 | `${AI_SERVICE_PORT}` (mặc định 8000) | `http://localhost:8000` |
-| Web (React) | 80 | `${WEB_PORT}` (mặc định 5173) | `http://localhost:5173` |
+| Dịch vụ | Container port | Host port (mặc định) | Gọi từ máy Host (trình duyệt / `curl`) | Gọi nội bộ giữa các Container |
+|---------|----------------|----------------------|----------------------------------------|-------------------------------|
+| MySQL | 3306 | `${MYSQL_PORT}` (3306) | `localhost:3306` | `mysql:3306` |
+| Backend (Spring Boot) | 8080 | `${BACKEND_PORT}` (8080) | `http://localhost:8080` | `http://backend:8080` |
+| AI Service (FastAPI) | 8001 | `${AI_SERVICE_PORT}` (8001) | `http://localhost:8001` | `http://ai:8001` (`AI_SERVICE_URL`) |
+| Web (React) | 80 | `${WEB_PORT}` (5173) | `http://localhost:5173` | `http://web:80` |
+
+**Lưu ý riêng cho container `ai`:**
+- `compose.yaml` tự động mount `services/ai/artifacts/models` và `services/ai/artifacts/annotated` vào `/app/artifacts/...` cùng volume `ai_hf_cache` cho Hugging Face (`amazon/chronos-bolt-tiny`), nên model chỉ tải lần đầu và không bị mất khi restart container.
+- Nếu chưa có sẵn file `chicken_yolov11s.pt`, container `ai` sẽ tự tải từ Hugging Face ở lần gọi `/internal/v1/vision/detect` đầu tiên (`AUTO_DOWNLOAD_MODELS=true`).
 
 ---
 
@@ -122,7 +126,7 @@ curl http://localhost:8080/api/v1/health
 AI service health:
 
 ```bash
-curl http://localhost:8000/internal/v1/health
+curl http://localhost:8001/internal/v1/health
 ```
 
 Web:

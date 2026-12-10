@@ -1,217 +1,195 @@
-#!/usr/bin/env python
-"""Forecasting evaluation script - MAE, RMSE, rolling evaluation."""
+#!/usr/bin/env python3
+"""Forecasting evaluation script - compares Amazon Chronos-Bolt-Tiny vs statistical baselines."""
+
+from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
-from typing import List, Dict, Tuple
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
 import pandas as pd
-from datetime import datetime, timedelta
 
-from app.pipelines.forecasting.persistence import (
-    persistence_forecast, moving_average_forecast, exponential_smoothing_forecast,
-    evaluate_forecast_accuracy, select_best_baseline
-)
-from app.pipelines.forecasting.moving_average import arima_forecast
-from app.schemas.timeseries import TelemetryPoint
 from app.core.logging import setup_logging
+from app.pipelines.forecasting.chronos_bolt import chronos_bolt_forecast
+from app.pipelines.forecasting.moving_average import arima_forecast
+from app.pipelines.forecasting.persistence import (
+    evaluate_forecast_accuracy,
+    exponential_smoothing_forecast,
+    moving_average_forecast,
+    persistence_forecast,
+)
+from app.schemas.timeseries import ForecastPoint, TelemetryPoint
+from app.services.model_registry import model_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = setup_logging()
 
 
-def load_timeseries_data(data_dir: Path, metric: str) -> List[TelemetryPoint]:
-    """Load time series data from CSV or JSON."""
-    # Try CSV first
-    csv_files = list(data_dir.glob(f"*{metric}*.csv"))
-    if csv_files:
-        df = pd.read_csv(csv_files[0])
-        # Expect columns: timestamp, value
-        if "timestamp" in df.columns and "value" in df.columns:
-            return [
-                TelemetryPoint(measured_at=pd.to_datetime(row["timestamp"]), value=float(row["value"]))
-                for _, row in df.iterrows()
-            ]
+def load_timeseries_data(data_dir: Path, metric: str) -> list[TelemetryPoint]:
+    """Load chronological time-series data for a metric."""
+    candidates = sorted(data_dir.glob(f"*{metric}*forecast*.csv")) or sorted(
+        data_dir.glob(f"*{metric}*.csv")
+    )
+    if not candidates:
+        msg = f"No forecast CSV file found for metric '{metric}' in {data_dir}"
+        raise FileNotFoundError(msg)
 
-    # Try JSON
-    json_files = list(data_dir.glob(f"*{metric}*.json"))
-    if json_files:
-        with open(json_files[0]) as f:
-            data = json.load(f)
-        return [
-            TelemetryPoint(measured_at=pd.to_datetime(d["measured_at"]), value=float(d["value"]))
-            for d in data
-        ]
+    df = pd.read_csv(candidates[0])
+    if "timestamp" not in df.columns or "value" not in df.columns:
+        msg = f"CSV {candidates[0]} must contain 'timestamp' and 'value' columns"
+        raise ValueError(msg)
 
-    raise FileNotFoundError(f"No data file found for {metric} in {data_dir}")
+    return [
+        TelemetryPoint(
+            measured_at=pd.to_datetime(row["timestamp"], utc=True).to_pydatetime(),
+            value=float(row["value"]),
+        )
+        for _, row in df.iterrows()
+    ]
+
+
+def build_model_runners(
+    chronos_pipe: Any,
+) -> dict[str, Callable[[list[TelemetryPoint], int], list[ForecastPoint]]]:
+    """Assemble candidate forecasters (baselines + Chronos-Bolt-Tiny)."""
+    runners: dict[str, Callable[[list[TelemetryPoint], int], list[ForecastPoint]]] = {
+        "persistence": persistence_forecast,
+        "moving_average_10": lambda hist, hor: moving_average_forecast(hist, hor, window=10),
+        "exponential_smoothing": lambda hist, hor: exponential_smoothing_forecast(
+            hist,
+            hor,
+            alpha=0.3,
+        ),
+        "arima_1_1_1": arima_forecast,
+    }
+    if chronos_pipe is not None:
+        runners["chronos_bolt_tiny"] = lambda hist, hor: chronos_bolt_forecast(
+            chronos_pipe,
+            hist,
+            hor,
+        )
+    return runners
 
 
 def rolling_evaluation(
-    series: List[TelemetryPoint],
+    series: list[TelemetryPoint],
     horizon_minutes: int,
-    test_size: int,
-    window_size: int = None,
-    step: int = None,
-) -> Dict:
-    """
-    Rolling window evaluation for time series forecasting.
+    context_minutes: int = 120,
+    num_windows: int = 25,
+) -> dict[str, Any]:
+    """Run chronological rolling-origin evaluation across the test partition."""
+    chronos_pipe = model_registry.get_chronos()
+    runners = build_model_runners(chronos_pipe)
 
-    Expanding window: train on [0:t], test on [t:t+h]
-    """
-    if window_size is None:
-        window_size = len(series) - test_size
-    if step is None:
-        step = max(1, test_size // 5)
+    # Chronological 70/30 split — evaluate strictly on last 30% test segment
+    test_start = max(context_minutes, int(len(series) * 0.7))
+    max_origin = len(series) - horizon_minutes
+    if max_origin <= test_start:
+        msg = "Time series too short for chronological rolling evaluation"
+        raise ValueError(msg)
 
-    models = {
-        "persistence": lambda h, s: persistence_forecast(h, horizon_minutes),
-        "moving_average": lambda h, s: moving_average_forecast(h, horizon_minutes, window=min(20, len(h))),
-        "exponential_smoothing": lambda h, s: exponential_smoothing_forecast(h, horizon_minutes),
+    step = max(1, (max_origin - test_start) // max(1, num_windows))
+    origins = list(range(test_start, max_origin, step))
+
+    collected: dict[str, dict[str, list[float]]] = {
+        name: {"mae": [], "rmse": [], "mape": []} for name in runners
     }
 
-    # Add ARIMA if available
-    try:
-        models["arima"] = lambda h, s: arima_forecast(h, horizon_minutes)
-    except Exception:
-        pass
+    for origin in origins:
+        context = series[max(0, origin - context_minutes) : origin]
+        actual = [p.value for p in series[origin : origin + horizon_minutes]]
 
-    results = {name: {"mae": [], "rmse": [], "mape": []} for name in models}
-    n_splits = 0
-
-    for train_end in range(window_size, len(series) - horizon_minutes, step):
-        train = series[:train_end]
-        test = series[train_end:train_end + horizon_minutes]
-
-        if len(test) < horizon_minutes:
-            break
-
-        test_values = [p.value for p in test]
-
-        for name, model_fn in models.items():
+        for name, runner in runners.items():
             try:
-                preds = model_fn(train, series)
-                pred_values = [p.value for p in preds[:horizon_minutes]]
-                metrics = evaluate_forecast_accuracy(test_values, pred_values)
-
+                preds = runner(context, horizon_minutes)
+                metrics = evaluate_forecast_accuracy(actual, [p.value for p in preds])
                 if metrics:
-                    results[name]["mae"].append(metrics["mae"])
-                    results[name]["rmse"].append(metrics["rmse"])
-                    results[name]["mape"].append(metrics["mape"])
-            except Exception as e:
-                logger.warning(f"{name} failed at split {n_splits}: {e}")
+                    collected[name]["mae"].append(float(metrics["mae"]))
+                    collected[name]["rmse"].append(float(metrics["rmse"]))
+                    collected[name]["mape"].append(float(metrics["mape"]))
+            except Exception as exc:
+                logger.warning(f"Forecaster {name} failed at origin {origin}: {exc}")
 
-        n_splits += 1
-
-    # Aggregate
-    summary = {}
-    for name, metrics in results.items():
-        if metrics["mae"]:
+    summary: dict[str, Any] = {}
+    for name, vals in collected.items():
+        if vals["mae"]:
             summary[name] = {
-                "mae_mean": float(np.mean(metrics["mae"])),
-                "mae_std": float(np.std(metrics["mae"])),
-                "rmse_mean": float(np.mean(metrics["rmse"])),
-                "rmse_std": float(np.std(metrics["rmse"])),
-                "mape_mean": float(np.mean(metrics["mape"])),
-                "mape_std": float(np.std(metrics["mape"])),
-                "n_splits": n_splits,
+                "mae_mean": round(float(np.mean(vals["mae"])), 4),
+                "mae_std": round(float(np.std(vals["mae"])), 4),
+                "rmse_mean": round(float(np.mean(vals["rmse"])), 4),
+                "rmse_std": round(float(np.std(vals["rmse"])), 4),
+                "mape_mean": round(float(np.mean(vals["mape"])), 4),
+                "n_splits": len(vals["mae"]),
             }
-
     return summary
 
 
 def horizon_evaluation(
-    series: List[TelemetryPoint],
-    horizons: List[int],
-    test_size: int = 50,
-) -> Dict:
-    """Evaluate forecast accuracy at different horizons."""
-    train = series[:-test_size]
-    test = series[-test_size:]
+    series: list[TelemetryPoint],
+    horizons: list[int],
+    context_minutes: int = 120,
+) -> dict[str, Any]:
+    """Compare forecast degradation across multiple horizons (e.g., 5, 10, 15, 30 min)."""
+    chronos_pipe = model_registry.get_chronos()
+    runners = build_model_runners(chronos_pipe)
 
-    results = {}
-    for horizon in horizons:
-        horizon_results = {}
-        test_values = [p.value for p in test[:horizon]]
+    max_h = max(horizons)
+    origin = len(series) - max_h
+    context = series[max(0, origin - context_minutes) : origin]
 
-        models = {
-            "persistence": persistence_forecast,
-            "moving_average": lambda h, **kw: moving_average_forecast(h, horizon),
-            "exponential_smoothing": lambda h, **kw: exponential_smoothing_forecast(h, horizon),
-        }
-
-        try:
-            models["arima"] = lambda h, **kw: arima_forecast(h, horizon)
-        except Exception:
-            pass
-
-        for name, model_fn in models.items():
-            try:
-                preds = model_fn(train, horizon_minutes=horizon)
-                pred_values = [p.value for p in preds[:horizon]]
-                metrics = evaluate_forecast_accuracy(test_values, pred_values)
-                if metrics:
-                    horizon_results[name] = metrics
-            except Exception as e:
-                logger.warning(f"{name} failed at horizon {horizon}: {e}")
-
-        if horizon_results:
-            results[f"horizon_{horizon}min"] = horizon_results
-
+    results: dict[str, Any] = {}
+    for hor in horizons:
+        actual = [p.value for p in series[origin : origin + hor]]
+        hor_summary: dict[str, Any] = {}
+        for name, runner in runners.items():
+            preds = runner(context, hor)
+            metrics = evaluate_forecast_accuracy(actual, [p.value for p in preds])
+            if metrics:
+                hor_summary[name] = metrics
+        results[f"horizon_{hor}min"] = hor_summary
     return results
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Evaluate forecasting models")
-    parser.add_argument("--data-dir", type=Path, required=True, help="Directory with time series data")
-    parser.add_argument("--metric", type=str, default="TEMPERATURE", help="Metric to evaluate")
+def main() -> None:
+    """CLI entry point for forecasting evaluation."""
+    parser = argparse.ArgumentParser(description="Evaluate poultry sensor forecasting models")
+    parser.add_argument("--data-dir", type=Path, required=True, help="Time-series eval directory")
+    parser.add_argument("--metric", type=str, default="TEMPERATURE", help="TEMPERATURE or HUMIDITY")
     parser.add_argument("--output", type=Path, required=True, help="Output JSON file")
-    parser.add_argument("--horizon", type=int, default=10, help="Forecast horizon in minutes")
-    parser.add_argument("--test-size", type=int, default=50, help="Test set size")
-    parser.add_argument("--horizons", type=int, nargs="+", default=[5, 10, 15, 30], help="Horizons to evaluate")
+    parser.add_argument("--horizon", type=int, default=10, help="Primary horizon in minutes")
+    parser.add_argument(
+        "--horizons",
+        type=int,
+        nargs="+",
+        default=[5, 10, 15, 30],
+        help="Horizons to benchmark",
+    )
     args = parser.parse_args()
 
-    # Load data
     series = load_timeseries_data(args.data_dir, args.metric)
-    logger.info(f"Loaded {len(series)} data points for {args.metric}")
+    rolling = rolling_evaluation(series, horizon_minutes=args.horizon)
+    by_horizon = horizon_evaluation(series, horizons=args.horizons)
 
-    if len(series) < args.test_size + 30:
-        raise ValueError(f"Insufficient data: need at least {args.test_size + 30} points")
+    winner = min(rolling.items(), key=lambda kv: float(kv[1]["mae_mean"]))[0] if rolling else None
 
-    # Rolling evaluation
-    logger.info("Running rolling evaluation...")
-    rolling = rolling_evaluation(
-        series,
-        args.horizon,
-        args.test_size,
-    )
-
-    # Horizon evaluation
-    logger.info("Running horizon evaluation...")
-    horizon = horizon_evaluation(series, args.horizons, args.test_size)
-
-    # Best model selection
-    best = select_best_baseline(series, args.horizon, args.test_size)
-
-    # Combine
-    all_metrics = {
+    payload: dict[str, Any] = {
         "metric": args.metric,
+        "source_type": "SIMULATED",
         "data_points": len(series),
-        "test_size": args.test_size,
+        "split_strategy": "chronological_70_30_rolling_origin",
         "default_horizon_min": args.horizon,
-        "best_baseline": best,
+        "best_model_by_rolling_mae": winner,
         "rolling_evaluation": rolling,
-        "horizon_evaluation": horizon,
+        "horizon_evaluation": by_horizon,
     }
 
-    # Save
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.output, "w") as f:
-        json.dump(all_metrics, f, indent=2)
-
-    logger.info(f"Results saved to {args.output}")
-    logger.info(f"Best baseline: {best}")
-    for name, m in rolling.items():
-        logger.info(f"  {name}: MAE={m['mae_mean']:.4f}±{m['mae_std']:.4f}, RMSE={m['rmse_mean']:.4f}")
+    args.output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    logger.info(f"Saved forecast evaluation to {args.output} — winner: {winner}")
 
 
 if __name__ == "__main__":

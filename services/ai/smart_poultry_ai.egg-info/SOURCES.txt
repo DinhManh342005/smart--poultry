@@ -12,10 +12,12 @@ app/core/errors.py
 app/core/logging.py
 app/pipelines/anomaly/rule_baseline.py
 app/pipelines/anomaly/statistical.py
+app/pipelines/forecasting/chronos_bolt.py
 app/pipelines/forecasting/moving_average.py
 app/pipelines/forecasting/persistence.py
 app/pipelines/risk/aggregator.py
 app/pipelines/risk/recommender.py
+app/pipelines/vision/clustering.py
 app/pipelines/vision/detector.py
 app/pipelines/vision/frame_sampler.py
 app/pipelines/vision/region_mapper.py
@@ -33,3 +35,6 @@ smart_poultry_ai.egg-info/dependency_links.txt
 smart_poultry_ai.egg-info/requires.txt
 smart_poultry_ai.egg-info/top_level.txt
 tests/test_health.py
+tests/test_risk.py
+tests/test_timeseries.py
+tests/test_vision.py

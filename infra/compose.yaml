@@ -31,6 +31,7 @@ services:
       SPRING_DATASOURCE_USERNAME: poultry_app
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in infra/.env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env}
+      AI_SERVICE_URL: http://ai:8001
       IOT_DEVICE_TOKEN: ${IOT_DEVICE_TOKEN:-local-dev-device-token-change-in-env}
       BOOTSTRAP_ADMIN_ENABLED: ${BOOTSTRAP_ADMIN_ENABLED:-false}
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
@@ -48,17 +49,24 @@ services:
       retries: 10
       start_period: 30s
 
-# AI service is built from the AI directory and configured with an environment variable for its port. It exposes port 8000 and includes a health check to ensure the AI service is running properly.
+# AI service is built from the AI directory and configured with an environment variable for its port. It exposes port 8001 and includes a health check to ensure the AI service is running properly.
   ai:
     image: smart-poultry-ai:latest
     build:
       context: ../services/ai
     environment:
-      AI_SERVICE_PORT: 8000
+      AI_SERVICE_PORT: 8001
+      DEVICE: ${AI_DEVICE:-auto}
+      AUTO_DOWNLOAD_MODELS: "true"
+      HF_HUB_DISABLE_XET: "1"
     ports:
-      - "${AI_SERVICE_PORT:-8000}:8000"
+      - "${AI_SERVICE_PORT:-8001}:8001"
+    volumes:
+      - ../services/ai/artifacts/models:/app/artifacts/models
+      - ../services/ai/artifacts/annotated:/app/artifacts/annotated
+      - ai_hf_cache:/root/.cache/huggingface
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/internal/v1/health').status==200 else 1)\""]
+      test: ["CMD-SHELL", "python -c \"import json,sys,urllib.request; r=urllib.request.urlopen('http://localhost:8001/internal/v1/health'); d=json.loads(r.read()); sys.exit(0 if r.status==200 and d.get('status')=='UP' else 1)\""]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -78,3 +86,4 @@ services:
 # Volumes section defines a named volume for MySQL data persistence, ensuring that the database data is retained across container restarts and recreations.
 volumes:
   mysql_data:
+  ai_hf_cache:

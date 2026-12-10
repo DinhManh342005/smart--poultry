@@ -372,23 +372,29 @@ Response: `{ targetTime, horizonSeconds, value, uncertainty?, modelName, modelVe
 
 ### Inter-service AI (Backend → AI Service)
 
-Base path nội bộ: `/internal/v1`.
+Base path nội bộ: `/internal/v1` (JSON sử dụng `snake_case` theo `AI_SPECIFICATION.md`).
+
+Mọi endpoint suy luận đều trả envelope `BaseAIResponse`:
+`{ request_id, task_type, model_name, model_version, generated_at, result_schema_version, result, warnings[] }`.
+
+**GET /internal/v1/health**
+Response: `{ status: "UP" | "DEGRADED", service: "ai-service", version, models_loaded: { yolo, anomaly, forecast, risk } }`.
 
 **POST /internal/v1/vision/detect**
-Request: `{ jobId, mediaUrl, samplingPolicy?, confidenceThreshold? }`.
-Response: `{ requestId, taskType: "DETECTION", modelName, modelVersion, generatedAt, resultSchemaVersion, result: { detections: [ { frameIndex, timestampMs, classId, className, confidence, bbox: [x,y,w,h], imageWidth, imageHeight } ], sampledFrameStats, countPerFrame }, warnings }`.
+Request: `{ job_id, media_url, sampling_policy?, confidence_threshold?, max_frames_per_video?, save_annotated?, region_config?: [ { region_id, name, polygon?, rect?, overlap_policy? } ] }`.
+Response `result`: `{ detections: [ { frame_index, timestamp_ms, class_id, class_name, confidence, bbox: { x, y, w, h }, image_width, image_height, region_id?, region_name? } ], sampled_frame_stats, count_per_frame, region_distribution, dense_clusters: [ { cluster_id, frame_index, member_count, centroid_x, centroid_y, spread_radius } ], annotated_artifacts: [], processing_time_ms, frames_processed, media_width, media_height, media_duration_sec? }`.
 
 **POST /internal/v1/timeseries/anomaly**
-Request: `{ houseId, series: [ { measuredAt, value } ], modelName? }`.
-Response: `{ requestId, taskType: "ANOMALY", anomalyScore, flags[], evaluatedWindow, evidence, modelName, modelVersion, generatedAt }`.
+Request: `{ house_id, metric, series: [ { measured_at, value, quality? } ], model_name?, sensitivity? }`.
+Response `result`: `{ metric, anomaly_score, flags: [ { timestamp, value, expected_range: [min, max], anomaly_score, severity, rule_triggered } ], evaluated_window, evidence, model_or_rule_version, baseline_method }`.
 
 **POST /internal/v1/timeseries/forecast**
-Request: `{ houseId, metric, horizonMinutes, history: [ { measuredAt, value } ] }`.
-Response: `{ requestId, taskType: "FORECAST", targetTime, horizonSeconds, value, uncertainty?, modelName, modelVersion, generatedAt }`.
+Request: `{ house_id, metric, horizon_minutes, history: [ { measured_at, value, quality? } ], model_name? }`.
+Response `result`: `{ metric, horizon_minutes, forecasts: [ { target_time, horizon_seconds, value, uncertainty? } ], input_window, baseline_comparison: { selected_model, best_statistical_baseline, holdout_metrics, persistence_mae, moving_average_mae, chronos_bolt_tiny_mae? } }`.
 
 **POST /internal/v1/risk/evaluate**
-Request: `{ houseId, sensorValues[], forecasts[], regionObservations[] }`.
-Response: `{ requestId, taskType: "RISK", level: "NORMAL/ATTENTION/PRIORITY_CHECK", evidence[], recommendations: [ { actionCode, targetType, targetId, reason, validUntil, requiresHumanApproval, safetyConstraints[] } ] }`.
+Request: `{ house_id, sensor_values: [ { metric, value, unit, measured_at, quality?, threshold_config? } ], forecasts?: [ { metric, horizon_minutes, predicted_value, trend, confidence, predicted_time? } ], region_observations?: [ { region_id, region_name, chicken_count, density_ratio, distribution_uniformity, observed_at? } ], flock_age_days?, flock_stage? }`.
+Response `result`: `{ level: "NORMAL" | "ATTENTION" | "PRIORITY_CHECK", evidence[], source_timestamps[], recommendations: [ { action_code, target_type, target_id, reason, evidence[], valid_until, requires_human_approval, safety_constraints[], priority } ], contributing_factors, rule_version }`.
 
 ### Alert
 

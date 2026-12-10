@@ -1,50 +1,80 @@
-"""Recommendation engine - rule-based action suggestions."""
+"""Recommendation engine - rule-based, explainable action suggestions."""
 
-from typing import List, Dict
-from datetime import datetime, timedelta
+from __future__ import annotations
 
-from app.schemas.risk import Recommendation, EvidenceItem, RiskLevel
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
 
+from app.core.config import settings
+from app.schemas.risk import EvidenceItem, Recommendation, RiskLevel
 
-ACTION_CATALOG = {
+TargetType = Literal["DEVICE", "HOUSE", "FLOCK", "STAFF"]
+PriorityType = Literal["LOW", "MEDIUM", "HIGH"]
+
+ACTION_CATALOG: dict[str, dict[str, Any]] = {
     "INCREASE_VENTILATION": {
-        "description": "Increase fan speed or open vents",
+        "description": "Increase fan speed or open ventilation louvers",
         "target_type": "DEVICE",
         "default_target": "fan_main",
-        "safety_constraints": ["max_fan_speed_100%", "min_temp_18C"],
+        "safety_constraints": [
+            "max_fan_speed_100%",
+            "enforce_house_threshold_bounds",
+            "verify_sensor_freshness",
+        ],
+    },
+    "ADJUST_VENTILATION": {
+        "description": "Moderately step up ventilation airflow",
+        "target_type": "DEVICE",
+        "default_target": "fan_main",
+        "safety_constraints": [
+            "max_fan_speed_80%",
+            "enforce_house_threshold_bounds",
+        ],
     },
     "DECREASE_VENTILATION": {
-        "description": "Decrease fan speed or close vents",
+        "description": "Reduce fan speed while maintaining minimum air exchange",
         "target_type": "DEVICE",
         "default_target": "fan_main",
-        "safety_constraints": ["min_fan_speed_20%", "max_temp_32C"],
+        "safety_constraints": [
+            "min_fan_speed_20%",
+            "enforce_house_threshold_bounds",
+        ],
     },
     "ADJUST_HEATING": {
-        "description": "Turn on/off or adjust heater",
+        "description": "Adjust brooder/heater output within house policy bounds",
         "target_type": "DEVICE",
         "default_target": "heater_main",
-        "safety_constraints": ["max_temp_32C", "min_temp_18C"],
+        "safety_constraints": [
+            "enforce_house_threshold_bounds",
+            "hard_safety_cutoff_active",
+        ],
+    },
+    "CHECK_SENSOR_CONNECTIVITY": {
+        "description": "Inspect sensor wiring, power, and telemetry link before automated control",
+        "target_type": "DEVICE",
+        "default_target": "sensor_node",
+        "safety_constraints": ["block_automatic_control_on_bad_quality"],
     },
     "CHECK_WATER_SYSTEM": {
-        "description": "Inspect water lines, nipples, pressure",
+        "description": "Inspect water lines, nipples, and pressure",
         "target_type": "STAFF",
         "default_target": "farm_staff",
         "safety_constraints": [],
     },
     "CHECK_FEED_SYSTEM": {
-        "description": "Inspect feed lines, augers, silo levels",
+        "description": "Inspect feed lines, augers, and silo levels",
         "target_type": "STAFF",
         "default_target": "farm_staff",
         "safety_constraints": [],
     },
     "CHECK_FLOCK_DISTRIBUTION": {
-        "description": "Walk house to check for piling, uneven distribution",
+        "description": "Walk house to inspect crowding/piling and thermal comfort",
         "target_type": "STAFF",
         "default_target": "farm_staff",
         "safety_constraints": [],
     },
     "ALERT_VETERINARIAN": {
-        "description": "Notify veterinarian for health assessment",
+        "description": "Notify veterinarian/husbandry lead for on-site flock inspection",
         "target_type": "STAFF",
         "default_target": "veterinarian",
         "safety_constraints": [],
@@ -53,143 +83,204 @@ ACTION_CATALOG = {
 
 
 def get_recommendations_for_evidence(
-    evidence: List[EvidenceItem],
+    evidence: list[EvidenceItem],
     risk_level: RiskLevel,
-    flock_age_days: int = None,
-) -> List[Recommendation]:
-    """
-    Generate recommendations based on evidence patterns.
+    flock_age_days: int | None = None,
+    threshold_overrides: dict[str, dict[str, float]] | None = None,
+) -> list[Recommendation]:
+    """Generate deduplicated, traceable rule-based recommendations from evidence."""
+    if risk_level == RiskLevel.NORMAL and not any(
+        "quality" in e.description.lower() for e in evidence
+    ):
+        return []
 
-    This is a rule-based system - no ML, fully traceable.
-    """
-    recommendations = []
-    now = datetime.utcnow()
-    valid_until = now.replace(hour=23, minute=59)
+    now = datetime.now(UTC)
+    valid_until = now + timedelta(minutes=30)
+    overrides = threshold_overrides or {}
 
-    # Group evidence by metric
-    by_metric = {}
-    for e in evidence:
-        key = e.metric or e.source
-        by_metric.setdefault(key, []).append(e)
+    by_metric: dict[str, list[EvidenceItem]] = {}
+    for item in evidence:
+        key = item.metric or item.source
+        by_metric.setdefault(key, []).append(item)
 
-    # Temperature rules
+    recommendations: list[Recommendation] = []
+
+    # Data quality / sensor connectivity issues
+    quality_evidence = [e for e in evidence if e.metric and e.metric.endswith("_QUALITY")]
+    if quality_evidence:
+        recommendations.append(
+            make_recommendation(
+                action_code="CHECK_SENSOR_CONNECTIVITY",
+                reason="Invalid or degraded sensor telemetry detected",
+                evidence=quality_evidence,
+                priority="HIGH",
+                valid_until=valid_until,
+            )
+        )
+
+    # Temperature rules derived from house/fallback configuration (DEC-016)
+    temp_thresholds, _ = settings.get_metric_thresholds(
+        "TEMPERATURE",
+        overrides.get("TEMPERATURE"),
+    )
     if "TEMPERATURE" in by_metric:
         temps = [e.value for e in by_metric["TEMPERATURE"] if e.value is not None]
         if temps:
             max_temp = max(temps)
-            if max_temp > 33:
-                recommendations.append(_make_rec(
-                    "INCREASE_VENTILATION",
-                    f"Critical temperature: {max_temp:.1f}°C",
-                    by_metric["TEMPERATURE"],
-                    "HIGH",
-                    valid_until,
-                ))
-            elif max_temp > 30:
-                recommendations.append(_make_rec(
-                    "ADJUST_VENTILATION",
-                    f"Elevated temperature: {max_temp:.1f}°C",
-                    by_metric["TEMPERATURE"],
-                    "MEDIUM",
-                    valid_until,
-                ))
-            elif max_temp < 18 and flock_age_days and flock_age_days < 14:
-                recommendations.append(_make_rec(
-                    "ADJUST_HEATING",
-                    f"Low temperature for young flock: {max_temp:.1f}°C",
-                    by_metric["TEMPERATURE"],
-                    "HIGH",
-                    valid_until,
-                ))
+            min_temp = min(temps)
+            att_max = temp_thresholds.get("attention_max", 33.0)
+            norm_max = temp_thresholds.get("normal_max", 30.0)
+            crit_min = temp_thresholds.get("critical_min", 15.0)
+            brooding_floor = crit_min + 3.0
+
+            if max_temp > att_max:
+                recommendations.append(
+                    make_recommendation(
+                        action_code="INCREASE_VENTILATION",
+                        reason=(
+                            f"Temperature ({max_temp:.1f} Cel) exceeds "
+                            f"attention threshold ({att_max:.1f} Cel)"
+                        ),
+                        evidence=by_metric["TEMPERATURE"],
+                        priority="HIGH",
+                        valid_until=valid_until,
+                    )
+                )
+            elif max_temp > norm_max:
+                recommendations.append(
+                    make_recommendation(
+                        action_code="ADJUST_VENTILATION",
+                        reason=(
+                            f"Temperature ({max_temp:.1f} Cel) exceeds "
+                            f"normal upper limit ({norm_max:.1f} Cel)"
+                        ),
+                        evidence=by_metric["TEMPERATURE"],
+                        priority="MEDIUM",
+                        valid_until=valid_until,
+                    )
+                )
+            elif min_temp < crit_min or (
+                flock_age_days is not None and flock_age_days < 14 and min_temp < brooding_floor
+            ):
+                recommendations.append(
+                    make_recommendation(
+                        action_code="ADJUST_HEATING",
+                        reason=f"Low temperature ({min_temp:.1f} Cel) for current flock stage",
+                        evidence=by_metric["TEMPERATURE"],
+                        priority="HIGH",
+                        valid_until=valid_until,
+                    )
+                )
 
     # Humidity rules
+    hum_thresholds, _ = settings.get_metric_thresholds("HUMIDITY", overrides.get("HUMIDITY"))
     if "HUMIDITY" in by_metric:
         hums = [e.value for e in by_metric["HUMIDITY"] if e.value is not None]
         if hums:
             max_hum = max(hums)
-            if max_hum > 80:
-                recommendations.append(_make_rec(
-                    "INCREASE_VENTILATION",
-                    f"High humidity: {max_hum:.1f}%",
-                    by_metric["HUMIDITY"],
-                    "MEDIUM",
-                    valid_until,
-                ))
-            elif max_hum < 40 and flock_age_days and flock_age_days < 14:
-                recommendations.append(_make_rec(
-                    "CHECK_WATER_SYSTEM",
-                    f"Low humidity may indicate water issue: {max_hum:.1f}%",
-                    by_metric["HUMIDITY"],
-                    "MEDIUM",
-                    valid_until,
-                ))
+            min_hum = min(hums)
+            if max_hum > hum_thresholds.get("attention_max", 80.0):
+                recommendations.append(
+                    make_recommendation(
+                        action_code="INCREASE_VENTILATION",
+                        reason=f"High humidity ({max_hum:.1f}%) exceeds attention limit",
+                        evidence=by_metric["HUMIDITY"],
+                        priority="MEDIUM",
+                        valid_until=valid_until,
+                    )
+                )
+            elif (
+                min_hum < hum_thresholds.get("critical_min", 30.0) + 10.0
+                and flock_age_days is not None
+                and flock_age_days < 14
+            ):
+                recommendations.append(
+                    make_recommendation(
+                        action_code="CHECK_WATER_SYSTEM",
+                        reason=f"Low humidity ({min_hum:.1f}%) during early flock stage",
+                        evidence=by_metric["HUMIDITY"],
+                        priority="MEDIUM",
+                        valid_until=valid_until,
+                    )
+                )
 
-    # Air quality rules
-    for metric in ["AIR_QUALITY", "CO2", "NH3"]:
-        if metric in by_metric:
-            vals = [e.value for e in by_metric[metric] if e.value is not None]
-            if vals:
-                max_val = max(vals)
-                thresholds = {"AIR_QUALITY": 200, "CO2": 2500, "NH3": 25}
-                if max_val > thresholds.get(metric, 1000):
-                    recommendations.append(_make_rec(
-                        "INCREASE_VENTILATION",
-                        f"High {metric}: {max_val:.0f}",
-                        by_metric[metric],
-                        "HIGH",
-                        valid_until,
-                    ))
+    # Air quality / gases
+    for gas_metric in ("AIR_QUALITY", "CO2", "NH3"):
+        if gas_metric in by_metric:
+            gas_thresholds, _ = settings.get_metric_thresholds(
+                gas_metric,
+                overrides.get(gas_metric),
+            )
+            vals = [e.value for e in by_metric[gas_metric] if e.value is not None]
+            if vals and max(vals) > gas_thresholds.get("attention_max", 200.0):
+                recommendations.append(
+                    make_recommendation(
+                        action_code="INCREASE_VENTILATION",
+                        reason=f"Elevated {gas_metric} ({max(vals):.0f})",
+                        evidence=by_metric[gas_metric],
+                        priority="HIGH",
+                        valid_until=valid_until,
+                    )
+                )
 
-    # Vision rules
+    # Vision crowding / piling
     if "region_density" in by_metric:
-        recommendations.append(_make_rec(
-            "CHECK_FLOCK_DISTRIBUTION",
-            "Uneven chicken distribution detected",
-            by_metric["region_density"],
-            "MEDIUM",
-            valid_until,
-        ))
+        recommendations.append(
+            make_recommendation(
+                action_code="CHECK_FLOCK_DISTRIBUTION",
+                reason="Uneven chicken distribution / dense clustering detected",
+                evidence=by_metric["region_density"],
+                priority="MEDIUM",
+                valid_until=valid_until,
+            )
+        )
 
-    # Forecast trend rules
-    if "FORECAST" in by_metric:
-        for e in by_metric["FORECAST"]:
-            if "RISING" in e.description and e.confidence > 0.7:
-                recommendations.append(_make_rec(
-                    "INCREASE_VENTILATION",
-                    f"Forecast indicates rising trend: {e.description}",
-                    [e],
-                    "MEDIUM",
-                    valid_until,
-                ))
+    # Rising forecast trend
+    forecast_items = [e for e in evidence if e.source == "FORECAST"]
+    for fc_ev in forecast_items:
+        if "RISING" in fc_ev.description and fc_ev.confidence > 0.7:
+            recommendations.append(
+                make_recommendation(
+                    action_code="ADJUST_VENTILATION",
+                    reason=f"Forecast trend warning: {fc_ev.description}",
+                    evidence=[fc_ev],
+                    priority="MEDIUM",
+                    valid_until=valid_until,
+                )
+            )
 
-    # Deduplicate by action_code
-    seen = set()
-    unique = []
-    for r in recommendations:
-        if r.action_code not in seen:
-            seen.add(r.action_code)
-            unique.append(r)
+    # Deduplicate by action_code while keeping highest priority first
+    seen: set[str] = set()
+    unique: list[Recommendation] = []
+    for rec in recommendations:
+        if rec.action_code not in seen:
+            seen.add(rec.action_code)
+            unique.append(rec)
 
     return unique
 
 
-def _make_rec(
+def make_recommendation(
     action_code: str,
     reason: str,
-    evidence: List[EvidenceItem],
-    priority: str,
+    evidence: list[EvidenceItem],
+    priority: PriorityType,
     valid_until: datetime,
 ) -> Recommendation:
-    """Create recommendation from action catalog."""
+    """Instantiate a Recommendation backed by ACTION_CATALOG."""
     catalog = ACTION_CATALOG.get(action_code, {})
+    target_type: TargetType = catalog.get("target_type", "STAFF")
+    target_id: str = str(catalog.get("default_target", "farm_staff"))
+    constraints: list[str] = list(catalog.get("safety_constraints", []))
+
     return Recommendation(
         action_code=action_code,
-        target_type=catalog.get("target_type", "STAFF"),
-        target_id=catalog.get("default_target", "farm_staff"),
+        target_type=target_type,
+        target_id=target_id,
         reason=reason,
         evidence=evidence,
         valid_until=valid_until,
         requires_human_approval=True,
-        safety_constraints=catalog.get("safety_constraints", []),
+        safety_constraints=constraints,
         priority=priority,
     )

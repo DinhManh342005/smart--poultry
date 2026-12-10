@@ -309,11 +309,11 @@ Ctrl+C → chạy lại lệnh
 
 ```bash
 # Tunnel nhiều port cùng lúc
-cloudflared tunnel --url http://localhost:8080 --url http://localhost:8000 --url http://localhost:5173
+cloudflared tunnel --url http://localhost:8080 --url http://localhost:8001 --url http://localhost:5173
 
 # Output:
 # https://abc.trycloudflare.com  -> http://localhost:8080 (Backend)
-# https://def.trycloudflare.com  -> http://localhost:8000 (AI Service)
+# https://def.trycloudflare.com  -> http://localhost:8001 (AI Service)
 # https://ghi.trycloudflare.com  -> http://localhost:5173 (Web)
 ```
 
