@@ -51,13 +51,14 @@ class Settings(BaseSettings):
     # Service
     service_name: str = "ai-service"
     service_port: int = Field(
-        default=8000,
+        default=8001,
         validation_alias=AliasChoices("AI_SERVICE_PORT", "SERVICE_PORT"),
     )
     log_level: str = "INFO"
 
     # Model artifacts (not committed to git)
     models_dir: Path = Path("./artifacts/models")
+    annotated_dir: Path = Path("./artifacts/annotated")
     yolo_model_path: Path | None = None
     yolo_hf_repo_id: str = "IceKhoffi/chicken-object-detection-yolov11s"
     yolo_hf_filename: str = "best.pt"

@@ -5,8 +5,10 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from app.core.config import settings
 from app.core.errors import InferenceError, MediaProcessingError, ModelNotLoadedError
 from app.core.logging import get_logger
+from app.pipelines.vision.annotator import render_annotated_frame, save_annotated_frame
 from app.pipelines.vision.clustering import detect_dense_clusters
 from app.pipelines.vision.detector import detect_objects
 from app.pipelines.vision.frame_sampler import sample_frames
@@ -48,7 +50,9 @@ class VisionService:
 
             all_detections: list[Detection] = []
             all_clusters: list[DenseCluster] = []
+            annotated_paths: list[str] = []
             frame_stats: list[SampledFrameStats] = []
+            active_model_name = model_registry.get_name("yolo")
 
             for frame_idx, (frame, timestamp_ms) in enumerate(frames):
                 img_h, img_w = int(frame.shape[0]), int(frame.shape[1])
@@ -68,6 +72,22 @@ class VisionService:
                 clusters = detect_dense_clusters(detections, frame_index=frame_idx)
                 all_detections.extend(detections)
                 all_clusters.extend(clusters)
+
+                if request.save_annotated:
+                    rendered = render_annotated_frame(
+                        frame=frame,
+                        detections=detections,
+                        clusters=clusters,
+                        region_configs=request.region_config,
+                        model_name=active_model_name,
+                    )
+                    saved_path = save_annotated_frame(
+                        annotated_frame=rendered,
+                        output_dir=settings.annotated_dir,
+                        job_id=request.job_id,
+                        frame_index=frame_idx,
+                    )
+                    annotated_paths.append(str(saved_path))
 
                 per_frame_regions = (
                     aggregate_region_stats(detections, request.region_config)
@@ -116,6 +136,7 @@ class VisionService:
                 count_per_frame=[fs.total_detections for fs in frame_stats],
                 region_distribution=region_distribution,
                 dense_clusters=all_clusters,
+                annotated_artifacts=annotated_paths,
                 processing_time_ms=max(0, elapsed_ms),
                 frames_processed=len(frames),
                 media_width=int(first_frame.shape[1]),

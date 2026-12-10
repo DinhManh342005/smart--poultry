@@ -27,7 +27,7 @@ make up
 # 3. Open
 #   Web      -> http://localhost:5173
 #   Backend  -> http://localhost:8080/api/v1/health
-#   AI       -> http://localhost:8000/internal/v1/health
+#   AI       -> http://localhost:8001/internal/v1/health
 #   MySQL    -> localhost:3306
 
 # Stop
@@ -43,7 +43,7 @@ missing, run `make build-images` first, then `make up`.
 ```bash
 make infra-up     # MySQL only, in Docker
 make backend-run  # :8080
-make ai-run       # :8000
+make ai-run       # :8001
 make web-run      # :5173
 ```
 

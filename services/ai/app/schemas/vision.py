@@ -135,6 +135,10 @@ class AnalyzeImageRequest(BaseModel):
     )
     confidence_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
     max_frames_per_video: int = Field(default=50, ge=1, le=200)
+    save_annotated: bool = Field(
+        default=False,
+        description="Render and save ChickSense-style annotated frames to artifacts/annotated",
+    )
     region_config: list[RegionConfig] | None = Field(
         default=None,
         description="Zone configuration for distribution",
@@ -165,6 +169,10 @@ class VisionResult(BaseModel):
     dense_clusters: list[DenseCluster] = Field(
         default_factory=list,
         description="DBSCAN-detected dense chicken clusters (piling indicator)",
+    )
+    annotated_artifacts: list[str] = Field(
+        default_factory=list,
+        description="Saved annotated frame paths when save_annotated=True",
     )
     processing_time_ms: int = Field(..., ge=0, description="Total inference + processing time")
     frames_processed: int = Field(..., ge=0, description="Number of frames actually processed")

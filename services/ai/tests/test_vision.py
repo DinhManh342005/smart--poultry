@@ -183,12 +183,18 @@ def test_vision_detect_endpoint_with_stub_model(
     fake_model = _FakeYoloModel(names={0: "0"}, boxes=fake_boxes)
     monkeypatch.setattr(model_registry, "get_yolo", lambda: fake_model)
 
+    from app.core.config import settings
+
+    annot_dir = tmp_path / "annotated"
+    monkeypatch.setattr(settings, "annotated_dir", annot_dir)
+
     resp = client.post(
         "/internal/v1/vision/detect",
         json={
-            "job_id": "job-test-01",
+            "job_id": "../job-test-01",
             "media_url": f"file://{img_path}",
             "confidence_threshold": 0.25,
+            "save_annotated": True,
             "region_config": [
                 {"region_id": "zone_a", "name": "Zone A", "rect": [0.25, 0.5, 0.5, 1.0]},
                 {"region_id": "zone_b", "name": "Zone B", "rect": [0.75, 0.5, 0.5, 1.0]},
@@ -201,4 +207,7 @@ def test_vision_detect_endpoint_with_stub_model(
     assert body["result"]["count_per_frame"] == [4]
     assert len(body["result"]["dense_clusters"]) == 1
     assert body["result"]["region_distribution"][0]["count"] == 4
+    assert len(body["result"]["annotated_artifacts"]) == 1
+    saved_file = annot_dir / "job-test-01_frame_000.jpg"
+    assert saved_file.exists()
     assert any(w["code"] == "DENSE_CLUSTERING_DETECTED" for w in body["warnings"])

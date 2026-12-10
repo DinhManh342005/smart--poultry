@@ -381,8 +381,8 @@ Mọi endpoint suy luận đều trả envelope `BaseAIResponse`:
 Response: `{ status: "UP" | "DEGRADED", service: "ai-service", version, models_loaded: { yolo, anomaly, forecast, risk } }`.
 
 **POST /internal/v1/vision/detect**
-Request: `{ job_id, media_url, sampling_policy?, confidence_threshold?, max_frames_per_video?, region_config?: [ { region_id, name, polygon?, rect?, overlap_policy? } ] }`.
-Response `result`: `{ detections: [ { frame_index, timestamp_ms, class_id, class_name, confidence, bbox: { x, y, w, h }, image_width, image_height, region_id?, region_name? } ], sampled_frame_stats, count_per_frame, region_distribution, dense_clusters: [ { cluster_id, frame_index, member_count, centroid_x, centroid_y, spread_radius } ], processing_time_ms, frames_processed, media_width, media_height, media_duration_sec? }`.
+Request: `{ job_id, media_url, sampling_policy?, confidence_threshold?, max_frames_per_video?, save_annotated?, region_config?: [ { region_id, name, polygon?, rect?, overlap_policy? } ] }`.
+Response `result`: `{ detections: [ { frame_index, timestamp_ms, class_id, class_name, confidence, bbox: { x, y, w, h }, image_width, image_height, region_id?, region_name? } ], sampled_frame_stats, count_per_frame, region_distribution, dense_clusters: [ { cluster_id, frame_index, member_count, centroid_x, centroid_y, spread_radius } ], annotated_artifacts: [], processing_time_ms, frames_processed, media_width, media_height, media_duration_sec? }`.
 
 **POST /internal/v1/timeseries/anomaly**
 Request: `{ house_id, metric, series: [ { measured_at, value, quality? } ], model_name?, sensitivity? }`.

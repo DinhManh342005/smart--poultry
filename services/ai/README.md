@@ -31,17 +31,17 @@ cp .env.example .env
 Key settings:
 - `YOLO_MODEL_PATH`: Path to specialized chicken YOLO weights (default: `./artifacts/models/chicken_yolov11s.pt`, auto-fetched from `IceKhoffi/chicken-object-detection-yolov11s` when `AUTO_DOWNLOAD_MODELS=true`)
 - `CHRONOS_MODEL_ID`: Zero-shot forecasting foundation model (default: `amazon/chronos-bolt-tiny`)
-- `AI_SERVICE_PORT` / `SERVICE_PORT`: Service port (default: `8000`)
+- `AI_SERVICE_PORT` / `SERVICE_PORT`: Service port (default: `8001`)
 - `DEVICE`: `auto`, `cuda`, or `cpu` (default: `auto`)
 
 ### Run Service
 
 ```bash
 # Development
-uv run uvicorn app.main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --port 8001
 
 # Production
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8001
 ```
 
 ### API Endpoints
@@ -60,7 +60,7 @@ All endpoints under `/internal/v1/`:
 
 #### Vision Detection
 ```bash
-curl -X POST http://localhost:8000/internal/v1/vision/detect \
+curl -X POST http://localhost:8001/internal/v1/vision/detect \
   -H "Content-Type: application/json" \
   -d '{
     "job_id": "job-123",
@@ -76,7 +76,7 @@ curl -X POST http://localhost:8000/internal/v1/vision/detect \
 
 #### Anomaly Detection
 ```bash
-curl -X POST http://localhost:8000/internal/v1/timeseries/anomaly \
+curl -X POST http://localhost:8001/internal/v1/timeseries/anomaly \
   -H "Content-Type: application/json" \
   -d '{
     "house_id": "house-1",
@@ -92,7 +92,7 @@ curl -X POST http://localhost:8000/internal/v1/timeseries/anomaly \
 
 #### Forecast
 ```bash
-curl -X POST http://localhost:8000/internal/v1/timeseries/forecast \
+curl -X POST http://localhost:8001/internal/v1/timeseries/forecast \
   -H "Content-Type: application/json" \
   -d '{
     "house_id": "house-1",
@@ -107,7 +107,7 @@ curl -X POST http://localhost:8000/internal/v1/timeseries/forecast \
 
 #### Risk Evaluation
 ```bash
-curl -X POST http://localhost:8000/internal/v1/risk/evaluate \
+curl -X POST http://localhost:8001/internal/v1/risk/evaluate \
   -H "Content-Type: application/json" \
   -d '{
     "house_id": "house-1",
@@ -244,15 +244,15 @@ RUN pip install uv && uv sync --frozen
 COPY app/ ./app/
 COPY artifacts/models/ ./artifacts/models/
 
-EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8001
+CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
 ```
 
 ### Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SERVICE_PORT` | 8000 | Service port |
+| `SERVICE_PORT` | 8001 | Service port |
 | `LOG_LEVEL` | INFO | Logging level |
 | `YOLO_MODEL_PATH` | ./artifacts/models/yolov8n.pt | YOLO model path |
 | `DEVICE` | auto | cuda/cpu/auto |
