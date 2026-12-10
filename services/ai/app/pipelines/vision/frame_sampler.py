@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -52,7 +53,13 @@ def _resolve_local_or_remote(media_url: str) -> tuple[Path, Path | None]:
         return tmp_path, tmp_path
 
     if parsed.scheme == "file":
-        return Path(parsed.path), None
+        # Windows: `file://C:\dir\x.jpg` parses with the drive path in netloc and an
+        # empty path, while `file:///C:/dir/x.jpg` keeps a leading slash before the
+        # drive letter. Rebuild a real filesystem path for both shapes.
+        local = Path(parsed.netloc + parsed.path) if parsed.netloc else Path(parsed.path)
+        if os.name == "nt" and local.drive == "" and local.is_absolute():
+            local = Path(str(local)[1:])
+        return local, None
 
     return Path(media_url), None
 
