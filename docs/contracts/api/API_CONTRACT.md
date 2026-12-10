@@ -73,6 +73,7 @@ Failure:
 | POST | `/flocks/{flockId}/daily-records` | Add daily record |
 | GET | `/flocks/{flockId}/daily-records` | Query timeline |
 | POST | `/flocks/{flockId}/events` | Add flock event |
+| GET | `/flocks/{flockId}/events` | List flock events |
 | POST | `/flocks/{flockId}/complete` | Complete flock |
 
 ### Care
@@ -84,6 +85,7 @@ Failure:
 | GET/POST | `/flocks/{flockId}/care-schedules` | Care schedules |
 | POST | `/care-schedules/{scheduleId}/records` | Record completion |
 | GET | `/flocks/{flockId}/care-records` | Care history |
+| GET/POST | `/flocks/{flockId}/vaccinations` | Vaccination records |
 
 ### IoT
 | Method | Path | Purpose |
@@ -126,6 +128,13 @@ Failure:
 | GET | `/devices/{deviceId}/commands` | Command history |
 | POST | `/recommendations/{recommendationId}/accept` | Accept AI suggestion |
 | POST | `/recommendations/{recommendationId}/reject` | Reject AI suggestion |
+
+### Knowledge
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/knowledge-articles` | Curated husbandry/disease reference articles |
+| GET | `/knowledge-articles/{idOrSlug}` | Article detail |
+| PATCH | `/knowledge-articles/{articleId}` | Update/publish article |
 
 ### Reporting
 | Method | Path | Purpose |
@@ -260,7 +269,7 @@ Response: chi tiết house.
 **PATCH /houses/{houseId}**
 
 **GET /houses/{houseId}/overview**
-Response: `{ house, deviceCount, flockCount, openAlertCount, latestSensors: [...] }`.
+Response: `{ house, deviceCount, flockCount, openAlertCount, latestSensors: [...], activeFlock? }`.
 
 ### Flock
 
@@ -284,6 +293,9 @@ Response: timeline theo ngày.
 **POST /flocks/{flockId}/events**
 Request: `{ eventType, quantity, occurredAt, reason?, sourceType }`. Response: event đã tạo.
 
+**GET /flocks/{flockId}/events**
+Response: danh sách sự kiện của đàn.
+
 **POST /flocks/{flockId}/complete**
 Response: flock đã đóng.
 
@@ -305,6 +317,23 @@ Request: `{ title, type, scheduledAt, assignee?, description? }`.
 Request: `{ completedAt, result, note? }`. Response: completion record.
 
 **GET /flocks/{flockId}/care-records**
+
+**GET/POST /flocks/{flockId}/vaccinations**
+Request: `{ vaccineName, vaccineType?, manufacturer?, batchNumber?, administeredAt, dosage?, route?, notes?, sourceType? }`. Response: bản ghi tiêm phòng đã tạo.
+
+### Knowledge
+
+**GET /knowledge-articles** — params: category, q, publishedOnly, page, size.
+Response: danh sách bài viết tham khảo (`referenceOnly: true`, kèm `sourceReference`, `sourceType`, `updatedAt`).
+
+**GET /knowledge-articles/{idOrSlug}**
+Response: chi tiết bài viết tham khảo.
+
+**POST /knowledge-articles**
+Request: `{ title, slug?, content, category, applicableStages?, sourceReference, sourceType, tags?, published? }`.
+
+**PATCH /knowledge-articles/{articleId}**
+Request: cập nhật nội dung / trạng thái xuất bản của bài viết.
 
 ### IoT
 
@@ -436,6 +465,13 @@ Response: lệnh điều khiển đã sinh từ recommendation (nếu chấp nh�
 
 **POST /recommendations/{recommendationId}/reject**
 Response: recommendation đã bị từ chối, không sinh lệnh.
+
+### Knowledge
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/knowledge-articles` | Curated husbandry/disease reference articles |
+| GET | `/knowledge-articles/{idOrSlug}` | Article detail |
+| PATCH | `/knowledge-articles/{articleId}` | Update/publish article |
 
 ### Reporting
 
