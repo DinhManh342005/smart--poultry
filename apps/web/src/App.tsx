@@ -1,8 +1,77 @@
+import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { Layout } from "./components/Layout";
+import { useHashRoute } from "./hooks/useHashRoute";
+import { DevicesPage } from "./pages/DevicesPage";
+import { FarmsPage } from "./pages/FarmsPage";
+import { HouseDetailPage } from "./pages/HouseDetailPage";
+import { HousesPage } from "./pages/HousesPage";
+import { LoginPage } from "./pages/LoginPage";
+
+interface ParsedRoute {
+  path: string;
+  query: URLSearchParams;
+}
+
+function parseRoute(route: string): ParsedRoute {
+  const [path = "/", queryString = ""] = route.split("?");
+  return { path, query: new URLSearchParams(queryString) };
+}
+
+function Router() {
+  const route = useHashRoute();
+  const { token } = useAuth();
+  const { path, query } = parseRoute(route);
+  const segments = path.split("/").filter(Boolean);
+
+  if (!token) {
+    return <LoginPage />;
+  }
+
+  const first = segments[0];
+
+  if (first === "farms") {
+    return (
+      <Layout>
+        <FarmsPage />
+      </Layout>
+    );
+  }
+
+  if (first === "houses") {
+    const houseId = segments[1];
+    if (houseId) {
+      return (
+        <Layout>
+          <HouseDetailPage houseId={houseId} />
+        </Layout>
+      );
+    }
+    return (
+      <Layout>
+        <HousesPage farmId={query.get("farmId")} />
+      </Layout>
+    );
+  }
+
+  if (first === "devices") {
+    return (
+      <Layout>
+        <DevicesPage />
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <FarmsPage />
+    </Layout>
+  );
+}
+
 export default function App() {
   return (
-    <main style={{ fontFamily: "system-ui", padding: "2rem" }}>
-      <h1>Smart Poultry</h1>
-      <p>Web client skeleton. Kết nối Backend tại /api/v1.</p>
-    </main>
+    <AuthProvider>
+      <Router />
+    </AuthProvider>
   );
 }

@@ -1,0 +1,165 @@
+// Kiểu dữ liệu khớp với DTO backend (origin/main 0050adb) — enum gửi qua JSON là chuỗi.
+
+export type RoleCode = "ADMIN" | "FARM_MANAGER" | "STAFF";
+export type FarmStatus = "ACTIVE" | "INACTIVE" | "ARCHIVED";
+export type HouseStatus = "ACTIVE" | "INACTIVE" | "MAINTENANCE" | "EMPTY";
+export type HouseOrientation = "NORTH_SOUTH" | "EAST_WEST";
+export type DeviceType =
+  | "GATEWAY"
+  | "SENSOR_TEMP_HUM"
+  | "SENSOR_AIR_QUALITY"
+  | "CAMERA"
+  | "ACTUATOR_FAN"
+  | "ACTUATOR_HEATER"
+  | "ACTUATOR_LIGHT"
+  | "ACTUATOR_VENT";
+export type DeviceProtocol = "HTTP" | "MQTT" | "MODBUS" | "ONEWIRE";
+export type DeviceStatus = "ONLINE" | "OFFLINE" | "STALE" | "ERROR" | "MAINTENANCE";
+export type SensorMetric = "TEMPERATURE" | "HUMIDITY" | "AIR_QUALITY" | "CO2" | "NH3" | "LIGHT_INTENSITY";
+export type ReadingQuality = "GOOD" | "UNCERTAIN" | "BAD" | "STALE";
+export type TelemetrySourceType = "SIMULATED" | "REAL_OBSERVATION" | "IOT_MEASURED";
+export type ThresholdMetric = SensorMetric;
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details?: unknown[];
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  meta?: Record<string, unknown>;
+  error?: ApiErrorBody;
+}
+
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  size: number;
+}
+
+export interface AuthUserSummary {
+  id: string;
+  username: string;
+  roles: RoleCode[];
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  refreshToken?: string;
+  expiresIn: number;
+  user: AuthUserSummary;
+}
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  email?: string;
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  isActive: boolean;
+  isLocked: boolean;
+  roles: RoleCode[];
+  houseAssignments?: string[];
+  lastLoginAt?: string;
+  createdAt?: string;
+}
+
+export interface Farm {
+  id: string;
+  code: string;
+  name: string;
+  address?: string;
+  latitude?: string;
+  longitude?: string;
+  status: FarmStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateFarmInput {
+  code: string;
+  name: string;
+  address?: string;
+  latitude?: string;
+  longitude?: string;
+}
+
+export interface House {
+  id: string;
+  farmId: string;
+  farmCode?: string;
+  farmName?: string;
+  code: string;
+  name: string;
+  capacity: number;
+  areaSqm?: string;
+  lengthM?: string;
+  widthM?: string;
+  heightM?: string;
+  orientation?: HouseOrientation;
+  status: HouseStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HouseOverview {
+  house: House;
+  deviceCount: number;
+  flockCount: number;
+  openAlertCount: number;
+  latestSensors?: unknown[];
+}
+
+export interface HouseThreshold {
+  id: string;
+  houseId: string;
+  metric: ThresholdMetric;
+  minNormal?: string;
+  maxNormal?: string;
+  minAttention?: string;
+  maxAttention?: string;
+  minCritical?: string;
+  maxCritical?: string;
+  unit?: string;
+  updatedAt?: string;
+}
+
+export interface Device {
+  id: string;
+  houseId?: string;
+  zoneId?: string;
+  deviceCode: string;
+  deviceType: DeviceType;
+  protocol: DeviceProtocol;
+  firmwareVersion?: string;
+  status: DeviceStatus;
+  lastSeenAt?: string;
+  configuration?: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SensorReading {
+  id: string;
+  deviceId: string;
+  deviceCode?: string;
+  houseId: string;
+  zoneId?: string;
+  metric: SensorMetric;
+  value: string;
+  unit?: string;
+  measuredAt?: string;
+  receivedAt?: string;
+  qualityStatus?: ReadingQuality;
+  sourceType?: TelemetrySourceType;
+}
+
+export interface LatestHouseSensors {
+  houseId: string;
+  sensors: SensorReading[];
+}

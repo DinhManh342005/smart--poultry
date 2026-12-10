@@ -36,6 +36,9 @@ data/processed/*
 data/external/*
 !data/external/.gitkeep
 
+# Graphify (local code graph)
+graphify-out/
+
 # Others
 **/target/
 **/build/
