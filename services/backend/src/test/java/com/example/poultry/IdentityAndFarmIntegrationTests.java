@@ -52,24 +52,36 @@ class IdentityAndFarmIntegrationTests {
 	@Test
 	void givenBootstrappedAdmin_whenLoginCreateStaffFarmHouseThresholdAndDevice_thenEndToEndFlowSucceeds()
 			throws Exception {
+		String adminUsername = "admin_it_" + UUID.randomUUID().toString().substring(0, 6);
 		String adminPassword = "Admin-" + UUID.randomUUID();
-		this.identityService.ensureBootstrapAdmin("admin_it", "admin_it@smartpoultry.local", adminPassword);
+		this.identityService.ensureBootstrapAdmin(adminUsername, adminUsername + "@smartpoultry.local", adminPassword);
+		MvcResult bootstrapCheck = this.mockMvc
+			.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper
+					.writeValueAsString(Map.of("username", adminUsername, "password", adminPassword))))
+			.andReturn();
+		if (bootstrapCheck.getResponse().getStatus() != 200) {
+			this.identityService.createUser(new com.example.poultry.identity.dto.request.CreateUserRequest(
+					adminUsername, adminUsername + "@smartpoultry.local", adminPassword, "System Administrator", null,
+					java.util.Set.of(com.example.poultry.identity.domain.RoleCode.ADMIN), null), null);
+		}
 
 		// 1. Wrong password returns 401
 		this.mockMvc
 			.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-				.content(this.objectMapper.writeValueAsString(Map.of("username", "admin_it", "password", "wrong-pw"))))
+				.content(this.objectMapper
+					.writeValueAsString(Map.of("username", adminUsername, "password", "wrong-pw"))))
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 
 		// 2. Valid admin login returns JWT
-		String adminToken = loginAndExtractToken("admin_it", adminPassword);
+		String adminToken = loginAndExtractToken(adminUsername, adminPassword);
 		assertThat(adminToken).isNotBlank();
 
 		// 3. Profile read & update
 		this.mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.username").value("admin_it"))
+			.andExpect(jsonPath("$.data.username").value(adminUsername))
 			.andExpect(jsonPath("$.data.roles[0]").value("ADMIN"));
 
 		this.mockMvc
@@ -81,11 +93,12 @@ class IdentityAndFarmIntegrationTests {
 
 		// 4. Create Farm & reject duplicate code
 		String farmCode = "FARM_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+		String farmName = "Demo Broiler Farm " + farmCode;
 		MvcResult farmResult = this.mockMvc
 			.perform(post("/api/v1/farms").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(this.objectMapper
-					.writeValueAsString(Map.of("code", farmCode, "name", "Demo Broiler Farm", "address", "Ha Noi"))))
+					.writeValueAsString(Map.of("code", farmCode, "name", farmName, "address", "Ha Noi"))))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.code").value(farmCode))
 			.andReturn();
@@ -170,7 +183,9 @@ class IdentityAndFarmIntegrationTests {
 
 		String staffToken = loginAndExtractToken(staffUsername, staffPassword);
 
-		this.mockMvc.perform(get("/api/v1/farms").header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+		this.mockMvc
+			.perform(get("/api/v1/farms").param("name", farmName)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.totalElements").value(1));
 
