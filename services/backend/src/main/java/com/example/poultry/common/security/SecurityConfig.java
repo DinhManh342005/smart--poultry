@@ -17,6 +17,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -51,8 +52,12 @@ public class SecurityConfig {
 			.cors(Customizer.withDefaults())
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/api/v1/health", "/api/v1/auth/login", "/v3/api-docs/**", "/swagger-ui/**",
-						"/swagger-ui.html")
+				.requestMatchers("/api/v1/health", "/api/v1/auth/login", "/api/v1/iot/telemetry", "/v3/api-docs/**",
+						"/swagger-ui/**", "/swagger-ui.html")
+				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/devices/*/commands/pending")
+				.permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/devices/*/commands/*/ack")
 				.permitAll()
 				.anyRequest()
 				.authenticated())
@@ -99,7 +104,8 @@ public class SecurityConfig {
 		List<String> origins = securityProperties.corsAllowedOrigins();
 		config.setAllowedOrigins((origins == null || origins.isEmpty()) ? List.of("http://localhost:5173") : origins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"));
+		config.setAllowedHeaders(
+				List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id", "X-Device-Token"));
 		config.setAllowCredentials(true);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", config);

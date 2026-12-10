@@ -9,6 +9,8 @@ public interface HouseCatalogService {
 
 	void requireHouseExists(String houseId);
 
+	Optional<String> resolveHouseId(String houseIdOrCode);
+
 	void requireHousesExist(Collection<String> houseIds);
 
 	void assignDeviceToHouse(String houseId, String deviceId, String zoneId);

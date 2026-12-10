@@ -1,19 +1,18 @@
 /*
- * Smart Poultry - IoT Tuan 1 (TV3)
- * 1 ESP32 giam sat 2 khu vuc doc lap: ZONE_A va ZONE_B
- * Moi khu: 1 DHT22 (nhiet do, do am) + 1 MQ-2 (chi so khong khi TUONG DOI)
+ * Smart Poultry - IoT Wokwi Simulator (TV3 + Backend Wave 2 Integration)
+ * 1 ESP32 giam sat 2 khu vuc doc lap (ZONE_A, ZONE_B) + 1 Actuator Quat thong gio (GPIO26 LED)
  *
- * Luu y:
- *  - airQuality = gia tri ADC tho 0..4095 cua MQ-2, KHONG phai ppm, khong hieu chuan.
- *    Gia tri CAO hon = nhieu khi/khoi hon = khong khi XAU hon (so sanh tuong doi).
- *  - Kich ban MODE la can thiep mo phong, duoc danh dau dataSource=SIMULATED_OVERRIDE.
- *  - MQ-2 gui gia tri ADC tuong doi, khong phai ppm; khong tu phat hien duoc day MQ-2 bi dut.
- *  - Mac dinh PRINT_ONLY: chi in JSON. Chi bat HTTP sau khi TV2 cung cap contract/API.
- *  - Moi zone co backoff rieng de loi o mot zone khong lam zone con lai bi bo qua.
+ * Tuong thich hop dong:
+ *  - POST /api/v1/iot/telemetry (TELEMETRY_CONTRACT.md v1.0)
+ *  - GET  /api/v1/devices/{deviceId}/commands/pending (COMMAND_CONTRACT.md v1.0)
+ *  - POST /api/v1/devices/{deviceId}/commands/{commandId}/ack
+ *  - Header xac thuc thiet bi: X-Device-Token
+ *  - Ho tro ca HTTPS (Cloudflare Tunnel *.trycloudflare.com, port 443) va HTTP local.
  */
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <time.h>
 #include <string.h>
@@ -21,52 +20,53 @@
 #include <DHTesp.h>
 #include <ArduinoJson.h>
 
-// ============================== CAU HINH ==============================
-// --- Dinh danh (chua chot voi TV2) ---
-static const char* DEVICE_ID = "ESP32_POULTRY_01";
-static const char* HOUSE_ID  = "HOUSE_01";
+// ============================== CAU HINH MAC DINH ==============================
+// Co the sua truc tiep tai day HOAC doi nong qua Serial: HOST <domain>, TOKEN <token>, SEND ON
+static const char* DEFAULT_DEVICE_ID     = "ESP32_POULTRY_01";
+static const char* DEFAULT_HOUSE_ID      = "HOUSE_01";
+static const char* DEFAULT_SCHEME        = "https";
+static const char* DEFAULT_BACKEND_HOST  = "PLACEHOLDER_TUNNEL_HOST";
+static const uint16_t DEFAULT_PORT       = 443;
+static const char* DEFAULT_DEVICE_TOKEN  = "local-dev-device-token-change-in-env";
 
-// --- Chan GPIO (phai khop diagram.json) ---
-static const uint8_t PIN_DHT_A = 19;   // ZONE_A: DHT22 SDA (doi tu GPIO4 sau khi test)
-static const uint8_t PIN_GAS_A = 34;   // ZONE_A: MQ-2 AO (ADC1_CH6, chi nhap)
-static const uint8_t PIN_DHT_B = 18;   // ZONE_B: DHT22 SDA
-static const uint8_t PIN_GAS_B = 35;   // ZONE_B: MQ-2 AO (ADC1_CH7, chi nhap)
+static const char* TELEMETRY_ENDPOINT    = "/api/v1/iot/telemetry";
+static const char* DEVICE_TOKEN_HEADER   = "X-Device-Token";
 
-// --- Wi-Fi (Wokwi) ---
-static const char*    WIFI_SSID     = "Wokwi-GUEST";
-static const char*    WIFI_PASSWORD = "";
-static const int      WIFI_CHANNEL  = 6;         // tang toc ket noi tren Wokwi
+// --- Chan GPIO (khop diagram.json) ---
+static const uint8_t PIN_DHT_A   = 19;  // ZONE_A: DHT22 SDA
+static const uint8_t PIN_GAS_A   = 34;  // ZONE_A: MQ-2 AO (ADC1_CH6)
+static const uint8_t PIN_DHT_B   = 18;  // ZONE_B: DHT22 SDA
+static const uint8_t PIN_GAS_B   = 35;  // ZONE_B: MQ-2 AO (ADC1_CH7)
+static const uint8_t PIN_FAN_LED = 26;  // Actuator mo phong Quat thong gio (PWM LED)
+
+// --- Wi-Fi Wokwi ---
+static const char*    WIFI_SSID               = "Wokwi-GUEST";
+static const char*    WIFI_PASSWORD           = "";
+static const int      WIFI_CHANNEL            = 6;
 static const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 static const uint32_t WIFI_RETRY_INTERVAL_MS  = 30000;
 
-// --- Backend: PLACEHOLDER, cho TV2 cung cap ---
-static const char*    BACKEND_SCHEME     = "http";
-static const char*    BACKEND_HOST       = "PLACEHOLDER_BACKEND_HOST";
-static const uint16_t BACKEND_PORT       = 0;                          // PLACEHOLDER
-static const char*    TELEMETRY_ENDPOINT = "/PLACEHOLDER/telemetry";   // PLACEHOLDER
-static const char*    DEVICE_KEY_HEADER  = "X-Device-Key";             // PLACEHOLDER, TV2 chot
-static const char*    DEVICE_KEY_VALUE   = "";                         // de trong = khong gui header
+// --- Chu ky & Backoff (khong dung delay() chan loop) ---
+static const bool     PRINT_ONLY_DEFAULT       = false;
+static const uint32_t HTTP_TIMEOUT_MS          = 15000;
+static const uint32_t TELEMETRY_INTERVAL_MS    = 10000;
+static const uint32_t COMMAND_POLL_INTERVAL_MS = 5000;
+static const uint32_t BACKOFF_BASE_MS          = 5000;
+static const uint32_t BACKOFF_MAX_MS           = 60000;
 
-// --- Che do gui ---
-static const bool     PRINT_ONLY_DEFAULT   = true;    // true: chi in JSON, khong gui HTTP
-static const uint32_t HTTP_TIMEOUT_MS      = 5000;
-static const uint32_t TELEMETRY_INTERVAL_MS = 10000;  // chu ky doc + gui (>= 2000 cho DHT22)
-static const uint32_t BACKOFF_BASE_MS      = 5000;    // tang gap doi khi gui loi
-static const uint32_t BACKOFF_MAX_MS       = 60000;
-
-// --- Ngung hop le ---
+// --- Gioi han ky thuat cam bien ---
 static const float TEMP_MIN_VALID = -40.0f, TEMP_MAX_VALID = 80.0f;
 static const float HUM_MIN_VALID  = 0.0f,   HUM_MAX_VALID  = 100.0f;
 static const int   ADC_MAX        = 4095;
 static const int   GAS_SAMPLES    = 8;
 
 // --- Gia tri kich ban mo phong ---
-static const float SIM_HIGH_TEMP_C   = 38.5f;
-static const float SIM_ABN_HUMIDITY  = 95.0f;
-static const int   SIM_LOW_AIR_RAW   = 3200;
+static const float SIM_HIGH_TEMP_C  = 38.5f;
+static const float SIM_ABN_HUMIDITY = 95.0f;
+static const int   SIM_LOW_AIR_RAW  = 3200;
 
-// --- Thoi gian that (NTP qua cong Wokwi) ---
-static const time_t MIN_VALID_EPOCH = 1735689600;  // 2025-01-01 UTC; nho hon = chua dong bo
+// --- Thoi gian NTP UTC ---
+static const time_t MIN_VALID_EPOCH = 1735689600;  // 2025-01-01T00:00:00Z
 
 // ============================== KIEU DU LIEU ==============================
 enum Scenario : uint8_t {
@@ -82,10 +82,11 @@ struct Reading {
   bool         airValid;
   float        temperature;
   float        humidity;
-  int          airQuality;
+  int          airQualityRaw;
+  int          airQualityIndex;
   SensorStatus thStatus;
   SensorStatus aqStatus;
-  bool         simulated;
+  bool         simulatedOverride;
 };
 
 struct Zone {
@@ -94,29 +95,52 @@ struct Zone {
   uint8_t     gasPin;
   DHTesp      dht;
   Scenario    scenario;
-
-  // Backoff rieng tung zone: loi o ZONE_A khong lam bo qua ZONE_B.
   uint8_t     failStreak;
   uint32_t    nextSendAllowed;
   uint32_t    httpOk;
   uint32_t    httpFail;
+  uint32_t    seq;
 };
 
-// ============================== TRANG THAI TOAN CUC ==============================
+struct ActuatorState {
+  bool    fanOn;
+  uint8_t speedPercent;
+};
+
+struct RuntimeConfig {
+  char     deviceId[64];
+  char     houseId[64];
+  char     scheme[8];
+  char     host[128];
+  uint16_t port;
+  char     deviceToken[128];
+  bool     printOnly;
+};
+
+// ============================== TRANG THAI RUNTIME ==============================
 static Zone zones[2] = {
-  { "ZONE_A", PIN_DHT_A, PIN_GAS_A, DHTesp(), SC_NORMAL, 0, 0, 0, 0 },
-  { "ZONE_B", PIN_DHT_B, PIN_GAS_B, DHTesp(), SC_NORMAL, 0, 0, 0, 0 },
+  { "ZONE_A", PIN_DHT_A, PIN_GAS_A, DHTesp(), SC_NORMAL, 0, 0, 0, 0, 0 },
+  { "ZONE_B", PIN_DHT_B, PIN_GAS_B, DHTesp(), SC_NORMAL, 0, 0, 0, 0, 0 },
 };
 static const size_t ZONE_COUNT = 2;
 
-static bool     printOnly        = PRINT_ONLY_DEFAULT;
-static bool     ntpStarted       = false;
-static uint32_t lastCycleMs      = 0;
-static uint32_t lastWifiTryMs    = 0;
-static bool     warnedNoBackend  = false;
+static RuntimeConfig cfg;
+static ActuatorState actuator = { false, 0 };
 
-static char     serialLine[48];
-static size_t   serialLen = 0;
+static bool     ntpStarted        = false;
+static uint32_t lastTelemetryMs   = 0;
+static uint32_t lastCommandPollMs = 0;
+static uint32_t lastWifiTryMs     = 0;
+static bool     warnedNoBackend   = false;
+static uint32_t bootNonce         = 0;
+
+// Bo nho vong chong thuc thi trung idempotencyKey
+static const size_t DEDUP_RING_SIZE = 8;
+static char   executedKeys[DEDUP_RING_SIZE][104];
+static size_t executedKeyCursor = 0;
+
+static char   serialLine[192];
+static size_t serialLen = 0;
 
 // ============================== TIEN ICH ==============================
 static const char* scenarioName(Scenario s) {
@@ -142,12 +166,11 @@ static const char* statusName(SensorStatus s) {
 }
 
 static bool backendConfigured() {
-  return BACKEND_PORT != 0 && strncmp(BACKEND_HOST, "PLACEHOLDER", 11) != 0;
+  return cfg.port != 0 && cfg.host[0] != '\0' && strncmp(cfg.host, "PLACEHOLDER", 11) != 0;
 }
 
 static bool timeIsSynced() { return time(nullptr) >= MIN_VALID_EPOCH; }
 
-// Ghi ISO-8601 UTC vao buf. Tra false neu chua co gio that.
 static bool formatTimestamp(char* buf, size_t len) {
   time_t now = time(nullptr);
   if (now < MIN_VALID_EPOCH) return false;
@@ -159,10 +182,43 @@ static bool formatTimestamp(char* buf, size_t len) {
 
 static float round1(float v) { return roundf(v * 10.0f) / 10.0f; }
 
+static int scaleRawAdcToAqiIndex(int rawAdc) {
+  if (rawAdc <= 0) return 0;
+  if (rawAdc >= ADC_MAX) return 500;
+  return (rawAdc * 500 + (ADC_MAX / 2)) / ADC_MAX;
+}
+
 static Zone* findZone(char c) {
-  if (c == 'A') return &zones[0];
-  if (c == 'B') return &zones[1];
+  if (c == 'A' || c == 'a') return &zones[0];
+  if (c == 'B' || c == 'b') return &zones[1];
   return nullptr;
+}
+
+static bool isIdempotencyKeyExecuted(const char* key) {
+  if (key == nullptr || key[0] == '\0') return false;
+  for (size_t i = 0; i < DEDUP_RING_SIZE; i++) {
+    if (strcmp(executedKeys[i], key) == 0) return true;
+  }
+  return false;
+}
+
+static void recordExecutedIdempotencyKey(const char* key) {
+  if (key == nullptr || key[0] == '\0') return;
+  strncpy(executedKeys[executedKeyCursor], key, sizeof(executedKeys[0]) - 1);
+  executedKeys[executedKeyCursor][sizeof(executedKeys[0]) - 1] = '\0';
+  executedKeyCursor = (executedKeyCursor + 1) % DEDUP_RING_SIZE;
+}
+
+static bool buildBackendUrl(const char* path, char* outUrl, size_t outLen) {
+  bool defaultPort = (strcmp(cfg.scheme, "https") == 0 && cfg.port == 443) ||
+                     (strcmp(cfg.scheme, "http") == 0 && cfg.port == 80);
+  int n;
+  if (defaultPort) {
+    n = snprintf(outUrl, outLen, "%s://%s%s", cfg.scheme, cfg.host, path);
+  } else {
+    n = snprintf(outUrl, outLen, "%s://%s:%u%s", cfg.scheme, cfg.host, (unsigned)cfg.port, path);
+  }
+  return n > 0 && (size_t)n < outLen;
 }
 
 // ============================== WI-FI / NTP ==============================
@@ -172,27 +228,27 @@ static void startWifi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WIFI_CHANNEL);
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < WIFI_CONNECT_TIMEOUT_MS) {
-    delay(250);
+    delay(200);
   }
   lastWifiTryMs = millis();
   if (WiFi.status() == WL_CONNECTED) {
     Serial.printf("[WIFI ] Da ket noi, IP=%s\n", WiFi.localIP().toString().c_str());
   } else {
-    Serial.println("[WIFI ] KHONG ket noi duoc (het thoi gian). Tiep tuc chay offline, se thu lai sau.");
+    Serial.println("[WIFI ] Chua ket noi duoc Wi-Fi; se thu lai dinh ky.");
   }
 }
 
 static void maintainWifi() {
   if (WiFi.status() == WL_CONNECTED) {
     if (!ntpStarted) {
-      configTime(0, 0, "pool.ntp.org", "time.nist.gov");  // UTC
+      configTime(0, 0, "pool.ntp.org", "time.nist.gov");
       ntpStarted = true;
-      Serial.println("[TIME ] Da yeu cau NTP (UTC). Cho dong bo...");
+      Serial.println("[TIME ] Da yeu cau dong bo NTP (UTC)...");
     }
     return;
   }
   if (millis() - lastWifiTryMs >= WIFI_RETRY_INTERVAL_MS) {
-    Serial.println("[WIFI ] Mat ket noi, thu lai...");
+    Serial.println("[WIFI ] Mat ket noi, thu ket noi lai...");
     startWifi();
   }
 }
@@ -229,10 +285,10 @@ static void readGas(Zone& z, Reading& r) {
     r.aqStatus = ST_OUT_OF_RANGE;
     return;
   }
-  // Gioi han: MQ-2 analog khong cho biet duoc ro "mat day" (chan tha noi doc ngau nhien).
-  r.airQuality = raw;
-  r.airValid   = true;
-  r.aqStatus   = ST_OK;
+  r.airQualityRaw   = raw;
+  r.airQualityIndex = scaleRawAdcToAqiIndex(raw);
+  r.airValid        = true;
+  r.aqStatus        = ST_OK;
 }
 
 static Reading readZoneReal(Zone& z) {
@@ -244,7 +300,6 @@ static Reading readZoneReal(Zone& z) {
   return r;
 }
 
-// Chong len gia tri that theo kich ban. Moi chong deu danh dau simulated = true.
 static void applyScenario(const Zone& z, Reading& r) {
   switch (z.scenario) {
     case SC_NORMAL:
@@ -260,7 +315,10 @@ static void applyScenario(const Zone& z, Reading& r) {
       r.thStatus = ST_OK;
       break;
     case SC_LOW_AIR_QUALITY:
-      r.airQuality = SIM_LOW_AIR_RAW; r.airValid = true; r.aqStatus = ST_OK;
+      r.airQualityRaw   = SIM_LOW_AIR_RAW;
+      r.airQualityIndex = scaleRawAdcToAqiIndex(SIM_LOW_AIR_RAW);
+      r.airValid = true;
+      r.aqStatus = ST_OK;
       break;
     case SC_SENSOR_ERROR:
       r.tempValid = r.humValid = false;
@@ -274,47 +332,101 @@ static void applyScenario(const Zone& z, Reading& r) {
     default:
       return;
   }
-  r.simulated = true;
+  r.simulatedOverride = true;
 }
 
-// ============================== TAO JSON ==============================
-// Tra ve so byte ghi vao buf (0 neu loi/khong du bo nho).
-static size_t buildTelemetryJson(const Zone& z, const Reading& r, char* buf, size_t len) {
-  JsonDocument doc;
-  char ts[24];
-
-  doc["deviceId"] = DEVICE_ID;
-  doc["houseId"]  = HOUSE_ID;
-  doc["zoneId"]   = z.id;
-  if (formatTimestamp(ts, sizeof(ts))) {
-    doc["timestamp"]  = ts;
-    doc["timeStatus"] = "SYNCED";
-  } else {
-    doc["timestamp"]  = nullptr;      // chua co gio that: khong bia timestamp
-    doc["timeStatus"] = "UNSYNCED";
+// ============================== TAO JSON TELEMETRY v1.0 ==============================
+static size_t buildTelemetryContractJson(Zone& z, const Reading& r, const char* measuredAtUtc,
+                                         char* buf, size_t len) {
+  if (!r.tempValid && !r.humValid && !r.airValid) {
+    return 0;  // Khong gui so gia khi toan bo cam bien khu vuc bi loi/ngat ket noi
   }
 
-  if (r.tempValid) doc["temperature"] = r.temperature; else doc["temperature"] = nullptr;
-  if (r.humValid)  doc["humidity"]    = r.humidity;    else doc["humidity"]    = nullptr;
-  if (r.airValid)  doc["airQuality"]  = r.airQuality;  else doc["airQuality"]  = nullptr;
-  doc["airQualityUnit"] = "RAW_ADC_0_4095_RELATIVE";
+  char msgId[96];
+  snprintf(msgId, sizeof(msgId), "%s-%s-%08lx-%lu", cfg.deviceId, z.id,
+           (unsigned long)bootNonce, (unsigned long)(++z.seq));
 
-  doc["sensorStatus"]["temperatureHumidity"] = statusName(r.thStatus);
-  doc["sensorStatus"]["airQuality"]          = statusName(r.aqStatus);
+  JsonDocument doc;
+  doc["deviceId"]   = cfg.deviceId;
+  doc["houseId"]    = cfg.houseId;
+  doc["zoneId"]     = z.id;
+  doc["messageId"]  = msgId;
+  doc["measuredAt"] = measuredAtUtc;
+  doc["sourceType"] = "SIMULATED";  // Luon gan nhan SIMULATED tren Wokwi
 
-  doc["dataSource"] = r.simulated ? "SIMULATED_OVERRIDE" : "SENSOR";
-  doc["scenario"]   = scenarioName(z.scenario);
-  doc["uptimeMs"]   = (uint32_t)millis();
+  JsonArray readings = doc["readings"].to<JsonArray>();
+  if (r.tempValid) {
+    JsonObject item = readings.add<JsonObject>();
+    item["metric"]  = "TEMPERATURE";
+    item["value"]   = r.temperature;
+    item["unit"]    = "CEL";
+    item["quality"] = "GOOD";
+  }
+  if (r.humValid) {
+    JsonObject item = readings.add<JsonObject>();
+    item["metric"]  = "HUMIDITY";
+    item["value"]   = r.humidity;
+    item["unit"]    = "PERCENT";
+    item["quality"] = "GOOD";
+  }
+  if (r.airValid) {
+    JsonObject item = readings.add<JsonObject>();
+    item["metric"]  = "AIR_QUALITY";
+    item["value"]   = r.airQualityIndex;
+    item["unit"]    = "INDEX";
+    item["quality"] = r.simulatedOverride ? "UNCERTAIN" : "GOOD";
+  }
 
   if (doc.overflowed()) return 0;
   size_t n = serializeJson(doc, buf, len);
   return (n > 0 && n < len) ? n : 0;
 }
 
-// ============================== GUI HTTP ==============================
-enum SendResult : uint8_t { SEND_SKIPPED_PRINT_ONLY, SEND_SKIPPED_NO_WIFI, SEND_SKIPPED_NOT_CONFIGURED,
-                            SEND_SKIPPED_BACKOFF, SEND_OK, SEND_HTTP_ERROR, SEND_FAILED };
+// ============================== HTTP HELPER (HTTP & HTTPS) ==============================
+static int performHttpRequest(const char* method, const char* url, const char* requestBody,
+                              char* responseBuf, size_t responseBufLen) {
+  bool isHttps = (strcmp(cfg.scheme, "https") == 0);
+  WiFiClient plainClient;
+  WiFiClientSecure secureClient;
+  HTTPClient http;
+  http.useHTTP10(true);  // Tranh Transfer-Encoding: chunked cua Tomcat de ArduinoJson parse sach
+  http.setTimeout(HTTP_TIMEOUT_MS);
 
+  bool begun = false;
+  if (isHttps) {
+    secureClient.setInsecure();  // Demo Cloudflare Tunnel TLS
+    begun = http.begin(secureClient, url);
+  } else {
+    begun = http.begin(plainClient, url);
+  }
+  if (!begun) {
+    http.end();
+    return -1000;
+  }
+
+  if (cfg.deviceToken[0] != '\0') {
+    http.addHeader(DEVICE_TOKEN_HEADER, cfg.deviceToken);
+  }
+  int statusCode = -1;
+  if (strcmp(method, "POST") == 0) {
+    http.addHeader("Content-Type", "application/json");
+    statusCode = http.POST((uint8_t*)requestBody, strlen(requestBody));
+  } else {
+    statusCode = http.GET();
+  }
+
+  if (statusCode > 0 && responseBuf != nullptr && responseBufLen > 0) {
+    String payload = http.getString();
+    size_t copyLen = payload.length();
+    if (copyLen >= responseBufLen) copyLen = responseBufLen - 1;
+    memcpy(responseBuf, payload.c_str(), copyLen);
+    responseBuf[copyLen] = '\0';
+  }
+  http.end();
+  return statusCode;
+}
+
+// ============================== GUI TELEMETRY ==============================
 static void registerSendFailure(Zone& z) {
   if (z.failStreak < 250) z.failStreak++;
   uint8_t shift = (z.failStreak > 4) ? 4 : (uint8_t)(z.failStreak - 1);
@@ -322,140 +434,241 @@ static void registerSendFailure(Zone& z) {
   if (waitMs > BACKOFF_MAX_MS) waitMs = BACKOFF_MAX_MS;
   z.nextSendAllowed = millis() + waitMs;
   z.httpFail++;
-  Serial.printf("[SEND ][%s] That bai; thu lai sau %lu ms (failStreak=%u)\n",
+  Serial.printf("[SEND ][%s] Loi gui; thu lai sau %lu ms (failStreak=%u)\n",
                 z.id, (unsigned long)waitMs, (unsigned)z.failStreak);
 }
 
-static uint8_t sendTelemetry(Zone& z, const char* json) {
-  if (printOnly) {
+static void sendZoneTelemetry(Zone& z, const char* json) {
+  if (cfg.printOnly) {
     Serial.printf("[SEND ][%s] PRINT_ONLY: khong gui HTTP\n", z.id);
-    return SEND_SKIPPED_PRINT_ONLY;
+    return;
   }
   if (!backendConfigured()) {
     if (!warnedNoBackend) {
-      Serial.println("[SEND ] Backend chua cau hinh (BACKEND_HOST/PORT/ENDPOINT la placeholder). Khong gui.");
+      Serial.println("[SEND ] Chua cau hinh BACKEND_HOST (go: HOST <xxxx.trycloudflare.com>).");
       warnedNoBackend = true;
     }
-    return SEND_SKIPPED_NOT_CONFIGURED;
+    return;
   }
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.printf("[SEND ][%s] Bo qua: chua co Wi-Fi; se thu lai o chu ky tiep theo\n", z.id);
-    return SEND_SKIPPED_NO_WIFI;
+    Serial.printf("[SEND ][%s] Bo qua: chua co Wi-Fi\n", z.id);
+    return;
   }
   if ((int32_t)(millis() - z.nextSendAllowed) < 0) {
-    Serial.printf("[SEND ][%s] Bo qua: dang backoff (con %lu ms)\n", z.id,
+    Serial.printf("[SEND ][%s] Dang backoff (con %lu ms)\n", z.id,
                   (unsigned long)(z.nextSendAllowed - millis()));
-    return SEND_SKIPPED_BACKOFF;
+    return;
   }
 
-  char url[192];
-  int urlLen = snprintf(url, sizeof(url), "%s://%s:%u%s", BACKEND_SCHEME,
-                        BACKEND_HOST, (unsigned)BACKEND_PORT, TELEMETRY_ENDPOINT);
-  if (urlLen <= 0 || (size_t)urlLen >= sizeof(url)) {
-    Serial.printf("[SEND ][%s] URL Backend khong hop le/qua dai\n", z.id);
+  char url[256];
+  if (!buildBackendUrl(TELEMETRY_ENDPOINT, url, sizeof(url))) {
     registerSendFailure(z);
-    return SEND_FAILED;
+    return;
   }
 
-  WiFiClient client;
-  HTTPClient http;
-  http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(client, url)) {
-    Serial.printf("[SEND ][%s] http.begin that bai, url=%s\n", z.id, url);
-    http.end();
-    registerSendFailure(z);
-    return SEND_FAILED;
-  }
-
-  http.addHeader("Content-Type", "application/json");
-  if (DEVICE_KEY_VALUE[0] != '\0') {
-    http.addHeader(DEVICE_KEY_HEADER, DEVICE_KEY_VALUE);
-  }
-
-  int code = http.POST((uint8_t*)json, strlen(json));
-  SendResult result;
-
-  if (code < 0) {
-    Serial.printf("[SEND ][%s] LOI KET NOI/TIMEOUT: %s (code=%d)\n", z.id,
-                  HTTPClient::errorToString(code).c_str(), code);
-    result = SEND_FAILED;
-  } else {
-    String body = http.getString();
-    if (body.length() > 200) body = body.substring(0, 200);
-    if (code >= 200 && code < 300) {
-      Serial.printf("[SEND ][%s] OK HTTP %d, body=%s\n", z.id, code, body.c_str());
-      result = SEND_OK;
-    } else {
-      Serial.printf("[SEND ][%s] HTTP LOI %d, body=%s\n", z.id, code, body.c_str());
-      result = SEND_HTTP_ERROR;
-    }
-  }
-  http.end();
-
-  if (result == SEND_OK) {
+  char resp[384] = {0};
+  int code = performHttpRequest("POST", url, json, resp, sizeof(resp));
+  if (code >= 200 && code < 300) {
     z.failStreak = 0;
     z.nextSendAllowed = 0;
     z.httpOk++;
+    Serial.printf("[SEND ][%s] OK HTTP %d: %s\n", z.id, code, resp);
   } else {
-    registerSendFailure(z);
+    Serial.printf("[SEND ][%s] HTTP FAIL code=%d resp=%s\n", z.id, code, resp);
+    if (code >= 400 && code < 500 && code != 429) {
+      // Loi payload/auth 4xx: khong retry mu quang, chi ghi nhan
+      z.httpFail++;
+    } else {
+      registerSendFailure(z);
+    }
   }
-  return result;
 }
 
 static void processZone(Zone& z) {
   Reading r = readZoneReal(z);
   applyScenario(z, r);
 
-  char tbuf[12] = "null", hbuf[12] = "null", abuf[12] = "null";
+  char tbuf[12] = "null", hbuf[12] = "null", abuf[16] = "null";
   if (r.tempValid) snprintf(tbuf, sizeof(tbuf), "%.1f", r.temperature);
   if (r.humValid)  snprintf(hbuf, sizeof(hbuf), "%.1f", r.humidity);
-  if (r.airValid)  snprintf(abuf, sizeof(abuf), "%d", r.airQuality);
+  if (r.airValid)  snprintf(abuf, sizeof(abuf), "%d(idx=%d)", r.airQualityRaw, r.airQualityIndex);
 
-  Serial.printf("[READ ][%s] T=%s C | H=%s %% | AQraw=%s | TH=%s AQ=%s | src=%s | scenario=%s\n",
+  Serial.printf("[READ ][%s] T=%s C | H=%s %% | AQ=%s | TH=%s AQ=%s | scenario=%s\n",
                 z.id, tbuf, hbuf, abuf, statusName(r.thStatus), statusName(r.aqStatus),
-                r.simulated ? "SIMULATED_OVERRIDE" : "SENSOR", scenarioName(z.scenario));
+                scenarioName(z.scenario));
 
-  char json[512];
-  size_t n = buildTelemetryJson(z, r, json, sizeof(json));
+  if (!r.tempValid && !r.humValid && !r.airValid) {
+    Serial.printf("[WARN ][%s] Toan bo cam bien loi/mat ket noi -> khong gui so gia.\n", z.id);
+    return;
+  }
+
+  char ts[24];
+  if (!formatTimestamp(ts, sizeof(ts))) {
+    Serial.printf("[TIME ][%s] Chua dong bo NTP UTC -> cho chu ky sau.\n", z.id);
+    return;
+  }
+
+  char json[640];
+  size_t n = buildTelemetryContractJson(z, r, ts, json, sizeof(json));
   if (n == 0) {
-    Serial.printf("[JSON ][%s] LOI tao JSON (bo nho/overflow). Bo qua chu ky nay.\n", z.id);
+    Serial.printf("[JSON ][%s] Loi dong goi JSON.\n", z.id);
     return;
   }
   Serial.printf("[JSON ][%s] %s\n", z.id, json);
-  sendTelemetry(z, json);
+  sendZoneTelemetry(z, json);
 }
 
-static void runCycle() {
-  Serial.println("---------------- CHU KY MOI ----------------");
-  for (size_t i = 0; i < ZONE_COUNT; i++) processZone(zones[i]);
+// ============================== ACTUATOR & COMMAND POLLING / ACK ==============================
+static void applyFanHardwareState(bool on, uint8_t speedPercent) {
+  actuator.fanOn = on && (speedPercent > 0);
+  actuator.speedPercent = actuator.fanOn ? speedPercent : 0;
+  if (!actuator.fanOn) {
+    digitalWrite(PIN_FAN_LED, LOW);
+  } else if (actuator.speedPercent >= 100) {
+    digitalWrite(PIN_FAN_LED, HIGH);
+  } else {
+    analogWrite(PIN_FAN_LED, ((int)actuator.speedPercent * 255) / 100);
+  }
+  Serial.printf("[ACT  ] FAN -> %s (speed=%u%%)\n",
+                actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
 }
 
-// ============================== LENH SERIAL ==============================
+static bool executeDeviceCommand(const char* commandType, JsonObjectConst desiredState,
+                                 char* failureReason, size_t reasonLen) {
+  failureReason[0] = '\0';
+  if (strcmp(commandType, "TURN_ON") == 0) {
+    applyFanHardwareState(true, 100);
+    return true;
+  }
+  if (strcmp(commandType, "TURN_OFF") == 0) {
+    applyFanHardwareState(false, 0);
+    return true;
+  }
+  if (strcmp(commandType, "SET_SPEED") == 0) {
+    if (desiredState.isNull() || !desiredState["speed"].is<int>()) {
+      snprintf(failureReason, reasonLen, "Missing integer speed in desiredState");
+      return false;
+    }
+    int speed = desiredState["speed"].as<int>();
+    if (speed < 0 || speed > 100) {
+      snprintf(failureReason, reasonLen, "Speed out of hard bounds (0..100)");
+      return false;
+    }
+    applyFanHardwareState(speed > 0, (uint8_t)speed);
+    return true;
+  }
+  if (strcmp(commandType, "CALIBRATE") == 0) {
+    for (size_t i = 0; i < ZONE_COUNT; i++) zones[i].scenario = SC_NORMAL;
+    return true;
+  }
+  snprintf(failureReason, reasonLen, "Unsupported commandType: %s", commandType);
+  return false;
+}
+
+static void sendCommandAck(const char* commandId, bool ok, const char* failureReason) {
+  char path[160];
+  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/%s/ack", cfg.deviceId, commandId);
+  char url[256];
+  if (!buildBackendUrl(path, url, sizeof(url))) return;
+
+  JsonDocument ackDoc;
+  ackDoc["status"] = ok ? "ACKNOWLEDGED" : "FAILED";
+  JsonObject actual = ackDoc["actualState"].to<JsonObject>();
+  actual["fanOn"] = actuator.fanOn;
+  actual["speed"] = actuator.speedPercent;
+  if (!ok && failureReason != nullptr && failureReason[0] != '\0') {
+    ackDoc["failureReason"] = failureReason;
+  }
+  char ts[24];
+  if (formatTimestamp(ts, sizeof(ts))) {
+    ackDoc["executedAt"] = ts;
+  }
+
+  char body[320];
+  serializeJson(ackDoc, body, sizeof(body));
+  char resp[256] = {0};
+  int code = performHttpRequest("POST", url, body, resp, sizeof(resp));
+  Serial.printf("[ACK  ] cmd=%s status=%s -> HTTP %d %s\n",
+                commandId, ok ? "ACKNOWLEDGED" : "FAILED", code, resp);
+}
+
+static void pollPendingCommands() {
+  if (cfg.printOnly || !backendConfigured() || WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+  char path[128];
+  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/pending", cfg.deviceId);
+  char url[256];
+  if (!buildBackendUrl(path, url, sizeof(url))) return;
+
+  char resp[1536] = {0};
+  int code = performHttpRequest("GET", url, nullptr, resp, sizeof(resp));
+  if (code < 200 || code >= 300) {
+    Serial.printf("[POLL ] HTTP FAIL code=%d\n", code);
+    return;
+  }
+  if (resp[0] == '\0') {
+    return;
+  }
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, resp);
+  if (err) {
+    Serial.printf("[POLL ] Loi parse JSON pending commands: %s\n", err.c_str());
+    return;
+  }
+  JsonArrayConst data = doc["data"].as<JsonArrayConst>();
+  if (data.isNull() || data.size() == 0) {
+    return;
+  }
+
+  for (JsonObjectConst cmd : data) {
+    const char* commandId      = cmd["commandId"] | "";
+    const char* commandType    = cmd["commandType"] | "";
+    const char* idempotencyKey = cmd["idempotencyKey"] | "";
+    if (commandId[0] == '\0' || commandType[0] == '\0') continue;
+
+    if (isIdempotencyKeyExecuted(idempotencyKey)) {
+      Serial.printf("[POLL ] Bo qua lenh trung idempotencyKey=%s, gui lai ACK\n", idempotencyKey);
+      sendCommandAck(commandId, true, nullptr);
+      continue;
+    }
+
+    Serial.printf("[POLL ] Nhan lenh cmdId=%s type=%s key=%s\n", commandId, commandType, idempotencyKey);
+    char reason[128];
+    bool ok = executeDeviceCommand(commandType, cmd["desiredState"].as<JsonObjectConst>(),
+                                   reason, sizeof(reason));
+    if (ok) {
+      recordExecutedIdempotencyKey(idempotencyKey);
+    }
+    sendCommandAck(commandId, ok, reason);
+  }
+}
+
+// ============================== DIEU KHIEN QUA SERIAL ==============================
 static void printHelp() {
-  Serial.println("[CMD  ] Lenh:");
-  Serial.println("        MODE <0-5>      dat kich ban cho CA HAI khu");
-  Serial.println("        MODE A <0-5>    dat kich ban cho ZONE_A");
-  Serial.println("        MODE B <0-5>    dat kich ban cho ZONE_B");
-  Serial.println("        SEND ON|OFF     bat/tat gui HTTP (OFF = chi in JSON)");
-  Serial.println("        STATUS          xem trang thai");
-  Serial.println("        HELP            xem lenh");
-  Serial.println("        0=NORMAL 1=HIGH_TEMPERATURE 2=ABNORMAL_HUMIDITY");
-  Serial.println("        3=LOW_AIR_QUALITY 4=SENSOR_ERROR 5=SENSOR_DISCONNECTED");
+  Serial.println("[CMD  ] Lenh Serial:");
+  Serial.println("        HOST <domain>         dat domain Cloudflare Tunnel (vd: HOST abc.trycloudflare.com)");
+  Serial.println("        HTTP <host> <port>    dat HTTP thuong (vd: HTTP 192.168.1.10 8080)");
+  Serial.println("        TOKEN <device-token>  cap nhat X-Device-Token");
+  Serial.println("        ID <device> <house>   cap nhat deviceId va houseId");
+  Serial.println("        SEND ON|OFF           bat/tat gui HTTP");
+  Serial.println("        POLL                  poll lenh dieu khien ngay lap tuc");
+  Serial.println("        MODE [A|B] <0-5>      0=NORMAL 1=HIGH_TEMP 2=ABN_HUM 3=LOW_AIR 4=ERR 5=DISCONNECT");
+  Serial.println("        STATUS | HELP");
 }
 
 static void printStatus() {
-  Serial.printf("[STAT ] device=%s house=%s wifi=%s time=%s sendMode=%s backend=%s\n",
-                DEVICE_ID, HOUSE_ID,
+  Serial.printf("[STAT ] device=%s house=%s scheme=%s host=%s:%u sendMode=%s wifi=%s ntp=%s\n",
+                cfg.deviceId, cfg.houseId, cfg.scheme, cfg.host, (unsigned)cfg.port,
+                cfg.printOnly ? "PRINT_ONLY" : "HTTP_ACTIVE",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
-                timeIsSynced() ? "SYNCED" : "UNSYNCED",
-                printOnly ? "PRINT_ONLY" : "HTTP",
-                backendConfigured() ? "CONFIGURED" : "PLACEHOLDER");
-  for (size_t i = 0; i < ZONE_COUNT; i++)
-    Serial.printf("[STAT ] %s scenario=%s\n", zones[i].id, scenarioName(zones[i].scenario));
+                timeIsSynced() ? "SYNCED" : "UNSYNCED");
+  Serial.printf("[STAT ] FAN=%s speed=%u%%\n", actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
   for (size_t i = 0; i < ZONE_COUNT; i++) {
-    Serial.printf("[STAT ] %s httpOk=%lu httpFail=%lu failStreak=%u\n",
-                  zones[i].id, (unsigned long)zones[i].httpOk,
-                  (unsigned long)zones[i].httpFail, (unsigned)zones[i].failStreak);
+    Serial.printf("[STAT ] %s scenario=%s httpOk=%lu httpFail=%lu\n",
+                  zones[i].id, scenarioName(zones[i].scenario),
+                  (unsigned long)zones[i].httpOk, (unsigned long)zones[i].httpFail);
   }
 }
 
@@ -465,36 +678,87 @@ static bool parseScenario(const char* s, Scenario& out) {
   return true;
 }
 
-static void handleCommand(char* line) {
-  for (char* p = line; *p; ++p) *p = toupper((unsigned char)*p);
+static void handleSerialCommand(char* line) {
   char* cmd = strtok(line, " \t");
   if (cmd == nullptr) return;
 
-  if (strcmp(cmd, "MODE") == 0) {
+  if (strcasecmp(cmd, "HOST") == 0) {
+    char* hostArg = strtok(nullptr, " \t");
+    if (hostArg) {
+      if (strncmp(hostArg, "https://", 8) == 0) hostArg += 8;
+      else if (strncmp(hostArg, "http://", 7) == 0) hostArg += 7;
+      size_t n = strlen(hostArg);
+      while (n > 0 && hostArg[n - 1] == '/') hostArg[--n] = '\0';
+      strncpy(cfg.scheme, "https", sizeof(cfg.scheme) - 1);
+      strncpy(cfg.host, hostArg, sizeof(cfg.host) - 1);
+      cfg.host[sizeof(cfg.host) - 1] = '\0';
+      cfg.port = 443;
+      cfg.printOnly = false;
+      warnedNoBackend = false;
+      Serial.printf("[CMD  ] Da dat HTTPS Tunnel -> https://%s (SEND ON)\n", cfg.host);
+    } else {
+      Serial.println("[CMD  ] Dung: HOST <xxxx.trycloudflare.com>");
+    }
+  } else if (strcasecmp(cmd, "HTTP") == 0) {
+    char* hostArg = strtok(nullptr, " \t");
+    char* portArg = strtok(nullptr, " \t");
+    if (hostArg && portArg) {
+      strncpy(cfg.scheme, "http", sizeof(cfg.scheme) - 1);
+      strncpy(cfg.host, hostArg, sizeof(cfg.host) - 1);
+      cfg.port = (uint16_t)atoi(portArg);
+      cfg.printOnly = false;
+      warnedNoBackend = false;
+      Serial.printf("[CMD  ] Da dat HTTP -> http://%s:%u\n", cfg.host, (unsigned)cfg.port);
+    } else {
+      Serial.println("[CMD  ] Dung: HTTP <host> <port>");
+    }
+  } else if (strcasecmp(cmd, "TOKEN") == 0) {
+    char* tokArg = strtok(nullptr, " \t");
+    if (tokArg) {
+      strncpy(cfg.deviceToken, tokArg, sizeof(cfg.deviceToken) - 1);
+      cfg.deviceToken[sizeof(cfg.deviceToken) - 1] = '\0';
+      Serial.println("[CMD  ] Da cap nhat X-Device-Token.");
+    }
+  } else if (strcasecmp(cmd, "ID") == 0) {
+    char* devArg = strtok(nullptr, " \t");
+    char* houseArg = strtok(nullptr, " \t");
+    if (devArg && houseArg) {
+      strncpy(cfg.deviceId, devArg, sizeof(cfg.deviceId) - 1);
+      strncpy(cfg.houseId, houseArg, sizeof(cfg.houseId) - 1);
+      Serial.printf("[CMD  ] Da dat deviceId=%s houseId=%s\n", cfg.deviceId, cfg.houseId);
+    }
+  } else if (strcasecmp(cmd, "MODE") == 0) {
     char* a1 = strtok(nullptr, " \t");
     char* a2 = strtok(nullptr, " \t");
     Scenario sc;
     if (a1 && !a2 && parseScenario(a1, sc)) {
       for (size_t i = 0; i < ZONE_COUNT; i++) zones[i].scenario = sc;
-      Serial.printf("[CMD  ] Ca hai khu -> %s (mo phong)\n", scenarioName(sc));
+      Serial.printf("[CMD  ] Ca hai khu -> %s\n", scenarioName(sc));
     } else if (a1 && a2 && strlen(a1) == 1 && findZone(a1[0]) && parseScenario(a2, sc)) {
       Zone* z = findZone(a1[0]);
       z->scenario = sc;
-      Serial.printf("[CMD  ] %s -> %s (mo phong)\n", z->id, scenarioName(sc));
+      Serial.printf("[CMD  ] %s -> %s\n", z->id, scenarioName(sc));
     } else {
-      Serial.println("[CMD  ] Sai cu phap. Vi du: MODE 1 | MODE A 3 | MODE B 5");
+      Serial.println("[CMD  ] Dung: MODE <0-5> hoac MODE A|B <0-5>");
     }
-  } else if (strcmp(cmd, "SEND") == 0) {
+  } else if (strcasecmp(cmd, "SEND") == 0) {
     char* a1 = strtok(nullptr, " \t");
-    if (a1 && strcmp(a1, "ON") == 0)       { printOnly = false; warnedNoBackend = false; Serial.println("[CMD  ] SEND ON: gui HTTP (neu backend da cau hinh)"); }
-    else if (a1 && strcmp(a1, "OFF") == 0) { printOnly = true;  Serial.println("[CMD  ] SEND OFF: chi in JSON"); }
-    else Serial.println("[CMD  ] Dung: SEND ON | SEND OFF");
-  } else if (strcmp(cmd, "STATUS") == 0) {
+    if (a1 && strcasecmp(a1, "ON") == 0) {
+      cfg.printOnly = false;
+      warnedNoBackend = false;
+      Serial.println("[CMD  ] SEND ON");
+    } else if (a1 && strcasecmp(a1, "OFF") == 0) {
+      cfg.printOnly = true;
+      Serial.println("[CMD  ] SEND OFF (chi in JSON)");
+    }
+  } else if (strcasecmp(cmd, "POLL") == 0) {
+    pollPendingCommands();
+  } else if (strcasecmp(cmd, "STATUS") == 0) {
     printStatus();
-  } else if (strcmp(cmd, "HELP") == 0) {
+  } else if (strcasecmp(cmd, "HELP") == 0) {
     printHelp();
   } else {
-    Serial.printf("[CMD  ] Lenh khong biet: %s (go HELP)\n", cmd);
+    Serial.printf("[CMD  ] Lenh khong hop le: %s (go HELP)\n", cmd);
   }
 }
 
@@ -505,53 +769,64 @@ static void pollSerial() {
       if (serialLen > 0) {
         serialLine[serialLen] = '\0';
         serialLen = 0;
-        handleCommand(serialLine);
+        handleSerialCommand(serialLine);
       }
     } else if (serialLen < sizeof(serialLine) - 1) {
       serialLine[serialLen++] = c;
     } else {
-      serialLen = 0;  // dong qua dai: bo
-      Serial.println("[CMD  ] Dong lenh qua dai, bo qua.");
+      serialLen = 0;
     }
   }
 }
 
 // ============================== SETUP / LOOP ==============================
-static void initSensors() {
+static void initConfigAndHardware() {
+  strncpy(cfg.deviceId, DEFAULT_DEVICE_ID, sizeof(cfg.deviceId) - 1);
+  strncpy(cfg.houseId, DEFAULT_HOUSE_ID, sizeof(cfg.houseId) - 1);
+  strncpy(cfg.scheme, DEFAULT_SCHEME, sizeof(cfg.scheme) - 1);
+  strncpy(cfg.host, DEFAULT_BACKEND_HOST, sizeof(cfg.host) - 1);
+  cfg.port = DEFAULT_PORT;
+  strncpy(cfg.deviceToken, DEFAULT_DEVICE_TOKEN, sizeof(cfg.deviceToken) - 1);
+  cfg.printOnly = PRINT_ONLY_DEFAULT;
+
+  bootNonce = esp_random();
+  pinMode(PIN_FAN_LED, OUTPUT);
+  applyFanHardwareState(false, 0);
+
   analogReadResolution(12);
   for (size_t i = 0; i < ZONE_COUNT; i++) {
     zones[i].dht.setup(zones[i].dhtPin, DHTesp::DHT22);
     pinMode(zones[i].gasPin, INPUT);
     analogSetPinAttenuation(zones[i].gasPin, ADC_11db);
-    Serial.printf("[INIT ] %s: DHT22 GPIO%u, MQ-2 AO GPIO%u\n", zones[i].id,
-                  (unsigned)zones[i].dhtPin, (unsigned)zones[i].gasPin);
-  }
-  uint16_t minMs = zones[0].dht.getMinimumSamplingPeriod();
-  if (TELEMETRY_INTERVAL_MS < minMs) {
-    Serial.printf("[INIT ] CANH BAO: chu ky %lu ms < toi thieu DHT22 %u ms\n",
-                  (unsigned long)TELEMETRY_INTERVAL_MS, (unsigned)minMs);
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  delay(300);
+  initConfigAndHardware();
   Serial.println();
-  Serial.println("=== Smart Poultry IoT - Tuan 1 ===");
-  Serial.printf("[INIT ] deviceId=%s houseId=%s\n", DEVICE_ID, HOUSE_ID);
-  Serial.printf("[INIT ] Che do gui: %s\n", printOnly ? "PRINT_ONLY" : "HTTP");
-  initSensors();
+  Serial.println("=== Smart Poultry IoT Wokwi - Telemetry & Command v1.0 ===");
   startWifi();
   printHelp();
-  lastCycleMs = millis() - TELEMETRY_INTERVAL_MS;  // chay chu ky dau ngay
+  lastTelemetryMs   = millis() - TELEMETRY_INTERVAL_MS;
+  lastCommandPollMs = millis();
 }
 
 void loop() {
   pollSerial();
   maintainWifi();
-  if (millis() - lastCycleMs >= TELEMETRY_INTERVAL_MS) {
-    lastCycleMs = millis();
-    runCycle();
+
+  uint32_t nowMs = millis();
+  if (nowMs - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {
+    lastTelemetryMs = nowMs;
+    Serial.println("---------------- CHU KY TELEMETRY ----------------");
+    for (size_t i = 0; i < ZONE_COUNT; i++) {
+      processZone(zones[i]);
+    }
   }
-  delay(10);
+
+  if (nowMs - lastCommandPollMs >= COMMAND_POLL_INTERVAL_MS) {
+    lastCommandPollMs = nowMs;
+    pollPendingCommands();
+  }
 }

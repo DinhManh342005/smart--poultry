@@ -1,0 +1,204 @@
+package com.example.poultry.iot.service;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.example.poultry.common.exception.BusinessException;
+import com.example.poultry.common.exception.ErrorCode;
+import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.util.UuidV7Generator;
+import com.example.poultry.iot.config.IotProperties;
+import com.example.poultry.iot.domain.CommandAckStatus;
+import com.example.poultry.iot.domain.CommandSourceMode;
+import com.example.poultry.iot.domain.CommandStatus;
+import com.example.poultry.iot.domain.CommandType;
+import com.example.poultry.iot.domain.DeviceCommandEntity;
+import com.example.poultry.iot.domain.DeviceEntity;
+import com.example.poultry.iot.dto.request.AckDeviceCommandRequest;
+import com.example.poultry.iot.dto.request.CreateDeviceCommandRequest;
+import com.example.poultry.iot.dto.response.CommandAckResponse;
+import com.example.poultry.iot.dto.response.CommandCreatedResponse;
+import com.example.poultry.iot.dto.response.DeviceCommandDetailResponse;
+import com.example.poultry.iot.dto.response.PendingDeviceCommandResponse;
+import com.example.poultry.iot.repository.DeviceCommandRepository;
+import com.example.poultry.iot.repository.DeviceRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class DeviceCommandService {
+
+	private static final Logger log = LoggerFactory.getLogger(DeviceCommandService.class);
+
+	private static final List<CommandStatus> IN_FLIGHT_STATUSES = List.of(CommandStatus.PENDING, CommandStatus.SENT);
+
+	private final DeviceTokenVerifier deviceTokenVerifier;
+
+	private final DeviceRepository deviceRepository;
+
+	private final DeviceCommandRepository deviceCommandRepository;
+
+	private final IotProperties iotProperties;
+
+	public DeviceCommandService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
+			DeviceCommandRepository deviceCommandRepository, IotProperties iotProperties) {
+		this.deviceTokenVerifier = deviceTokenVerifier;
+		this.deviceRepository = deviceRepository;
+		this.deviceCommandRepository = deviceCommandRepository;
+		this.iotProperties = iotProperties;
+	}
+
+	@Transactional
+	public CommandCreatedResponse createCommand(String deviceIdOrCode, CreateDeviceCommandRequest request,
+			String headerIdempotencyKey, String actorUserId) {
+		if (request.sourceMode() == CommandSourceMode.AUTOMATIC) {
+			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+					"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved");
+		}
+
+		String effectiveIdempotencyKey = resolveIdempotencyKey(headerIdempotencyKey, request.idempotencyKey());
+		DeviceEntity device = this.deviceTokenVerifier.resolveDeviceOrThrowNotFound(deviceIdOrCode);
+
+		Optional<DeviceCommandEntity> existingByKey = this.deviceCommandRepository
+			.findByIdempotencyKey(effectiveIdempotencyKey);
+		if (existingByKey.isPresent()) {
+			DeviceCommandEntity existing = existingByKey.get();
+			if (!existing.getDeviceId().equals(device.getId())) {
+				throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
+						"Idempotency key is already used for another device");
+			}
+			return CommandCreatedResponse.from(existing);
+		}
+
+		validateDesiredState(request.commandType(), request.desiredState());
+
+		Instant now = Instant.now();
+		List<DeviceCommandEntity> activeCommands = expireStaleInFlightCommands(device.getId(), now);
+		if (!activeCommands.isEmpty()) {
+			throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
+					"Device already has an active pending command; wait for ACK or timeout");
+		}
+
+		DeviceCommandEntity command = new DeviceCommandEntity(UuidV7Generator.generate(), device.getId(),
+				request.commandType(), request.desiredState() == null ? Map.of() : request.desiredState(),
+				request.sourceMode(), effectiveIdempotencyKey, actorUserId, now);
+		this.deviceCommandRepository.save(command);
+
+		log.info("Created command {} ({}) for device {} by actor {}", command.getId(), command.getCommandType(),
+				device.getId(), actorUserId);
+		return CommandCreatedResponse.from(command);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<DeviceCommandDetailResponse> listDeviceCommands(String deviceIdOrCode, Pageable pageable) {
+		DeviceEntity device = this.deviceTokenVerifier.resolveDeviceOrThrowNotFound(deviceIdOrCode);
+		return PageResponse
+			.from(this.deviceCommandRepository.findByDeviceIdOrderByIssuedAtDesc(device.getId(), pageable)
+				.map(DeviceCommandDetailResponse::from));
+	}
+
+	@Transactional
+	public List<PendingDeviceCommandResponse> pollPendingCommands(String deviceIdOrCode, String deviceToken) {
+		DeviceEntity device = this.deviceTokenVerifier.authenticateDevice(deviceIdOrCode, deviceToken);
+		Instant now = Instant.now();
+		List<DeviceCommandEntity> activeCommands = expireStaleInFlightCommands(device.getId(), now);
+
+		for (DeviceCommandEntity cmd : activeCommands) {
+			if (cmd.getStatus() == CommandStatus.PENDING) {
+				cmd.markSent(now);
+				this.deviceCommandRepository.save(cmd);
+			}
+		}
+		device.markSeen(now);
+		this.deviceRepository.save(device);
+
+		return activeCommands.stream().map(PendingDeviceCommandResponse::from).toList();
+	}
+
+	@Transactional
+	public CommandAckResponse acknowledgeCommand(String deviceIdOrCode, String commandId,
+			AckDeviceCommandRequest request, String deviceToken) {
+		DeviceEntity device = this.deviceTokenVerifier.authenticateDevice(deviceIdOrCode, deviceToken);
+		DeviceCommandEntity command = this.deviceCommandRepository.findById(commandId)
+			.filter(cmd -> cmd.getDeviceId().equals(device.getId()))
+			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Command not found for device"));
+
+		if (request.status() == CommandAckStatus.FAILED
+				&& (request.failureReason() == null || request.failureReason().isBlank())) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+					"failureReason is required when ACK status is FAILED");
+		}
+
+		Instant now = Instant.now();
+		if (!command.isTerminal()) {
+			if (request.status() == CommandAckStatus.ACKNOWLEDGED) {
+				command.markAcknowledged(request.actualState(),
+						request.executedAt() == null ? now : request.executedAt());
+			}
+			else {
+				command.markFailed(request.failureReason().trim(), request.actualState(),
+						request.executedAt() == null ? now : request.executedAt());
+			}
+			this.deviceCommandRepository.save(command);
+			log.info("Command {} on device {} transitioned to {}", command.getId(), device.getId(),
+					command.getStatus());
+		}
+
+		device.markSeen(now);
+		this.deviceRepository.save(device);
+		return new CommandAckResponse(command.getId(), command.getStatus());
+	}
+
+	private List<DeviceCommandEntity> expireStaleInFlightCommands(String deviceId, Instant now) {
+		List<DeviceCommandEntity> inFlight = this.deviceCommandRepository
+			.findByDeviceIdAndStatusInOrderByIssuedAtAsc(deviceId, IN_FLIGHT_STATUSES);
+		List<DeviceCommandEntity> stillActive = new ArrayList<>();
+		long timeoutSeconds = this.iotProperties.commandTimeoutSeconds();
+		for (DeviceCommandEntity cmd : inFlight) {
+			if (Duration.between(cmd.getIssuedAt(), now).getSeconds() > timeoutSeconds) {
+				cmd.markTimedOut(now);
+				this.deviceCommandRepository.save(cmd);
+				log.warn("Command {} for device {} timed out", cmd.getId(), deviceId);
+			}
+			else {
+				stillActive.add(cmd);
+			}
+		}
+		return stillActive;
+	}
+
+	private String resolveIdempotencyKey(String headerKey, String bodyKey) {
+		String candidate = (headerKey != null && !headerKey.isBlank()) ? headerKey.trim()
+				: (bodyKey != null && !bodyKey.isBlank() ? bodyKey.trim() : null);
+		if (candidate == null) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+					"idempotencyKey (header Idempotency-Key or request body) is required");
+		}
+		if (candidate.length() > 100) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "idempotencyKey must not exceed 100 characters");
+		}
+		return candidate;
+	}
+
+	private void validateDesiredState(CommandType commandType, Map<String, Object> desiredState) {
+		if (commandType == CommandType.SET_SPEED) {
+			if (desiredState == null || !(desiredState.get("speed") instanceof Number speedNumber)) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+						"desiredState.speed (0..100) is required for SET_SPEED");
+			}
+			double speed = speedNumber.doubleValue();
+			if (speed < 0.0 || speed > 100.0) {
+				throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+						"desiredState.speed must be between 0 and 100");
+			}
+		}
+	}
+
+}

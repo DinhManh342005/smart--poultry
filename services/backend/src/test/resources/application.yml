@@ -23,3 +23,8 @@ app:
       issuer: smart-poultry-backend-test
     bootstrap-admin:
       enabled: false
+  iot:
+    shared-device-token: test-iot-device-token
+    stale-threshold-seconds: 300
+    max-clock-skew-seconds: 86400
+    command-timeout-seconds: 60
