@@ -1,6 +1,7 @@
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { Layout } from "./components/Layout";
 import { useHashRoute } from "./hooks/useHashRoute";
+import { DashboardPage } from "./pages/DashboardPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { FarmsPage } from "./pages/FarmsPage";
 import { HouseDetailPage } from "./pages/HouseDetailPage";
@@ -63,7 +64,7 @@ function Router() {
 
   return (
     <Layout>
-      <FarmsPage />
+      <DashboardPage />
     </Layout>
   );
 }

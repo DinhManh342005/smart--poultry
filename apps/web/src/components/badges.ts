@@ -2,31 +2,31 @@ import type { DeviceStatus, FarmStatus, HouseStatus, ReadingQuality } from "../a
 import type { BadgeTone } from "./StatusBadge";
 
 const DEVICE_STATUS_TONES: Record<DeviceStatus, BadgeTone> = {
-  ONLINE: "success",
-  OFFLINE: "neutral",
-  STALE: "warning",
-  ERROR: "danger",
-  MAINTENANCE: "info",
+  ONLINE: "normal",
+  OFFLINE: "secondary",
+  STALE: "attention",
+  ERROR: "critical",
+  MAINTENANCE: "cold",
 };
 
 const FARM_STATUS_TONES: Record<FarmStatus, BadgeTone> = {
-  ACTIVE: "success",
-  INACTIVE: "neutral",
-  ARCHIVED: "warning",
+  ACTIVE: "normal",
+  INACTIVE: "secondary",
+  ARCHIVED: "attention",
 };
 
 const HOUSE_STATUS_TONES: Record<HouseStatus, BadgeTone> = {
-  ACTIVE: "success",
-  INACTIVE: "neutral",
-  MAINTENANCE: "info",
-  EMPTY: "warning",
+  ACTIVE: "normal",
+  INACTIVE: "secondary",
+  MAINTENANCE: "cold",
+  EMPTY: "attention",
 };
 
 const QUALITY_TONES: Record<ReadingQuality, BadgeTone> = {
-  GOOD: "success",
-  UNCERTAIN: "warning",
-  BAD: "danger",
-  STALE: "neutral",
+  GOOD: "normal",
+  UNCERTAIN: "attention",
+  BAD: "critical",
+  STALE: "secondary",
 };
 
 export const deviceStatusTone = (status: DeviceStatus): BadgeTone => DEVICE_STATUS_TONES[status];

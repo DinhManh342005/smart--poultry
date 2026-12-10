@@ -4,6 +4,7 @@ import { HOUSE_STATUS_LABELS, ORIENTATION_LABELS } from "../api/labels";
 import type { Farm, House, PageResponse } from "../api/types";
 import { houseStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
+import { Spinner } from "../components/ui/spinner";
 
 export function HousesPage({ farmId }: { farmId: string | null }) {
   const [houses, setHouses] = useState<House[]>([]);
@@ -48,16 +49,17 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
   }, []);
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <h2>Chuồng trại</h2>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-foreground">Chuồng trại</h2>
         <select
-          className="select"
+          aria-label="Lọc theo trang trại"
           value={filterFarmId}
           onChange={(event) => {
             setLoading(true);
             setFilterFarmId(event.target.value);
           }}
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:border-ring"
         >
           <option value="">Tất cả trang trại</option>
           {farms.map((farm) => (
@@ -68,36 +70,50 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
         </select>
       </div>
 
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+          {error}
+        </div>
+      ) : null}
 
       {loading ? (
-        <p className="muted">Đang tải…</p>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Đang tải…
+        </div>
       ) : houses.length === 0 ? (
-        <p className="muted">Chưa có chuồng nào.</p>
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có chuồng nào. Hãy tạo chuồng cho trang trại.
+        </div>
       ) : (
-        <div className="card table-card">
-          <table>
-            <thead>
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
               <tr>
-                <th>Mã</th>
-                <th>Tên</th>
-                <th>Trang trại</th>
-                <th>Sức chứa</th>
-                <th>Hướng</th>
-                <th>Trạng thái</th>
+                <th className="px-4 py-3">Mã</th>
+                <th className="px-4 py-3">Tên</th>
+                <th className="px-4 py-3">Trang trại</th>
+                <th className="px-4 py-3">Sức chứa</th>
+                <th className="px-4 py-3">Hướng</th>
+                <th className="px-4 py-3">Trạng thái</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {houses.map((house) => (
-                <tr key={house.id}>
-                  <td>
-                    <a href={`#/houses/${house.id}`}>{house.code}</a>
+                <tr key={house.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                  <td className="px-4 py-3">
+                    <a
+                      href={`#/houses/${house.id}`}
+                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      {house.code}
+                    </a>
                   </td>
-                  <td>{house.name}</td>
-                  <td>{house.farmName ?? house.farmCode ?? "—"}</td>
-                  <td>{house.capacity.toLocaleString("vi-VN")}</td>
-                  <td>{house.orientation ? ORIENTATION_LABELS[house.orientation] : "—"}</td>
-                  <td>
+                  <td className="px-4 py-3">{house.name}</td>
+                  <td className="px-4 py-3">{house.farmName ?? house.farmCode ?? "—"}</td>
+                  <td className="px-4 py-3 tabular">{house.capacity.toLocaleString("vi-VN")}</td>
+                  <td className="px-4 py-3">{house.orientation ? ORIENTATION_LABELS[house.orientation] : "—"}</td>
+                  <td className="px-4 py-3">
                     <StatusBadge tone={houseStatusTone(house.status)}>
                       {HOUSE_STATUS_LABELS[house.status]}
                     </StatusBadge>

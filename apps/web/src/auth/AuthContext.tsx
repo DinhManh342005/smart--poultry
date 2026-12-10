@@ -11,6 +11,7 @@ interface AuthContextValue {
   token: string | null;
   user: AuthUserSummary | null;
   login: (username: string, password: string) => Promise<void>;
+  demoLogin: () => void;
   logout: () => void;
 }
 
@@ -51,6 +52,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }, []);
 
+  const demoLogin = useCallback(() => {
+    const next: AuthSession = {
+      token: "demo",
+      user: { id: "demo-user", username: "demo", roles: ["ADMIN"] },
+    };
+    setAuthToken("demo");
+    setSession(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  }, []);
+
   const logout = useCallback(() => {
     setAuthToken(null);
     setSession(null);
@@ -58,8 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ token: session?.token ?? null, user: session?.user ?? null, login, logout }),
-    [session, login, logout],
+    () => ({ token: session?.token ?? null, user: session?.user ?? null, login, demoLogin, logout }),
+    [session, login, demoLogin, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

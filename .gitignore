@@ -60,3 +60,11 @@ services/ai/*.egg-info/
 # .claude/*
 # !.claude/settings.json
 # !.claude/hooks/
+
+# Design preview / mockup artifacts (không commit)
+page-settings.json
+smart-poultry-dashboard-preview.html
+apps/web/dashboard-sample.html
+apps/web/dashboard-sample-light.html
+apps/web/logo-mockups.html
+apps/web/page-settings.json

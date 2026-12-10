@@ -5,6 +5,9 @@ import type { CreateFarmInput, Farm, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { farmStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Spinner } from "../components/ui/spinner";
 
 export function FarmsPage() {
   const { user } = useAuth();
@@ -71,67 +74,86 @@ export function FarmsPage() {
   };
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <h2>Trang trại</h2>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold text-foreground">Trang trại</h2>
         {canWrite ? (
-          <button type="button" className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
+          <Button variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Đóng" : "Thêm trang trại"}
-          </button>
+          </Button>
         ) : null}
       </div>
 
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+          {error}
+        </div>
+      ) : null}
 
       {showForm ? (
-        <form className="card form-inline" onSubmit={(event) => void handleCreate(event)}>
-          <input
-            placeholder="Mã (vd FARM_02)"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            required
-          />
-          <input
-            placeholder="Tên trại"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-          />
-          <input
-            placeholder="Địa chỉ"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-          />
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Đang lưu…" : "Tạo"}
-          </button>
-        </form>
+        <Card className="p-4">
+          <form className="flex flex-wrap gap-2" onSubmit={(event) => void handleCreate(event)}>
+            <input
+              placeholder="Mã (vd FARM_02)"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              required
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
+            />
+            <input
+              placeholder="Tên trại"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
+            />
+            <input
+              placeholder="Địa chỉ"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
+            />
+            <Button type="submit" disabled={saving}>
+              {saving ? "Đang lưu…" : "Tạo"}
+            </Button>
+          </form>
+        </Card>
       ) : null}
 
       {loading ? (
-        <p className="muted">Đang tải…</p>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Đang tải…
+        </div>
       ) : farms.length === 0 ? (
-        <p className="muted">Chưa có trang trại nào.</p>
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có trang trại nào. Hãy tạo trang trại đầu tiên để bắt đầu.
+        </div>
       ) : (
-        <div className="card table-card">
-          <table>
-            <thead>
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
               <tr>
-                <th>Mã</th>
-                <th>Tên</th>
-                <th>Địa chỉ</th>
-                <th>Trạng thái</th>
+                <th className="px-4 py-3">Mã</th>
+                <th className="px-4 py-3">Tên</th>
+                <th className="px-4 py-3">Địa chỉ</th>
+                <th className="px-4 py-3">Trạng thái</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {farms.map((farm) => (
-                <tr key={farm.id}>
-                  <td>
-                    <a href={`#/houses?farmId=${encodeURIComponent(farm.id)}`}>{farm.code}</a>
+                <tr key={farm.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                  <td className="px-4 py-3">
+                    <a
+                      href={`#/houses?farmId=${encodeURIComponent(farm.id)}`}
+                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      {farm.code}
+                    </a>
                   </td>
-                  <td>{farm.name}</td>
-                  <td>{farm.address ?? "—"}</td>
-                  <td>
+                  <td className="px-4 py-3">{farm.name}</td>
+                  <td className="px-4 py-3">{farm.address ?? "—"}</td>
+                  <td className="px-4 py-3">
                     <StatusBadge tone={farmStatusTone(farm.status)}>
                       {FARM_STATUS_LABELS[farm.status]}
                     </StatusBadge>

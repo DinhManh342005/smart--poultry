@@ -5,6 +5,7 @@ import type { Device, PageResponse } from "../api/types";
 import { deviceStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
+import { Spinner } from "../components/ui/spinner";
 
 export function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -37,43 +38,52 @@ export function DevicesPage() {
   }, []);
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <h2>Thiết bị</h2>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold text-foreground">Thiết bị</h2>
       </div>
 
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+          {error}
+        </div>
+      ) : null}
 
       {loading ? (
-        <p className="muted">Đang tải…</p>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Đang tải…
+        </div>
       ) : devices.length === 0 ? (
-        <p className="muted">Chưa có thiết bị nào.</p>
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có thiết bị nào. Đăng ký thiết bị IoT để bắt đầu thu thập dữ liệu.
+        </div>
       ) : (
-        <div className="card table-card">
-          <table>
-            <thead>
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
               <tr>
-                <th>Mã thiết bị</th>
-                <th>Loại</th>
-                <th>Vùng</th>
-                <th>Giao thức</th>
-                <th>Trạng thái</th>
-                <th>Lần cuối hoạt động</th>
+                <th className="px-4 py-3">Mã thiết bị</th>
+                <th className="px-4 py-3">Loại</th>
+                <th className="px-4 py-3">Vùng</th>
+                <th className="px-4 py-3">Giao thức</th>
+                <th className="px-4 py-3">Trạng thái</th>
+                <th className="px-4 py-3">Lần cuối hoạt động</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {devices.map((device) => (
-                <tr key={device.id}>
-                  <td>{device.deviceCode}</td>
-                  <td>{DEVICE_TYPE_LABELS[device.deviceType]}</td>
-                  <td>{device.zoneId ?? "—"}</td>
-                  <td>{device.protocol}</td>
-                  <td>
+                <tr key={device.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                  <td className="px-4 py-3 font-mono text-xs">{device.deviceCode}</td>
+                  <td className="px-4 py-3">{DEVICE_TYPE_LABELS[device.deviceType]}</td>
+                  <td className="px-4 py-3">{device.zoneId ?? "—"}</td>
+                  <td className="px-4 py-3">{device.protocol}</td>
+                  <td className="px-4 py-3">
                     <StatusBadge tone={deviceStatusTone(device.status)}>
                       {DEVICE_STATUS_LABELS[device.status]}
                     </StatusBadge>
                   </td>
-                  <td>{formatDate(device.lastSeenAt)}</td>
+                  <td className="px-4 py-3">{formatDate(device.lastSeenAt)}</td>
                 </tr>
               ))}
             </tbody>
