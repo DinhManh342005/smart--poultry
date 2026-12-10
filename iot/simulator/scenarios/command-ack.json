@@ -1,39 +1,45 @@
 {
   "scenarioId": "command-ack",
-  "description": "Manual fan ON command accepted and applied; then a second command while busy is rejected.",
-  "dataOrigin": "SIMULATED",
+  "description": "Manual fan TURN_ON and SET_SPEED commands acknowledged; invalid out-of-bounds SET_SPEED fails with reason.",
+  "sourceType": "SIMULATED",
   "durationSeconds": 180,
   "readings": [
     {
       "metric": "TEMPERATURE",
       "behavior": "constant",
-      "unit": "Cel",
+      "unit": "CEL",
+      "quality": "GOOD",
       "value": 29.0,
-      "intervalSeconds": 5
+      "intervalSeconds": 10
     }
   ],
   "commands": [
     {
       "atSeconds": 30,
-      "source": "MANUAL",
-      "command": "ON",
+      "sourceMode": "MANUAL",
+      "commandType": "TURN_ON",
+      "desiredState": {},
       "target": "FAN",
-      "expect": "APPLIED"
+      "expectStatus": "ACKNOWLEDGED"
     },
     {
-      "atSeconds": 31,
-      "source": "MANUAL",
-      "command": "OFF",
+      "atSeconds": 45,
+      "sourceMode": "MANUAL",
+      "commandType": "SET_SPEED",
+      "desiredState": {
+        "speed": 120
+      },
       "target": "FAN",
-      "expect": "REJECTED",
-      "reason": "actuator busy"
+      "expectStatus": "FAILED",
+      "failureReason": "speed out of bounds (0..100)"
     },
     {
       "atSeconds": 60,
-      "source": "MANUAL",
-      "command": "OFF",
+      "sourceMode": "MANUAL",
+      "commandType": "TURN_OFF",
+      "desiredState": {},
       "target": "FAN",
-      "expect": "APPLIED"
+      "expectStatus": "ACKNOWLEDGED"
     }
   ]
 }

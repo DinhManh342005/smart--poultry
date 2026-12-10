@@ -1,20 +1,32 @@
 #include <Arduino.h>
+#include <cstdio>
 
 #include "actuators.h"
 #include "sensors.h"
 #include "telemetry.h"
 
-// Skeleton firmware. Kết nối real sẽ bổ sung theo DEC-006 (HTTP/MQTT).
-// Tên thiết bị/house lấy từ config.h, không hardcode vào main.cpp.
+#if __has_include("config.h")
+#include "config.h"
+#else
+#include "config.example.h"
+#endif
+
+// PlatformIO firmware skeleton cho phần cứng ESP32 thật, tuân theo hợp đồng v1.0:
+//   - iot/contracts/telemetry.schema.json
+//   - iot/contracts/command.schema.json
+//   - iot/contracts/ack.schema.json
+// (Bản mô phỏng đầy đủ 2 zone + HTTPS Cloudflare Tunnel chạy trực tiếp trên Wokwi
+//  nằm tại iot/simulator/tv3-wokwi/sketch.ino).
 
 static DhtSensor dht(15);
 static RelayActuator fan(26, FAILSAFE_FAN_ON);
 static uint32_t lastSendMs = 0;
+static uint32_t messageSeq = 0;
 
 void setup() {
     Serial.begin(115200);
     delay(500);
-    Serial.println(F("smart-poultry-firmware skeleton"));
+    Serial.println(F("smart-poultry-firmware v1.0 (PlatformIO skeleton)"));
     dht.begin();
     fan.begin();
 }
@@ -23,17 +35,31 @@ void loop() {
     const uint32_t now = millis();
     if (now - lastSendMs >= TELEMETRY_INTERVAL_MS) {
         lastSendMs = now;
+        ++messageSeq;
 
-        SensorReading temp = dht.readTemperature();
-        char buffer[128];
-        const int written = buildTelemetryPayload(buffer, sizeof(buffer), DEVICE_ID,
-                                                  HOUSE_ID, "TEMPERATURE", temp);
+        const TelemetryMetricInput items[2] = {
+            {"TEMPERATURE", dht.readTemperature()},
+            {"HUMIDITY", dht.readHumidity()},
+        };
+
+        char messageId[96];
+        std::snprintf(messageId, sizeof(messageId), "%s-%s-%lu", DEVICE_ID, ZONE_ID,
+                      static_cast<unsigned long>(messageSeq));
+
+        // Khi nạp phần cứng thật có đồng bộ NTP (configTime), thay bằng giờ UTC thực.
+        char measuredAtIso[32];
+        const unsigned long sec = static_cast<unsigned long>(now / 1000UL);
+        std::snprintf(measuredAtIso, sizeof(measuredAtIso), "1970-01-01T%02lu:%02lu:%02luZ",
+                      (sec / 3600UL) % 24UL, (sec / 60UL) % 60UL, sec % 60UL);
+
+        char payload[512];
+        const int written = buildTelemetryPayload(payload, sizeof(payload), DEVICE_ID, HOUSE_ID,
+                                                  ZONE_ID, messageId, measuredAtIso, SOURCE_TYPE,
+                                                  items, 2);
         if (written > 0) {
-            Serial.println(buffer);
+            Serial.println(payload);
         }
-
-        // Lệnh actuator sẽ được poll từ Backend (DEC-006), còn chưa kết nối.
     }
 
-    // Không dùng delay() để chặn loop; xử lý chờ bằng millis() ở đây khi cần.
+    // Không dùng delay() chặn loop; mọi chu kỳ telemetry và command poll đều dùng millis().
 }

@@ -1,13 +1,14 @@
 {
   "scenarioId": "temperature-rise",
-  "description": "Temperature rises gradually past the configured upper threshold to exercise a warning/control path.",
-  "dataOrigin": "SIMULATED",
+  "description": "Temperature rises gradually past the configured upper house threshold to exercise warning/control paths.",
+  "sourceType": "SIMULATED",
   "durationSeconds": 600,
   "readings": [
     {
       "metric": "TEMPERATURE",
       "behavior": "linear",
-      "unit": "Cel",
+      "unit": "CEL",
+      "quality": "GOOD",
       "startValue": 26.0,
       "endValue": 36.0,
       "intervalSeconds": 10
@@ -15,7 +16,8 @@
     {
       "metric": "HUMIDITY",
       "behavior": "constant",
-      "unit": "%",
+      "unit": "PERCENT",
+      "quality": "GOOD",
       "value": 62.0,
       "intervalSeconds": 10
     }

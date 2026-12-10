@@ -1,65 +1,92 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smart-poultry.local/contracts/command.schema.json",
-  "title": "Actuator command",
+  "title": "Actuator command v1.0",
   "type": "object",
   "additionalProperties": false,
-  "required": ["commandId", "deviceId", "command", "issuedAt", "expiresAt", "source"],
+  "required": [
+    "commandId",
+    "commandType",
+    "sourceMode",
+    "idempotencyKey",
+    "issuedAt"
+  ],
   "properties": {
     "commandId": {
       "type": "string",
-      "description": "Idempotency key. Device must reject a repeated commandId."
+      "minLength": 1,
+      "description": "Backend command UUID."
     },
     "deviceId": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional target device UUID or deviceCode."
     },
-    "houseId": {
-      "type": "string"
+    "commandType": {
+      "enum": [
+        "TURN_ON",
+        "TURN_OFF",
+        "SET_SPEED",
+        "SET_TARGET",
+        "CALIBRATE"
+      ]
     },
-    "command": {
-      "enum": ["ON", "OFF", "SET_LEVEL", "OPEN", "CLOSE"]
+    "desiredState": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Fan/actuator speed percentage (0-100), required when commandType is SET_SPEED."
+        },
+        "targetTemp": {
+          "type": "number"
+        }
+      }
     },
-    "level": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "Required when command is SET_LEVEL."
+    "sourceMode": {
+      "enum": [
+        "MANUAL",
+        "AI_ASSISTED",
+        "AUTOMATIC"
+      ]
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Idempotency key generated or persisted per command; device must not execute duplicates."
     },
     "issuedAt": {
       "type": "string",
       "format": "date-time"
-    },
-    "expiresAt": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Device must reject the command after this time."
-    },
-    "source": {
-      "enum": ["MANUAL", "AI_ASSISTED", "AUTOMATIC", "FAILSAFE"]
-    },
-    "policyVersion": {
-      "type": "string",
-      "description": "Required when source is AUTOMATIC."
-    },
-    "safetyConstraints": {
-      "type": "array",
-      "items": { "type": "string" }
     }
   },
   "allOf": [
     {
       "if": {
-        "properties": { "command": { "const": "SET_LEVEL" } },
-        "required": ["command"]
+        "properties": {
+          "commandType": {
+            "const": "SET_SPEED"
+          }
+        },
+        "required": [
+          "commandType"
+        ]
       },
-      "then": { "required": ["level"] }
-    },
-    {
-      "if": {
-        "properties": { "source": { "const": "AUTOMATIC" } },
-        "required": ["source"]
-      },
-      "then": { "required": ["policyVersion"] }
+      "then": {
+        "required": [
+          "desiredState"
+        ],
+        "properties": {
+          "desiredState": {
+            "required": [
+              "speed"
+            ]
+          }
+        }
+      }
     }
   ]
 }

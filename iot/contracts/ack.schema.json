@@ -1,39 +1,53 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smart-poultry.local/contracts/ack.schema.json",
-  "title": "Command acknowledgement",
+  "title": "Command acknowledgement v1.0",
   "type": "object",
   "additionalProperties": false,
-  "required": ["commandId", "deviceId", "status", "acknowledgedAt"],
+  "required": [
+    "status"
+  ],
   "properties": {
-    "commandId": {
-      "type": "string"
-    },
-    "deviceId": {
-      "type": "string"
-    },
     "status": {
-      "enum": ["ACCEPTED", "APPLIED", "REJECTED", "FAILED", "EXPIRED"]
+      "enum": [
+        "ACKNOWLEDGED",
+        "FAILED"
+      ]
     },
-    "reason": {
+    "actualState": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Observed actuator state after execution (e.g. {\"fanOn\": true, \"speed\": 100})."
+    },
+    "failureReason": {
       "type": "string",
-      "description": "Human-readable reason. Required for REJECTED, FAILED and EXPIRED."
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Human-readable failure reason, required when status is FAILED."
     },
-    "acknowledgedAt": {
+    "executedAt": {
       "type": "string",
-      "format": "date-time"
-    },
-    "observedState": {
-      "enum": ["ON", "OFF", "UNKNOWN"]
+      "format": "date-time",
+      "description": "Optional ISO-8601 UTC timestamp when command finished executing on the device."
     }
   },
   "allOf": [
     {
       "if": {
-        "properties": { "status": { "enum": ["REJECTED", "FAILED", "EXPIRED"] } },
-        "required": ["status"]
+        "properties": {
+          "status": {
+            "const": "FAILED"
+          }
+        },
+        "required": [
+          "status"
+        ]
       },
-      "then": { "required": ["reason"] }
+      "then": {
+        "required": [
+          "failureReason"
+        ]
+      }
     }
   ]
 }

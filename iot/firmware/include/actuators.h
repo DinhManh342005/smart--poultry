@@ -3,24 +3,31 @@
 #include <Arduino.h>
 
 enum class CommandStatus {
-    ACCEPTED,
-    APPLIED,
-    REJECTED,
+    ACKNOWLEDGED,
     FAILED,
-    EXPIRED,
 };
 
 struct ActuatorCommand {
-    const char *commandId;
-    const char *command;
-    float level;
+    const char* commandId;
+    const char* commandType;
+    const char* idempotencyKey;
+    int speedPercent;
     uint32_t expiresAtMs;
 };
 
 struct ActuatorResult {
     CommandStatus status;
-    const char *reason;
+    const char* failureReason;
+    bool isOn;
+    int speedPercent;
 };
+
+const char* commandStatusToString(CommandStatus status);
+
+// Builds the v1.0 ACK payload defined by iot/contracts/ack.schema.json.
+// Returns the number of characters written, or -1 on buffer error.
+int buildCommandAckPayload(char* buffer, size_t bufferSize, const ActuatorResult& result,
+                           const char* executedAtIso);
 
 class RelayActuator {
    public:
@@ -28,12 +35,14 @@ class RelayActuator {
 
     void begin();
     bool isOn() const;
-    ActuatorResult apply(const ActuatorCommand &command, uint32_t nowMs);
+    int speedPercent() const;
+    ActuatorResult apply(const ActuatorCommand& command, uint32_t nowMs);
     void applyFailsafe();
 
    private:
     uint8_t _pin;
     bool _failsafeOn;
     bool _isOn = false;
-    bool _isBusy = false;
+    int _speedPercent = 0;
+    char _lastIdempotencyKey[65] = {0};
 };
