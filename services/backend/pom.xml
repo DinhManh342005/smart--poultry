@@ -75,7 +75,8 @@
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
-      <scope>test</scope>
+      <!-- runtime: keeps tests on H2 and lets the `dev` profile boot without MySQL/Docker -->
+      <scope>runtime</scope>
     </dependency>
   </dependencies>
 
