@@ -6,21 +6,36 @@
 
 **BASELINE:** Modular Monolith cho nghiệp vụ Java/Spring Boot, kết hợp Python AI Service riêng. Không triển khai microservices đầy đủ trong giai đoạn đầu.
 
+Sơ đồ dưới đây thể hiện luồng logic tổng quan. Các mũi tên nét đứt là luồng media/AI dự kiến, chưa có nghĩa là tích hợp đã hoàn chỉnh.
+
 ```mermaid
 flowchart LR
-  User[User] --> Web[React Web]
-  User --> Mobile[Android - later]
-  User --> Desktop[Electron - later]
-  Web --> API[Spring Boot REST API]
-  Mobile --> API
-  Desktop --> API
-  Sim[Wokwi / ESP32 Simulator] --> API
-  API --> DB[(MySQL)]
-  API --> Storage[(File Storage)]
-  API <--> AI[Python FastAPI AI Service]
-  API --> Control[Rule Engine / Control Service]
-  Control --> Sim
+  User[Người dùng] --> Web[Web / React]
+  User -.-> Mobile[Android - later]
+  User -.-> Desktop[Electron - later]
+
+  Web <-->|REST API| API[Backend / Spring Boot]
+  Mobile <-->|REST API| API
+  Desktop <-->|REST API| API
+
+  subgraph Backend[Backend modular monolith]
+    API --> Domain[Nghiệp vụ farm, flock, care, IoT, media, alerts]
+    Domain --> AIIntegration[AI integration / job orchestration]
+    Domain --> Control[Control Service / safety validation]
+  end
+
+  DB[(MySQL)] <--> Domain
+  Domain -.->|Lưu file media| Storage[(File Storage)]
+  AIIntegration -.->|Yêu cầu phân tích kèm media_url| AI[AI Service / Python FastAPI]
+  Storage -.->|AI cần truy cập được ảnh/video| AI
+  AI -.->|Kết quả phân tích / recommendation| AIIntegration
+
+  Device[ESP32 / Wokwi Simulator] -->|Telemetry| API
+  Control --> Adapter[Device Adapter]
+  Adapter -->|Lệnh đã qua kiểm tra| Device
 ```
+
+**Hiện trạng media–AI:** AI Service đã có endpoint nhận `media_url` và có thể tải URL HTTP(S); đường dẫn local phải tồn tại bên trong container AI. Backend hiện chưa có luồng upload/phục vụ media và gọi endpoint AI; Compose cũng chưa mount thư mục upload chung giữa Backend và AI. Vì vậy, các mũi tên nét đứt media/AI ở trên mô tả luồng mục tiêu, chưa phải luồng chạy end-to-end. Cách truyền bằng URL nội bộ hay volume chung chưa được chốt; xem [DEC-004](../decisions/OPEN_DECISIONS.md).
 
 ---
 

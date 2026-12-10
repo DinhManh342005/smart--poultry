@@ -254,6 +254,13 @@ public class IdentityService {
 		this.userHouseAssignmentRepository.saveAll(links);
 	}
 
+	@Transactional(readOnly = true)
+	public void requireUserExists(String userId) {
+		if (userId == null || userId.isBlank() || !this.userRepository.existsById(userId.trim())) {
+			throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "User not found: " + userId);
+		}
+	}
+
 	private UserProfileResponse buildUserProfile(UserEntity user) {
 		List<RoleCode> roles = resolveUserRoleCodes(user.getId());
 		List<String> houseIds = this.userHouseAssignmentRepository.findByIdUserId(user.getId())

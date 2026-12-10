@@ -1,47 +1,103 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-poultry.local/contracts/telemetry.schema.json",
+  "title": "Telemetry payload v1.0",
   "type": "object",
+  "additionalProperties": false,
   "required": [
     "deviceId",
-    "metric",
-    "value",
-    "unit",
-    "timestamp",
-    "dataOrigin"
+    "houseId",
+    "messageId",
+    "measuredAt",
+    "sourceType",
+    "readings"
   ],
   "properties": {
     "deviceId": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Registered device UUID or deviceCode."
     },
     "houseId": {
-      "type": "string"
-    },
-    "metric": {
-      "type": "string"
-    },
-    "value": {
-      "type": "number"
-    },
-    "unit": {
-      "type": "string"
-    },
-    "timestamp": {
       "type": "string",
-      "format": "date-time"
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "House UUID or house code where the device is installed."
     },
-    "quality": {
-      "enum": [
-        "VALID",
-        "STALE",
-        "INVALID",
-        "MISSING"
-      ]
+    "zoneId": {
+      "type": "string",
+      "maxLength": 50,
+      "description": "Optional zone identifier within the house (e.g. ZONE_A, ZONE_B)."
     },
-    "dataOrigin": {
+    "messageId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Unique identifier per telemetry message used for Backend deduplication."
+    },
+    "measuredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when readings were measured."
+    },
+    "receivedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Optional ISO-8601 UTC timestamp when payload was transmitted/received."
+    },
+    "sourceType": {
       "enum": [
         "SIMULATED",
-        "REAL_OBSERVATION"
+        "REAL_OBSERVATION",
+        "IOT_MEASURED"
       ]
+    },
+    "readings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "metric",
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "metric": {
+            "enum": [
+              "TEMPERATURE",
+              "HUMIDITY",
+              "AIR_QUALITY",
+              "CO2",
+              "NH3",
+              "LIGHT_INTENSITY"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "CEL",
+              "PERCENT",
+              "INDEX",
+              "PPM",
+              "LUX"
+            ]
+          },
+          "quality": {
+            "enum": [
+              "GOOD",
+              "UNCERTAIN",
+              "BAD"
+            ],
+            "default": "GOOD"
+          }
+        }
+      }
     }
   }
 }

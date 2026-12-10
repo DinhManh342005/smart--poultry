@@ -61,15 +61,19 @@ public class FarmService implements HouseCatalogService {
 
 	private final ObjectProvider<LatestSensorProvider> latestSensorProvider;
 
+	private final ObjectProvider<ActiveFlockProvider> activeFlockProvider;
+
 	public FarmService(FarmRepository farmRepository, HouseRepository houseRepository,
 			HouseThresholdRepository houseThresholdRepository, HouseDeviceRepository houseDeviceRepository,
-			JdbcTemplate jdbcTemplate, ObjectProvider<LatestSensorProvider> latestSensorProvider) {
+			JdbcTemplate jdbcTemplate, ObjectProvider<LatestSensorProvider> latestSensorProvider,
+			ObjectProvider<ActiveFlockProvider> activeFlockProvider) {
 		this.farmRepository = farmRepository;
 		this.houseRepository = houseRepository;
 		this.houseThresholdRepository = houseThresholdRepository;
 		this.houseDeviceRepository = houseDeviceRepository;
 		this.jdbcTemplate = jdbcTemplate;
 		this.latestSensorProvider = latestSensorProvider;
+		this.activeFlockProvider = activeFlockProvider;
 	}
 
 	@Transactional(readOnly = true)
@@ -183,11 +187,13 @@ public class FarmService implements HouseCatalogService {
 				"SELECT COUNT(*) FROM flocks WHERE house_id = ? AND status = 'ACTIVE'", Long.class, houseId);
 		Long openAlertCount = this.jdbcTemplate
 			.queryForObject("SELECT COUNT(*) FROM alerts WHERE house_id = ? AND status = 'OPEN'", Long.class, houseId);
-		LatestSensorProvider provider = this.latestSensorProvider.getIfAvailable();
-		List<Object> latestSensors = provider == null ? List.of()
-				: List.copyOf(provider.findLatestSensorsForHouse(houseId));
+		LatestSensorProvider sensorProvider = this.latestSensorProvider.getIfAvailable();
+		List<Object> latestSensors = sensorProvider == null ? List.of()
+				: List.copyOf(sensorProvider.findLatestSensorsForHouse(houseId));
+		ActiveFlockProvider flockProvider = this.activeFlockProvider.getIfAvailable();
+		Object activeFlock = flockProvider == null ? null : flockProvider.findActiveFlockForHouse(houseId).orElse(null);
 		return new HouseOverviewResponse(house, deviceCount, flockCount == null ? 0L : flockCount,
-				openAlertCount == null ? 0L : openAlertCount, latestSensors);
+				openAlertCount == null ? 0L : openAlertCount, latestSensors, activeFlock);
 	}
 
 	@Transactional(readOnly = true)
@@ -228,6 +234,14 @@ public class FarmService implements HouseCatalogService {
 		if (!this.houseRepository.existsById(houseId)) {
 			throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "House not found: " + houseId);
 		}
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public HouseSummary getHouseSummary(String houseId) {
+		HouseEntity house = findHouseOrThrow(houseId);
+		return new HouseSummary(house.getId(), house.getCode(), house.getName(), house.getCapacity(),
+				house.getStatus());
 	}
 
 	@Override
