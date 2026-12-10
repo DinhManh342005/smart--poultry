@@ -29,8 +29,9 @@ cp .env.example .env
 ```
 
 Key settings:
-- `YOLO_MODEL_PATH`: Path to YOLO model weights (default: `./artifacts/models/yolov8n.pt`)
-- `SERVICE_PORT`: Service port (default: 8000)
+- `YOLO_MODEL_PATH`: Path to specialized chicken YOLO weights (default: `./artifacts/models/chicken_yolov11s.pt`, auto-fetched from `IceKhoffi/chicken-object-detection-yolov11s` when `AUTO_DOWNLOAD_MODELS=true`)
+- `CHRONOS_MODEL_ID`: Zero-shot forecasting foundation model (default: `amazon/chronos-bolt-tiny`)
+- `AI_SERVICE_PORT` / `SERVICE_PORT`: Service port (default: `8000`)
 - `DEVICE`: `auto`, `cuda`, or `cpu` (default: `auto`)
 
 ### Run Service
@@ -210,15 +211,23 @@ uv run pytest --cov=app --cov-report=term-missing
 ```bash
 uv run python scripts/evaluate_vision.py \
   --data-dir artifacts/eval_data/vision \
-  --model-path artifacts/models/yolov8n.pt \
+  --model-path artifacts/models/chicken_yolov11s.pt \
   --output artifacts/eval_results/vision_metrics.json
 ```
 
-### Forecasting Evaluation
+### Anomaly & Forecasting Evaluation
 ```bash
+uv run python scripts/generate_synthetic_sensor_data.py --days 2
+
 uv run python scripts/evaluate_forecast.py \
   --data-dir artifacts/eval_data/timeseries \
-  --output artifacts/eval_results/forecast_metrics.json
+  --metric TEMPERATURE \
+  --output artifacts/eval_results/forecast_temperature_metrics.json
+
+uv run python scripts/evaluate_anomaly.py \
+  --data-dir artifacts/eval_data/timeseries \
+  --metric TEMPERATURE \
+  --output artifacts/eval_results/anomaly_temperature_metrics.json
 ```
 
 ## Deployment

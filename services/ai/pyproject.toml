@@ -17,6 +17,8 @@ dependencies = [
     "scipy>=1.11.0",
     "shapely>=2.0.0",
     "python-multipart>=0.0.6",
+    "huggingface-hub>=2.6.0",
+    "chronos-forecasting>=3.0.0",
 ]
 
 [project.optional-dependencies]
@@ -37,20 +39,43 @@ gpu = [
     "torchvision>=0.16.0",
 ]
 
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
     "pytest>=7.4.0",
     "ruff>=0.1.0",
+    "httpx>=0.26.0",
 ]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
-select = ["E", "F", "I", "UP", "B", "SIM", "PTH"]
-ignore = ["SIM102", "SIM103", "PTH118", "PTH120"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PTH", "ANN", "ARG", "ERA", "PD", "PL", "TRY", "TCH", "TID"]
+ignore = [
+    "SIM102",
+    "SIM103",
+    "PTH118",
+    "PTH120",
+    "ANN401",   # Allow Any at 3rd-party model boundaries
+    "PLC0415",  # Lazy imports inside functions are required by AI_SPEC §1 / Rule 17
+    "PLR0912",  # Allow readable rule branches in pipelines
+    "PLR0913",  # Allow explicit domain parameters in pipeline functions
+    "PLR0915",  # Allow comprehensive evaluation/pipeline orchestration functions
+    "PLR0917",  # Allow explicit positional arguments in pipeline signatures
+    "PLR2004",  # Domain statistical constants / HTTP status codes
+    "TRY003",   # Descriptive domain exception messages
+    "TRY300",   # Clean return inside try block
+    "TRY301",   # Direct domain exception raise inside try block
+    "TRY400",   # Structured logger.error messages without redundant stack dump
+]
 fixable = ["F", "I", "UP", "B", "SIM"]
 unfixable = ["E", "PTH"]
-extend-select = ["ANN", "ARG", "ERA", "PD", "PL", "TRY", "TCH", "TID"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/schemas/**/*.py" = ["TC001", "TC002", "TC003"]
+"tests/**/*.py" = ["ARG"]
+"scripts/**/*.py" = ["T201"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -59,7 +84,6 @@ skip-magic-trailing-comma = false
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]

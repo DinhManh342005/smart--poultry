@@ -36,6 +36,10 @@ data/processed/*
 data/external/*
 !data/external/.gitkeep
 
+# AI local artifacts (models, eval_data, eval_results — see AI_SPECIFICATION.md)
+services/ai/artifacts/
+services/ai/*.egg-info/
+
 # Others
 **/target/
 **/build/
@@ -50,6 +54,6 @@ data/external/*
 **/*.avi
 
 
-.claude/*
-!.claude/settings.json
-!.claude/hooks/
+# .claude/*
+# !.claude/settings.json
+# !.claude/hooks/

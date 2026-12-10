@@ -1,199 +1,202 @@
-"""Persistence (naive) and Moving Average forecasting baselines."""
+"""Persistence (naive), Moving Average, and Exponential Smoothing forecasting baselines."""
 
-from typing import List, Optional
-from datetime import datetime, timedelta
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
 import numpy as np
-import logging
 
-from app.schemas.timeseries import TelemetryPoint, ForecastPoint
 from app.core.logging import get_logger
+from app.schemas.timeseries import ForecastPoint, TelemetryPoint
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger("forecasting")
 
 
 def persistence_forecast(
-    history: List[TelemetryPoint],
+    history: list[TelemetryPoint],
     horizon_minutes: int,
     sampling_interval_min: int = 1,
-) -> List[ForecastPoint]:
-    """
-    Persistence forecast: next value = last observed value.
-
-    Baseline for comparison - any model should beat this.
-    """
+) -> list[ForecastPoint]:
+    """Persistence forecast: next value = last observed value."""
     if not history:
         return []
 
-    last_value = history[-1].value
+    step = max(1, sampling_interval_min)
+    last_value = float(history[-1].value)
     last_time = history[-1].measured_at
 
-    forecasts = []
-    for h in range(1, horizon_minutes + 1, sampling_interval_min):
-        target_time = last_time + timedelta(minutes=h)
-        forecasts.append(ForecastPoint(
-            target_time=target_time,
+    return [
+        ForecastPoint(
+            target_time=last_time + timedelta(minutes=h),
             horizon_seconds=h * 60,
             value=last_value,
-            uncertainty=None,  # Persistence has no uncertainty estimate
-        ))
-
-    return forecasts
+            uncertainty=None,
+        )
+        for h in range(step, horizon_minutes + 1, step)
+    ]
 
 
 def moving_average_forecast(
-    history: List[TelemetryPoint],
+    history: list[TelemetryPoint],
     horizon_minutes: int,
     window: int = 10,
     sampling_interval_min: int = 1,
-) -> List[ForecastPoint]:
-    """
-    Simple Moving Average forecast: next value = average of last N values.
-
-    Better than persistence for noisy signals.
-    """
-    if len(history) < window:
-        window = len(history)
-
-    if window == 0:
-        return []
-
-    values = [p.value for p in history[-window:]]
-    avg_value = np.mean(values)
-    std_value = np.std(values) if len(values) > 1 else 0.0
-
-    last_time = history[-1].measured_at
-
-    forecasts = []
-    for h in range(1, horizon_minutes + 1, sampling_interval_min):
-        target_time = last_time + timedelta(minutes=h)
-        forecasts.append(ForecastPoint(
-            target_time=target_time,
-            horizon_seconds=h * 60,
-            value=float(avg_value),
-            uncertainty=float(std_value * 2) if std_value > 0 else None,  # ~95% interval
-        ))
-
-    return forecasts
-
-
-def exponential_smoothing_forecast(
-    history: List[TelemetryPoint],
-    horizon_minutes: int,
-    alpha: float = 0.3,
-    sampling_interval_min: int = 1,
-) -> List[ForecastPoint]:
-    """
-    Simple Exponential Smoothing (SES) forecast.
-
-    Adapts to trend better than MA.
-    """
+) -> list[ForecastPoint]:
+    """Simple Moving Average forecast: next value = average of last N values."""
     if not history:
         return []
 
-    values = np.array([p.value for p in history])
+    eff_window = min(max(1, window), len(history))
+    values = [p.value for p in history[-eff_window:]]
+    avg_value = float(np.mean(values))
+    std_value = float(np.std(values)) if len(values) > 1 else 0.0
+    uncertainty = std_value * 1.96 if std_value > 0 else None
+
+    step = max(1, sampling_interval_min)
     last_time = history[-1].measured_at
 
-    # Fit SES
-    level = values[0]
-    for v in values[1:]:
-        level = alpha * v + (1 - alpha) * level
+    return [
+        ForecastPoint(
+            target_time=last_time + timedelta(minutes=h),
+            horizon_seconds=h * 60,
+            value=avg_value,
+            uncertainty=uncertainty,
+        )
+        for h in range(step, horizon_minutes + 1, step)
+    ]
 
-    # Estimate uncertainty from residuals
+
+def exponential_smoothing_forecast(
+    history: list[TelemetryPoint],
+    horizon_minutes: int,
+    alpha: float = 0.3,
+    sampling_interval_min: int = 1,
+) -> list[ForecastPoint]:
+    """Simple Exponential Smoothing (SES) forecast."""
+    if not history:
+        return []
+
+    values = np.array([p.value for p in history], dtype=float)
+    last_time = history[-1].measured_at
+
+    level = float(values[0])
     fitted = np.zeros_like(values)
     fitted[0] = values[0]
-    for i in range(1, len(values)):
-        fitted[i] = alpha * values[i-1] + (1 - alpha) * fitted[i-1]
+    for idx in range(1, len(values)):
+        fitted[idx] = alpha * values[idx - 1] + (1.0 - alpha) * fitted[idx - 1]
+        level = alpha * float(values[idx]) + (1.0 - alpha) * level
+
     residuals = values - fitted
-    rmse = np.sqrt(np.mean(residuals**2))
+    rmse = float(np.sqrt(np.mean(residuals**2)))
+    step = max(1, sampling_interval_min)
 
-    forecasts = []
-    for h in range(1, horizon_minutes + 1, sampling_interval_min):
-        target_time = last_time + timedelta(minutes=h)
-        # Uncertainty grows with horizon
-        uncertainty = rmse * np.sqrt(1 + (h / 60)) if rmse > 0 else None
-        forecasts.append(ForecastPoint(
-            target_time=target_time,
-            horizon_seconds=h * 60,
-            value=float(level),
-            uncertainty=float(uncertainty) if uncertainty else None,
-        ))
-
+    forecasts: list[ForecastPoint] = []
+    for h in range(step, horizon_minutes + 1, step):
+        uncertainty = float(rmse * np.sqrt(1.0 + (h / 60.0))) if rmse > 0 else None
+        forecasts.append(
+            ForecastPoint(
+                target_time=last_time + timedelta(minutes=h),
+                horizon_seconds=h * 60,
+                value=level,
+                uncertainty=uncertainty,
+            )
+        )
     return forecasts
 
 
 def evaluate_forecast_accuracy(
-    actual: List[float],
-    predicted: List[float],
-) -> dict:
-    """Calculate MAE, RMSE, MAPE."""
-    if len(actual) != len(predicted) or not actual:
+    actual: list[float],
+    predicted: list[float],
+) -> dict[str, float | int]:
+    """Calculate MAE, RMSE, MAPE over aligned vectors."""
+    n_eval = min(len(actual), len(predicted))
+    if n_eval == 0:
         return {}
 
-    actual = np.array(actual)
-    predicted = np.array(predicted)
+    act = np.array(actual[:n_eval], dtype=float)
+    pred = np.array(predicted[:n_eval], dtype=float)
 
-    mae = np.mean(np.abs(actual - predicted))
-    rmse = np.sqrt(np.mean((actual - predicted)**2))
-    mape = np.mean(np.abs((actual - predicted) / np.maximum(np.abs(actual), 1e-6))) * 100
+    mae = float(np.mean(np.abs(act - pred)))
+    rmse = float(np.sqrt(np.mean((act - pred) ** 2)))
+    mape = float(np.mean(np.abs((act - pred) / np.maximum(np.abs(act), 1e-6))) * 100.0)
 
     return {
-        "mae": float(mae),
-        "rmse": float(rmse),
-        "mape": float(mape),
-        "n_points": len(actual),
+        "mae": round(mae, 4),
+        "rmse": round(rmse, 4),
+        "mape": round(mape, 4),
+        "n_points": n_eval,
     }
 
 
 def select_best_baseline(
-    history: List[TelemetryPoint],
+    history: list[TelemetryPoint],
     horizon_minutes: int,
     sampling_interval_min: int = 1,
-) -> tuple[List[ForecastPoint], str, dict]:
+) -> tuple[list[ForecastPoint], str, dict[str, dict[str, float | int]]]:
     """
-    Evaluate all baselines on history and select the best one.
+    Evaluate statistical baselines chronologically on tail holdout and return the best one.
 
-    Returns: (forecasts, method_name, metrics_dict)
+    Returns:
+        (forecasts_on_full_history, best_method_name, per_method_holdout_metrics)
     """
-    if len(history) < 2:
-        return persistence_forecast(history, horizon_minutes, sampling_interval_min), "persistence", {}
+    if len(history) < 6:
+        return (
+            persistence_forecast(history, horizon_minutes, sampling_interval_min),
+            "persistence",
+            {},
+        )
 
-    # Split history for evaluation (last 20% for validation)
-    split_idx = int(len(history) * 0.8)
-    if split_idx < 5:
-        split_idx = max(5, len(history) // 2)
+    steps = max(1, horizon_minutes // max(1, sampling_interval_min))
+    holdout_len = min(steps, max(3, len(history) // 5))
+    train = history[:-holdout_len]
+    test = history[-holdout_len:]
+    eval_horizon = holdout_len * max(1, sampling_interval_min)
 
-    train = history[:split_idx]
-    test = history[split_idx:]
-
-    methods = {
-        "persistence": lambda h: persistence_forecast(h, horizon_minutes, sampling_interval_min),
-        "moving_average": lambda h: moving_average_forecast(h, horizon_minutes, window=min(10, len(h)//2), sampling_interval_min=sampling_interval_min),
-        "exponential_smoothing": lambda h: exponential_smoothing_forecast(h, horizon_minutes, alpha=0.3, sampling_interval_min=sampling_interval_min),
+    methods: dict[str, Callable[[list[TelemetryPoint], int], list[ForecastPoint]]] = {
+        "persistence": lambda h, hor: persistence_forecast(h, hor, sampling_interval_min),
+        "moving_average": lambda h, hor: moving_average_forecast(
+            h,
+            hor,
+            window=min(10, max(2, len(h) // 2)),
+            sampling_interval_min=sampling_interval_min,
+        ),
+        "exponential_smoothing": lambda h, hor: exponential_smoothing_forecast(
+            h,
+            hor,
+            alpha=0.3,
+            sampling_interval_min=sampling_interval_min,
+        ),
     }
 
     best_method = "persistence"
-    best_forecasts = None
-    best_mae = float('inf')
-    all_metrics = {}
+    best_forecasts: list[ForecastPoint] | None = None
+    best_mae = float("inf")
+    all_metrics: dict[str, dict[str, float | int]] = {}
+    actual_values = [p.value for p in test]
 
-    for name, method_func in methods.items():
+    for name, method_fn in methods.items():
         try:
-            test_forecasts = method_func(train)
-            if not test_forecasts or len(test_forecasts) != len(test):
+            holdout_preds = method_fn(train, eval_horizon)
+            if not holdout_preds:
                 continue
-
-            pred_values = [f.value for f in test_forecasts]
-            actual_values = [p.value for p in test]
-            metrics = evaluate_forecast_accuracy(actual_values, pred_values)
+            metrics = evaluate_forecast_accuracy(
+                actual_values,
+                [f.value for f in holdout_preds],
+            )
+            if not metrics:
+                continue
             all_metrics[name] = metrics
-
-            if metrics and metrics.get('mae', float('inf')) < best_mae:
-                best_mae = metrics['mae']
+            mae_val = float(metrics.get("mae", float("inf")))
+            if mae_val < best_mae:
+                best_mae = mae_val
                 best_method = name
-                best_forecasts = method_func(history)
-        except Exception as e:
-            logger.warning(f"Baseline {name} failed: {e}")
-            continue
+                best_forecasts = method_fn(history, horizon_minutes)
+        except Exception as exc:
+            logger.warning(f"Baseline {name} evaluation failed: {exc}")
 
     if best_forecasts is None:
         best_forecasts = persistence_forecast(history, horizon_minutes, sampling_interval_min)
