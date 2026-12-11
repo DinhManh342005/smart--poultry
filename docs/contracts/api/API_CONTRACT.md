@@ -103,11 +103,13 @@ Failure:
 | POST | `/media` | Upload media |
 | GET | `/media` | List media |
 | GET | `/media/{mediaId}` | Media metadata |
+| GET | `/media/{mediaId}/content` | Stream media file bytes |
 | POST | `/media/{mediaId}/analysis-jobs` | Create analysis job |
 | GET | `/analysis-jobs/{jobId}` | Job status |
 | GET | `/analysis-jobs/{jobId}/result` | Analysis result |
 | POST | `/ai/anomaly-analysis` | Optional on-demand analysis |
 | POST | `/ai/forecast` | Optional on-demand forecast |
+| POST | `/ai/risk-evaluation` | Holistic house risk evaluation & advisory recommendations |
 
 ### Alert
 | Method | Path | Purpose |
@@ -381,6 +383,9 @@ Response: danh sách media metadata.
 **GET /media/{mediaId}**
 Response: metadata chi tiết.
 
+**GET /media/{mediaId}/content**
+Response: luồng byte file ảnh/video kèm `Content-Type` tương ứng.
+
 **POST /media/{mediaId}/analysis-jobs**
 Request: `{ taskType, modelName?, modelVersion?, parameters? }`.
 Response data: `{ jobId, status, taskType, createdAt }`.
@@ -397,7 +402,11 @@ Response: `{ anomalyScore, flags[], evidence[], modelName, modelVersion, generat
 
 **POST /ai/forecast**
 Request: `{ houseId, metric, horizonMinutes, historyMinutes? }`.
-Response: `{ targetTime, horizonSeconds, value, uncertainty?, modelName, modelVersion, generatedAt }`.
+Response: `{ targetTime, horizonSeconds, value, uncertainty?, forecasts[], baselineComparison?, modelName, modelVersion, generatedAt }`.
+
+**POST /ai/risk-evaluation**
+Request: `{ houseId, forecasts?, regionObservations? }`.
+Response: `{ houseId, flockId?, flockAgeDays?, flockStage?, level, evidence[], recommendations[], contributingFactors, ruleVersion, modelName, modelVersion, generatedAt }`.
 
 ### Inter-service AI (Backend → AI Service)
 
