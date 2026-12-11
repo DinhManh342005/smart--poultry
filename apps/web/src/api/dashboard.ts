@@ -296,13 +296,6 @@ export const DEMO_DASHBOARD: DashboardModel = {
       note: "Chuồng B · mẫu",
       tone: "attention",
     },
-    {
-      key: "flock",
-      label: "Đàn đang nuôi",
-      value: "3",
-      unit: "đàn",
-      note: `${formatVn(DEMO_BIRDS, 0)} con · mẫu`,
-    },
   ],
   seriesSets: DEMO_HOUSES.map((entry, index) => ({
     houseId: `h-${index}`,

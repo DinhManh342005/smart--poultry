@@ -326,3 +326,145 @@
     transition: none;
   }
 }
+
+/* ===== Chuyển động "điện ảnh" cho bảng điều khiển =====
+   Vào trang một lần rồi đứng yên: không loop nền, không layout shift.
+   Tắt khi OS yêu cầu giảm chuyển động hoặc người dùng bật công tắc Giảm chuyển động. */
+.cine-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cine-page > * {
+    animation: cine-up 200ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .cine-page > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .cine-page > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .cine-page > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .cine-page > *:nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .cine-page > *:nth-child(6) {
+    animation-delay: 200ms;
+  }
+
+  .cine-stagger > * {
+    animation: cine-card 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .cine-stagger > *:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .cine-stagger > *:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .cine-stagger > *:nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  .cine-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .cine-sheen::after {
+    position: absolute;
+    inset: -1px;
+    content: "";
+    background: linear-gradient(
+      105deg,
+      transparent 36%,
+      rgb(255 201 122 / 0.1) 50%,
+      transparent 64%
+    );
+    transform: translateX(-120%);
+    animation: cine-sheen 620ms 180ms cubic-bezier(0.2, 0, 0, 1) 1 both;
+    pointer-events: none;
+  }
+
+  .cine-draw {
+    stroke-dashoffset: 1;
+    animation: cine-draw 500ms 100ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  }
+  .cine-area {
+    animation: cine-fade 300ms 480ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @keyframes cine-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes cine-card {
+    from {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes cine-sheen {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
+    }
+  }
+  @keyframes cine-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes cine-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 0.08;
+    }
+  }
+}
+
+/* Dừng tàn lửa khi panel mở/tab ẩn — giữ nguyên vị trí, không giật */
+.scene--paused .ember,
+.scene--paused .scene-halo,
+.scene--paused .scene-chick,
+.scene--paused .scene-dust {
+  animation-play-state: paused;
+}
+
+/* Công tắc Giảm chuyển động của người dùng thắng mọi animation một lần */
+:root[data-motion="reduce"] :is(
+    .cine-page > *,
+    .cine-stagger > *,
+    .cine-draw,
+    .cine-area,
+    .ember,
+    .scene-halo,
+    .scene-chick,
+    .scene-dust
+  ) {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .cine-sheen::after {
+  content: none;
+}
+
+:root[data-motion="reduce"] .cine-draw {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}

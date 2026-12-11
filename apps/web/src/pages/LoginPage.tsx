@@ -15,10 +15,18 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
+
+  // Tàn lửa dừng khi bảng mở hoặc tab bị ẩn — animation không chạy khi người dùng không nhìn.
+  useEffect(() => {
+    const onVisibility = () => setTabHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   // Mở bảng: đưa focus vào ô đầu tiên sau khi panel trượt xong; đóng thì trả focus về CTA.
   useEffect(() => {
@@ -97,7 +105,13 @@ export function LoginPage() {
   return (
     <main className="dark relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
       {/* Cảnh đêm toàn màn hình; khi mở bảng thì lùi nhẹ sang trái và tối đi */}
-      <div className={cn("login-scene absolute inset-0", revealed && "login-scene--open")}>
+      <div
+        className={cn(
+          "login-scene absolute inset-0",
+          revealed && "login-scene--open",
+          (revealed || tabHidden) && "scene--paused",
+        )}
+      >
         <FarmScene className="h-full w-full" />
         <span className="ember ember-1" aria-hidden="true" />
         <span className="ember ember-2" aria-hidden="true" />

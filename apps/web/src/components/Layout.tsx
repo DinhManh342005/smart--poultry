@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Accessibility,
   BellRing,
   Cpu,
   FileText,
@@ -16,6 +17,7 @@ import { ROLE_LABELS } from "../api/labels";
 import { useAuth } from "../auth/AuthContext";
 import { navigate, useHashRoute } from "../hooks/useHashRoute";
 import { cn } from "../lib/utils";
+import { useMotionPreference } from "../lib/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
@@ -191,6 +193,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
               Đang trực tiếp
             </span>
+            <MotionToggle />
             <Button
               variant="ghost"
               size="icon"
@@ -232,5 +235,23 @@ export function Layout({ children }: { children: ReactNode }) {
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Công tắc giảm chuyển động: tắt tàn lửa, entrance và chart tự vẽ cho toàn app. */
+function MotionToggle() {
+  const { reduced, toggle } = useMotionPreference();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-pressed={reduced}
+      onClick={toggle}
+      aria-label={reduced ? "Bật chuyển động nền" : "Giảm chuyển động nền"}
+      title={reduced ? "Đang giảm chuyển động — bấm để bật lại" : "Giảm chuyển động nền"}
+    >
+      <Accessibility className="h-4 w-4" aria-hidden />
+    </Button>
   );
 }

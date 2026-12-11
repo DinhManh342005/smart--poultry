@@ -50,7 +50,7 @@ export function DashboardPage() {
     return <DashboardEmpty onDemo={loadDemo} />;
   }
   return (
-    <div className="space-y-4 motion-safe-fade">
+    <div className="cine-page space-y-4 motion-safe-fade">
       {source === "demo" ? <DemoBanner /> : null}
       <SummaryBar model={model} refreshing={refreshing} onRefresh={refresh} />
       <AlertStrip alerts={model.alerts} houses={model.houses} />
@@ -194,13 +194,13 @@ function AlertStrip({ alerts, houses }: { alerts: AlertItem[]; houses: HouseStat
 
 function FarmMap({ houses }: { houses: HouseStatus[] }) {
   return (
-    <Card>
+    <Card className="cine-sheen">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Sơ đồ trang trại</CardTitle>
         <span className="text-xs text-muted-foreground">Màu = mức nhiệt độ hiện tại</span>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="cine-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
           {houses.map((house) => (
             <HouseCard key={house.id} house={house} />
           ))}
@@ -399,7 +399,7 @@ function MetricGrid({ model }: { model: DashboardModel }) {
     },
   ];
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="cine-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {metrics.map((metric) => (
         <Card key={metric.key}>
           <CardContent className="pt-4">
@@ -471,7 +471,7 @@ function TempChartCard({ model }: { model: DashboardModel }) {
       </CardHeader>
       <CardContent>
         {selected && selected.points.length >= 2 ? (
-          <TempChart series={selected.points} />
+          <TempChart key={selected.houseId} series={selected.points} />
         ) : (
           <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa đủ dữ liệu để vẽ biểu đồ</p>
@@ -555,9 +555,11 @@ function TempChart({ series }: { series: ChartPoint[] }) {
           </text>
         </g>
       ))}
-      <polygon points={areaPoints} fill="var(--primary)" opacity={0.08} />
+      <polygon points={areaPoints} className="cine-area" fill="var(--primary)" opacity={0.08} />
       <polyline
         points={linePoints}
+        pathLength={1}
+        className="cine-draw"
         fill="none"
         stroke="var(--primary)"
         strokeWidth={2}
@@ -573,7 +575,9 @@ function TempChart({ series }: { series: ChartPoint[] }) {
         />
       ))}
       {series.map((point, index) =>
-        index % Math.max(1, Math.floor(series.length / 6)) === 0 && index !== series.length - 1 ? (
+        index % Math.max(1, Math.floor(series.length / 6)) === 0 &&
+        index !== series.length - 1 &&
+        x(index) < width - padX - 34 ? (
           <text
             key={`label-${point.time}-${index}`}
             x={x(index)}
