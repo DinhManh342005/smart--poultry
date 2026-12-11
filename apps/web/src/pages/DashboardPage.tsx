@@ -57,13 +57,15 @@ export function DashboardPage() {
       {source === "demo" ? <DemoBanner /> : null}
       <SummaryBar model={model} refreshing={refreshing} onRefresh={refresh} />
       <AlertStrip alerts={model.alerts} houses={model.houses} />
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <FarmMap houses={model.houses} />
-        <div className="grid content-start gap-4">
-          <RiskCard model={model} />
-          <AiJobsCard model={model} />
+      <Reveal>
+        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+          <FarmMap houses={model.houses} />
+          <div className="grid content-start gap-4">
+            <RiskCard model={model} />
+            <AiJobsCard model={model} />
+          </div>
         </div>
-      </div>
+      </Reveal>
       <Reveal>
         <MetricGrid model={model} />
       </Reveal>
@@ -375,7 +377,7 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
       </CardHeader>
       <CardContent className="space-y-2">
         {model.aiJobs.length === 0 ? (
-          <div className="px-1 py-2 text-sm text-muted-foreground">
+          <div className="py-2 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa có lượt phân tích nào</p>
             <p className="mt-1 text-xs leading-relaxed">
               Job phân tích ảnh/camera của AI service sẽ xuất hiện ở đây kèm mô hình và trạng thái.

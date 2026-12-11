@@ -21,7 +21,8 @@
   --primary-foreground: #ffffff;
   /* chữ nhấn trên nền tint sáng (nav active) — đủ 4.5:1 */
   --primary-text: #9a4f0f;
-  --icon-sun: #ffb13d;
+  /* nền sáng: vàng đậm hơn để icon control đạt 3:1 */
+  --icon-sun: #a8620a;
   /* nền sáng: đậm hơn #9db8d9 để đạt 3:1 cho control (spec gốc dùng cho dark) */
   --icon-moon: #6f93bb;
 
@@ -479,29 +480,27 @@
 }
 
 /* ===== Hiện dần khi cuộn tới (một chiều, không ẩn lại phần đã xem) ===== */
+/* khối theo dõi cuộn: không chạy animation vào trang (nếu không sẽ ghi đè opacity) */
+.cine-page > .reveal-block {
+  animation: none;
+}
+
 .reveal-block {
-  transition:
-    opacity 420ms cubic-bezier(0.2, 0, 0, 1),
-    transform 420ms cubic-bezier(0.2, 0, 0, 1);
+  opacity: var(--reveal-p, 1);
+  transform: translateY(calc((1 - var(--reveal-p, 1)) * 18px));
+  will-change: opacity, transform;
 }
 
-.reveal-block:not(.is-revealed) {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-:root[data-motion="reduce"] .reveal-block,
-:root[data-motion="reduce"] .reveal-block:not(.is-revealed) {
+:root[data-motion="reduce"] .reveal-block {
   opacity: 1;
   transform: none;
-  transition: none;
+  will-change: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal-block,
-  .reveal-block:not(.is-revealed) {
+  .reveal-block {
     opacity: 1;
     transform: none;
-    transition: none;
+    will-change: auto;
   }
 }

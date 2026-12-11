@@ -1,11 +1,15 @@
 import { useEffect, useRef } from "react";
 
+const BAND = 220;
+
 /**
- * Hiện dần một khối khi cuộn tới. Chỉ một chiều: đã hiện thì không ẩn lại,
- * nên phần phía trên không "biến mất" khi cuộn tiếp.
+ * Reveal theo con lăn: khối trượt lên khỏi mép dưới thì hiện dần, và mờ dần
+ * khi bị đẩy ngược xuống dưới mép (lăn chuột lên). Đi qua mép trên thì giữ
+ * nguyên — cuộn xuống rồi không mất nội dung.
  *
- * Tôn trọng cả `prefers-reduced-motion` lẫn công tắc Giảm chuyển động của app:
- * khi tắt chuyển động, khối hiện ngay, không trễ và không nhấp nháy.
+ * Ghi tiến độ vào CSS var `--reveal-p` (0..1) để CSS lo opacity/transform.
+ * Tắt chuyển động (`prefers-reduced-motion` hoặc `data-motion="reduce"`) thì
+ * luôn gán 1, không nghe scroll.
  */
 export function useReveal<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
@@ -15,27 +19,37 @@ export function useReveal<T extends HTMLElement>() {
     if (!node) return;
 
     const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      (typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+      document.documentElement.dataset.motion === "reduce";
 
-    if (reduced || document.documentElement.dataset.motion === "reduce") {
-      node.classList.add("is-revealed");
+    if (reduced) {
+      node.style.setProperty("--reveal-p", "1");
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-revealed");
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -12% 0px" },
-    );
+    let frame = 0;
 
-    observer.observe(node);
-    return () => observer.disconnect();
+    const update = () => {
+      frame = 0;
+      const rect = node.getBoundingClientRect();
+      const progress = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / BAND));
+      node.style.setProperty("--reveal-p", progress.toFixed(3));
+    };
+
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   return ref;

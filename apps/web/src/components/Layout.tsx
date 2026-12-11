@@ -201,9 +201,9 @@ export function Layout({ children }: { children: ReactNode }) {
               aria-label={theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
             >
               {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-[color:var(--icon-sun)]" aria-hidden />
-              ) : (
                 <Moon className="h-4 w-4 text-[color:var(--icon-moon)]" aria-hidden />
+              ) : (
+                <Sun className="h-4 w-4 text-[color:var(--icon-sun)]" aria-hidden />
               )}
             </Button>
           </div>
