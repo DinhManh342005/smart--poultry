@@ -1,9 +1,11 @@
 package com.example.poultry.iot.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
@@ -13,6 +15,7 @@ import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.farm.service.HouseCatalogService.HouseDeviceLink;
 import com.example.poultry.iot.domain.DeviceEntity;
 import com.example.poultry.iot.domain.DeviceStatus;
+import com.example.poultry.iot.domain.DeviceType;
 import com.example.poultry.iot.dto.request.CreateDeviceRequest;
 import com.example.poultry.iot.dto.request.UpdateDeviceRequest;
 import com.example.poultry.iot.dto.response.DeviceResponse;
@@ -115,6 +118,39 @@ public class DeviceService {
 		log.info("Updated device {}", device.getId());
 		HouseDeviceLink link = this.houseCatalogService.findHouseLinkByDeviceId(device.getId()).orElse(null);
 		return DeviceResponse.from(device, link);
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<DeviceResponse> findControllableDeviceForHouse(String houseId, String preferredDeviceIdOrCode) {
+		List<String> houseDeviceIds = this.houseCatalogService.listDeviceIdsByHouseId(houseId);
+		if (houseDeviceIds.isEmpty()) {
+			return Optional.empty();
+		}
+		List<DeviceEntity> houseDevices = this.deviceRepository.findAllById(houseDeviceIds);
+		Map<String, HouseDeviceLink> links = this.houseCatalogService.findHouseLinksByDeviceIds(houseDeviceIds);
+
+		if (preferredDeviceIdOrCode != null && !preferredDeviceIdOrCode.isBlank()) {
+			String pref = preferredDeviceIdOrCode.trim();
+			Optional<DeviceEntity> exact = houseDevices.stream()
+				.filter(d -> d.getId().equals(pref) || d.getDeviceCode().equalsIgnoreCase(pref))
+				.findFirst();
+			if (exact.isPresent()) {
+				DeviceEntity d = exact.get();
+				return Optional.of(DeviceResponse.from(d, links.get(d.getId())));
+			}
+		}
+
+		return houseDevices.stream()
+			.filter(d -> isControllableType(d.getDeviceType()))
+			.sorted(Comparator.comparingInt((DeviceEntity d) -> d.getStatus() == DeviceStatus.ONLINE ? 0 : 1)
+				.thenComparingInt(d -> d.getDeviceType() == DeviceType.ACTUATOR_FAN ? 0 : 1))
+			.findFirst()
+			.map(d -> DeviceResponse.from(d, links.get(d.getId())));
+	}
+
+	private boolean isControllableType(DeviceType type) {
+		return type == DeviceType.GATEWAY || type == DeviceType.ACTUATOR_FAN || type == DeviceType.ACTUATOR_HEATER
+				|| type == DeviceType.ACTUATOR_LIGHT || type == DeviceType.ACTUATOR_VENT;
 	}
 
 	private DeviceEntity findDeviceOrThrow(String deviceId) {

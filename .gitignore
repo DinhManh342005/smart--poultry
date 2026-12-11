@@ -40,6 +40,10 @@ data/external/*
 services/ai/artifacts/
 services/ai/*.egg-info/
 
+# Local uploaded media files (DEC-004)
+uploads/
+services/backend/uploads/
+
 # Others
 **/target/
 **/build/

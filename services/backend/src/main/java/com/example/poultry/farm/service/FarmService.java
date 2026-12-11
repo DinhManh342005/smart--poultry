@@ -246,6 +246,16 @@ public class FarmService implements HouseCatalogService {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<HouseThresholdSnapshot> getHouseThresholds(String houseId) {
+		return this.houseThresholdRepository.findByHouseIdOrderByMetricAsc(houseId)
+			.stream()
+			.map(t -> new HouseThresholdSnapshot(t.getMetric().name(), t.getMinNormal(), t.getMaxNormal(),
+					t.getMinAttention(), t.getMaxAttention(), t.getMinCritical(), t.getMaxCritical(), t.getUnit()))
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<String> resolveHouseId(String houseIdOrCode) {
 		if (houseIdOrCode == null || houseIdOrCode.isBlank()) {
 			return Optional.empty();
