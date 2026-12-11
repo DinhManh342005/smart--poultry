@@ -149,6 +149,112 @@ export function FarmScene({ className }: { className?: string }) {
         />
       </g>
 
+      {/* 2b. Đồ nghề treo tường cho vách bớt trống */}
+      {/* bảng ghi chú treo vách */}
+      <g>
+        <path d="M600 300 v14" stroke="#33414f" strokeWidth="2.5" strokeLinecap="round" />
+        <rect x="562" y="318" width="76" height="94" rx="5" fill="#141d28" />
+        <rect
+          x="562"
+          y="318"
+          width="76"
+          height="94"
+          rx="5"
+          fill="none"
+          stroke="#33414f"
+          strokeWidth="2"
+        />
+        <rect
+          x="586"
+          y="310"
+          width="28"
+          height="15"
+          rx="3"
+          fill="#3d4c5b"
+          stroke="#5a6a7a"
+          strokeWidth="1.2"
+        />
+        <g stroke="#425364" strokeWidth="1.6" strokeLinecap="round" opacity="0.8">
+          <path d="M574 348 h52" />
+          <path d="M574 362 h44" />
+          <path d="M574 376 h48" />
+          <path d="M574 390 h34" />
+        </g>
+        <path
+          d="M566 322 a8 8 0 0 1 8 -6"
+          stroke="#ffcf8a"
+          strokeWidth="1.8"
+          fill="none"
+          opacity="0.22"
+        />
+      </g>
+
+      {/* đồng hồ treo tường, phải đèn */}
+      <g>
+        <circle cx="716" cy="392" r="27" fill="#0d141d" />
+        <circle cx="716" cy="392" r="27" fill="none" stroke="#2b3a4a" strokeWidth="2" />
+        <circle cx="716" cy="392" r="22" fill="#101a24" stroke="#26343f" strokeWidth="1" />
+        <g stroke="#5c6f82" strokeWidth="1.3" strokeLinecap="round">
+          <path d="M716 373 v4" />
+          <path d="M716 407 v4" />
+          <path d="M697 392 h4" />
+          <path d="M731 392 h4" />
+          <path d="M703 379 l3 3" />
+          <path d="M726 402 l3 3" />
+          <path d="M726 379 l3 -3" />
+          <path d="M703 402 l-3 3" />
+        </g>
+        <path d="M716 392 L704 381" stroke="#f5a524" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="716" cy="392" r="2.4" fill="#f5a524" />
+        <path
+          d="M696 374 a27 27 0 0 1 18 -9"
+          stroke="#ffcf8a"
+          strokeWidth="2"
+          fill="none"
+          opacity="0.22"
+        />
+      </g>
+
+      {/* kệ gỗ + hũ/hộp đặt cạnh cửa sổ */}
+      <g>
+        <rect x="596" y="486" width="186" height="9" rx="2" fill="#0b1017" />
+        <rect
+          x="596"
+          y="486"
+          width="186"
+          height="9"
+          rx="2"
+          fill="none"
+          stroke="#33414f"
+          strokeWidth="1.2"
+        />
+        <g stroke="#1b2532" strokeWidth="4" strokeLinecap="round">
+          <path d="M622 495 v15" />
+          <path d="M756 495 v15" />
+        </g>
+        {/* hũ thủy tinh tối, vai tròn */}
+        <g fill="#1d2938" stroke="#33414f" strokeWidth="1.2">
+          <path d="M614 486 v-18 q0 -6 6 -6 h14 q6 0 6 6 v18 Z" />
+          <rect x="619" y="451" width="16" height="9" rx="2" />
+          <path d="M654 486 v-12 q0 -5 5 -5 h12 q5 0 5 5 v12 Z" />
+          <rect x="659" y="460" width="12" height="8" rx="2" />
+        </g>
+        {/* hũ nhựa amber bắt sáng */}
+        <g fill="#3a2a16" stroke="#6b4f27" strokeWidth="1.2">
+          <path d="M690 486 v-20 q0 -6 6 -6 h18 q6 0 6 6 v20 Z" />
+          <rect x="697" y="451" width="16" height="9" rx="2" />
+          <path d="M694 462 h24" stroke="#8a6634" strokeWidth="1.2" opacity="0.8" />
+        </g>
+        {/* bao thức ăn nhỏ úp nghiêng */}
+        <path
+          d="M744 486 v-24 l4 -5 h20 l4 5 v24 Z"
+          fill="#232f3c"
+          stroke="#33414f"
+          strokeWidth="1.2"
+        />
+        <path d="M748 462 h20" stroke="#425364" strokeWidth="1.4" opacity="0.8" />
+      </g>
+
       {/* 3. Đèn úm treo trên xà */}
       <g>
         <line
@@ -204,22 +310,56 @@ export function FarmScene({ className }: { className?: string }) {
         opacity="0.55"
         filter="url(#sp-blur-2)"
       />
-      <g stroke="#6a4a25" strokeLinecap="round" opacity="0.4">
-        <path d="M96 726 l26 -8" strokeWidth="2" />
-        <path d="M132 742 l22 -6" strokeWidth="1.6" />
-        <path d="M200 712 l30 -10" strokeWidth="2.2" />
-        <path d="M268 748 l24 -8" strokeWidth="1.6" />
-        <path d="M344 706 l26 -9" strokeWidth="2" />
-        <path d="M420 744 l30 -9" strokeWidth="1.8" />
-        <path d="M506 714 l24 -8" strokeWidth="2" />
-        <path d="M580 750 l28 -9" strokeWidth="1.6" />
-        <path d="M664 718 l26 -9" strokeWidth="2" />
-        <path d="M742 742 l30 -8" strokeWidth="1.8" />
-        <path d="M806 708 l22 -8" strokeWidth="2" />
+      {/* mảng tối/sáng loang trên nền để nền không phẳng lì */}
+      <g filter="url(#sp-blur-6)">
+        <ellipse cx="250" cy="700" rx="150" ry="52" fill="#000" opacity="0.11" />
+        <ellipse cx="700" cy="742" rx="170" ry="58" fill="#000" opacity="0.1" />
+        <ellipse cx="470" cy="668" rx="190" ry="46" fill="#ffcf8a" opacity="0.07" />
+      </g>
+      {/* bóng vách đổ xuống mép nền */}
+      <rect
+        y="610"
+        width="900"
+        height="26"
+        fill="#05070a"
+        opacity="0.35"
+        filter="url(#sp-blur-2)"
+      />
+
+      {/* rơm rải: rơm nâu đậm */}
+      <g stroke="#6a4a25" strokeLinecap="round" opacity="0.55">
+        <path d="M96 660 l26 -8" strokeWidth="2" />
+        <path d="M132 676 l22 -6" strokeWidth="1.6" />
+        <path d="M200 646 l30 -10" strokeWidth="2.2" />
+        <path d="M268 682 l24 -8" strokeWidth="1.6" />
+        <path d="M344 640 l26 -9" strokeWidth="2" />
+        <path d="M420 678 l30 -9" strokeWidth="1.8" />
+        <path d="M506 648 l24 -8" strokeWidth="2" />
+        <path d="M580 684 l28 -9" strokeWidth="1.6" />
+        <path d="M664 652 l26 -9" strokeWidth="2" />
+        <path d="M742 676 l30 -8" strokeWidth="1.8" />
+        <path d="M806 642 l22 -8" strokeWidth="2" />
+        <path d="M118 722 l34 -11" strokeWidth="2.2" />
+        <path d="M252 742 l30 -10" strokeWidth="2" />
+        <path d="M392 716 l32 -10" strokeWidth="2.2" />
+        <path d="M520 748 l28 -9" strokeWidth="1.8" />
+        <path d="M648 726 l30 -10" strokeWidth="2" />
+        <path d="M792 752 l28 -9" strokeWidth="1.8" />
         <path d="M152 800 l34 -11" strokeWidth="2.2" />
         <path d="M360 812 l30 -10" strokeWidth="2" />
         <path d="M560 806 l36 -11" strokeWidth="2.2" />
         <path d="M714 820 l28 -9" strokeWidth="1.8" />
+      </g>
+      {/* rơm khô bắt sáng quanh vũng đèn */}
+      <g stroke="#9a7338" strokeLinecap="round" opacity="0.6">
+        <path d="M332 634 l22 -7" strokeWidth="2.2" />
+        <path d="M396 664 l26 -8" strokeWidth="2" />
+        <path d="M452 630 l20 -6" strokeWidth="2.4" />
+        <path d="M500 690 l24 -8" strokeWidth="2" />
+        <path d="M556 656 l22 -7" strokeWidth="2.2" />
+        <path d="M300 700 l18 -6" strokeWidth="1.8" />
+        <path d="M604 704 l22 -7" strokeWidth="1.8" />
+        <path d="M430 742 l24 -8" strokeWidth="2" />
       </g>
       {/* rơm tiền cảnh nhòe */}
       <g stroke="#4a3519" strokeLinecap="round" opacity="0.5" filter="url(#sp-blur-6)">
@@ -283,20 +423,12 @@ function Chick({
         <ellipse cx="-13.5" cy="-42" rx="3.6" ry="6" transform="rotate(-4 -13.5 -42)" />
         <ellipse cx="-8" cy="-39.5" rx="3.2" ry="5.2" transform="rotate(18 -8 -39.5)" />
       </g>
+      {/* mỏ: vẽ TRƯỚC đầu, không viền — chân mỏ nằm trong đầu nên mỏ liền mũi */}
+      <path d="M-23 -30 L-42 -25 L-23 -19 Z" fill="#f2a13c" />
       <circle cx="-14" cy="-24" r="15" fill="url(#sp-chick)" stroke="#e8c48d" strokeWidth="1.1" />
       <circle cx="-20.5" cy="-29" r="2.8" fill="#241708" />
       <circle cx="-21.4" cy="-30" r="1.05" fill="#fff8ea" />
     </>
-  );
-
-  const beak = (
-    <path
-      d="M-27 -27 l-13 3 l11 6 Z"
-      fill="#f2a13c"
-      stroke="#d98a2b"
-      strokeWidth="0.7"
-      strokeLinejoin="round"
-    />
   );
 
   const legs = (
@@ -324,7 +456,6 @@ function Chick({
           {headPart}
           {body}
           {wing}
-          {beak}
           {legs}
         </g>
       </g>
