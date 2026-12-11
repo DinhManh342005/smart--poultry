@@ -28,3 +28,14 @@ app:
     stale-threshold-seconds: 300
     max-clock-skew-seconds: 86400
     command-timeout-seconds: 60
+  alert:
+    dedup-cooldown-seconds: 300
+  media:
+    storage-dir: ${java.io.tmpdir}/smart-poultry-test-uploads
+    max-file-size-bytes: 52428800
+  ai:
+    base-url: http://127.0.0.1:8000
+    connect-timeout-ms: 2000
+    read-timeout-ms: 5000
+    async-vision-enabled: true
+    media-access-base-url: ""

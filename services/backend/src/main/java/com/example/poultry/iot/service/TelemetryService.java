@@ -1,21 +1,29 @@
 package com.example.poultry.iot.service;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.example.poultry.alert.domain.AlertSeverity;
+import com.example.poultry.alert.domain.AlertType;
+import com.example.poultry.alert.service.AlertPublisher;
+import com.example.poultry.alert.service.AlertPublisher.AlertDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.farm.service.HouseCatalogService.HouseDeviceLink;
+import com.example.poultry.farm.service.HouseCatalogService.HouseThresholdSnapshot;
 import com.example.poultry.farm.service.LatestSensorProvider;
 import com.example.poultry.iot.config.IotProperties;
 import com.example.poultry.iot.domain.DeviceEntity;
@@ -34,12 +42,13 @@ import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class TelemetryService implements LatestSensorProvider {
+public class TelemetryService implements LatestSensorProvider, TelemetryQueryService {
 
 	private static final int LATEST_SCAN_LIMIT = 200;
 
@@ -53,14 +62,17 @@ public class TelemetryService implements LatestSensorProvider {
 
 	private final IotProperties iotProperties;
 
+	private final AlertPublisher alertPublisher;
+
 	public TelemetryService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
 			SensorReadingRepository sensorReadingRepository, HouseCatalogService houseCatalogService,
-			IotProperties iotProperties) {
+			IotProperties iotProperties, AlertPublisher alertPublisher) {
 		this.deviceTokenVerifier = deviceTokenVerifier;
 		this.deviceRepository = deviceRepository;
 		this.sensorReadingRepository = sensorReadingRepository;
 		this.houseCatalogService = houseCatalogService;
 		this.iotProperties = iotProperties;
+		this.alertPublisher = alertPublisher;
 	}
 
 	@Transactional
@@ -120,6 +132,8 @@ public class TelemetryService implements LatestSensorProvider {
 		device.markSeen(serverNow);
 		this.deviceRepository.save(device);
 
+		evaluateThresholdAndQualityAlerts(resolvedHouseId, device, entities);
+
 		return IngestTelemetryResponse.accepted(messageId, entities.size());
 	}
 
@@ -134,6 +148,43 @@ public class TelemetryService implements LatestSensorProvider {
 	@Transactional(readOnly = true)
 	public List<SensorReadingResponse> findLatestSensorsForHouse(String houseId) {
 		return computeLatestSensors(houseId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<SensorPoint> listNonStaleSeries(String houseId, SensorMetric metric, Instant from, Instant to,
+			int maxPoints) {
+		Specification<SensorReadingEntity> spec = (root, query, cb) -> {
+			List<Predicate> predicates = new ArrayList<>();
+			predicates.add(cb.equal(root.get("houseId"), houseId));
+			predicates.add(cb.equal(root.get("metric"), metric));
+			predicates.add(cb.notEqual(root.get("qualityStatus"), ReadingQuality.STALE));
+			if (from != null) {
+				predicates.add(cb.greaterThanOrEqualTo(root.get("measuredAt"), from));
+			}
+			if (to != null) {
+				predicates.add(cb.lessThanOrEqualTo(root.get("measuredAt"), to));
+			}
+			return cb.and(predicates.toArray(new Predicate[0]));
+		};
+		PageRequest pageable = PageRequest.of(0, Math.max(1, maxPoints),
+				Sort.by(Sort.Direction.DESC, "measuredAt", "receivedAt"));
+		List<SensorReadingEntity> recentDesc = new ArrayList<>(
+				this.sensorReadingRepository.findAll(spec, pageable).getContent());
+		Collections.reverse(recentDesc);
+		return recentDesc.stream()
+			.map(r -> new SensorPoint(r.getMeasuredAt(), r.getValue(), r.getUnit(), r.getQualityStatus()))
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<LatestSensorSnapshot> listLatestNonStaleSensors(String houseId) {
+		return computeLatestSensors(houseId).stream()
+			.filter(r -> r.qualityStatus() != ReadingQuality.STALE)
+			.map(r -> new LatestSensorSnapshot(r.metric(), r.value(), r.unit(), r.measuredAt(), r.qualityStatus(),
+					r.zoneId()))
+			.toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -189,6 +240,89 @@ public class TelemetryService implements LatestSensorProvider {
 		return this.deviceRepository.findAllById(deviceIds)
 			.stream()
 			.collect(Collectors.toMap(DeviceEntity::getId, DeviceEntity::getDeviceCode));
+	}
+
+	private void evaluateThresholdAndQualityAlerts(String houseId, DeviceEntity device,
+			List<SensorReadingEntity> readings) {
+		Map<String, HouseThresholdSnapshot> thresholdsByMetric = this.houseCatalogService.getHouseThresholds(houseId)
+			.stream()
+			.collect(Collectors.toMap(HouseThresholdSnapshot::metric, Function.identity(), (a, b) -> a));
+
+		for (SensorReadingEntity reading : readings) {
+			if (reading.getQualityStatus() == ReadingQuality.STALE) {
+				continue;
+			}
+			String zoneKey = (reading.getZoneId() == null || reading.getZoneId().isBlank()) ? "HOUSE"
+					: reading.getZoneId();
+
+			if (reading.getQualityStatus() == ReadingQuality.BAD) {
+				Map<String, Object> evidence = new LinkedHashMap<>();
+				evidence.put("source", "TELEMETRY_QUALITY");
+				evidence.put("metric", reading.getMetric().name());
+				evidence.put("zoneId", reading.getZoneId());
+				evidence.put("measuredAt", reading.getMeasuredAt().toString());
+				evidence.put("sourceType", reading.getSourceType().name());
+				String dedupKey = "DATA_QUALITY:" + houseId + ":" + device.getId() + ":" + reading.getMetric().name();
+				this.alertPublisher.publishOrDeduplicate(new AlertDraft(AlertType.DATA_QUALITY, AlertSeverity.WARNING,
+						houseId, null, device.getId(), "Sensor reported BAD quality for " + reading.getMetric().name(),
+						"Device " + device.getDeviceCode() + " reported BAD reading quality.", evidence, dedupKey));
+				continue;
+			}
+
+			HouseThresholdSnapshot threshold = thresholdsByMetric.get(reading.getMetric().name());
+			if (threshold == null) {
+				continue;
+			}
+
+			AlertSeverity severity = evaluateThresholdBreach(reading.getValue(), threshold);
+			if (severity == null) {
+				continue;
+			}
+
+			Map<String, Object> thresholdInfo = new LinkedHashMap<>();
+			thresholdInfo.put("minNormal", threshold.minNormal());
+			thresholdInfo.put("maxNormal", threshold.maxNormal());
+			thresholdInfo.put("minAttention", threshold.minAttention());
+			thresholdInfo.put("maxAttention", threshold.maxAttention());
+			thresholdInfo.put("minCritical", threshold.minCritical());
+			thresholdInfo.put("maxCritical", threshold.maxCritical());
+
+			Map<String, Object> evidence = new LinkedHashMap<>();
+			evidence.put("source", "TELEMETRY_THRESHOLD");
+			evidence.put("metric", reading.getMetric().name());
+			evidence.put("value", reading.getValue());
+			evidence.put("unit", reading.getUnit());
+			evidence.put("zoneId", reading.getZoneId());
+			evidence.put("measuredAt", reading.getMeasuredAt().toString());
+			evidence.put("sourceType", reading.getSourceType().name());
+			evidence.put("threshold", thresholdInfo);
+
+			String dedupKey = "THRESHOLD:" + houseId + ":" + zoneKey + ":" + reading.getMetric().name();
+			String title = reading.getMetric().name() + " threshold exceeded (" + reading.getValue() + " "
+					+ reading.getUnit() + ")";
+			String description = "Measured " + reading.getMetric().name() + " = " + reading.getValue() + " "
+					+ reading.getUnit() + " in zone " + zoneKey + " exceeded configured " + severity.name()
+					+ " bounds.";
+
+			this.alertPublisher.publishOrDeduplicate(new AlertDraft(AlertType.THRESHOLD_EXCEEDED, severity, houseId,
+					null, device.getId(), title, description, evidence, dedupKey));
+		}
+	}
+
+	private AlertSeverity evaluateThresholdBreach(BigDecimal value, HouseThresholdSnapshot t) {
+		if ((t.minCritical() != null && value.compareTo(t.minCritical()) < 0)
+				|| (t.maxCritical() != null && value.compareTo(t.maxCritical()) > 0)) {
+			return AlertSeverity.CRITICAL;
+		}
+		if ((t.minAttention() != null && value.compareTo(t.minAttention()) < 0)
+				|| (t.maxAttention() != null && value.compareTo(t.maxAttention()) > 0)) {
+			return AlertSeverity.WARNING;
+		}
+		if ((t.minNormal() != null && value.compareTo(t.minNormal()) < 0)
+				|| (t.maxNormal() != null && value.compareTo(t.maxNormal()) > 0)) {
+			return AlertSeverity.INFO;
+		}
+		return null;
 	}
 
 	private ReadingQuality resolveReadingQuality(ReadingQuality requested, boolean isStale) {

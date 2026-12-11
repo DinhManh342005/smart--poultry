@@ -49,6 +49,7 @@ Failure:
 | POST | `/admin/users` | Create user |
 | PATCH | `/admin/users/{userId}` | Update user |
 | PATCH | `/admin/users/{userId}/status` | Lock/unlock |
+| GET | `/admin/audit-logs` | Query sensitive action audit trail (ADMIN) |
 
 ### Farm / House
 | Method | Path | Purpose |
@@ -62,6 +63,8 @@ Failure:
 | GET | `/houses/{houseId}` | House detail |
 | PATCH | `/houses/{houseId}` | Update house |
 | GET | `/houses/{houseId}/overview` | House summary |
+| GET | `/houses/{houseId}/thresholds` | List house metric thresholds |
+| PUT | `/houses/{houseId}/thresholds` | Configure house metric thresholds |
 
 ### Flock
 | Method | Path | Purpose |
@@ -96,6 +99,7 @@ Failure:
 | GET | `/devices` | List devices |
 | POST | `/devices` | Register device |
 | GET | `/devices/{deviceId}` | Device detail/status |
+| PATCH | `/devices/{deviceId}` | Update device metadata/status |
 
 ### Media / AI
 | Method | Path | Purpose |
@@ -103,11 +107,13 @@ Failure:
 | POST | `/media` | Upload media |
 | GET | `/media` | List media |
 | GET | `/media/{mediaId}` | Media metadata |
+| GET | `/media/{mediaId}/content` | Stream media file bytes |
 | POST | `/media/{mediaId}/analysis-jobs` | Create analysis job |
 | GET | `/analysis-jobs/{jobId}` | Job status |
 | GET | `/analysis-jobs/{jobId}/result` | Analysis result |
 | POST | `/ai/anomaly-analysis` | Optional on-demand analysis |
 | POST | `/ai/forecast` | Optional on-demand forecast |
+| POST | `/ai/risk-evaluation` | Holistic house risk evaluation & advisory recommendations |
 
 ### Alert
 | Method | Path | Purpose |
@@ -123,7 +129,9 @@ Failure:
 | GET | `/houses/{houseId}/control-mode` | Current mode |
 | PUT | `/houses/{houseId}/control-mode` | Change mode |
 | GET | `/houses/{houseId}/control-policies` | List policies |
+| POST | `/houses/{houseId}/control-policies` | Create policy |
 | PUT | `/houses/{houseId}/control-policies/{policyId}` | Update policy |
+| GET | `/houses/{houseId}/recommendations` | List AI-assisted recommendations/decisions |
 | POST | `/devices/{deviceId}/commands` | Request command |
 | GET | `/devices/{deviceId}/commands` | Command history |
 | POST | `/recommendations/{recommendationId}/accept` | Accept AI suggestion |
@@ -244,7 +252,7 @@ Response data: danh sách/chi tiết user; status lock/unlock.
 
 ### Farm / House
 
-**GET /farms** — params: page, size, sort, name, status.
+**GET /farms** — params: page, size, name, status (mặc định sắp xếp `createdAt DESC`).
 Response data: `{ content: [...], totalElements, totalPages, page, size }`.
 Item farm: `{ id, code, name, address, status, createdAt, updatedAt }`.
 
@@ -347,8 +355,8 @@ Request (một đợt có thể chứa nhiều readings):
   "measuredAt": "2026-12-01T10:15:00Z",
   "sourceType": "SIMULATED",
   "readings": [
-    { "metric": "TEMPERATURE", "value": 29.4, "unit": "Cel" },
-    { "metric": "HUMIDITY", "value": 68.0, "unit": "%" }
+    { "metric": "TEMPERATURE", "value": 29.4, "unit": "CEL" },
+    { "metric": "HUMIDITY", "value": 68.0, "unit": "PERCENT" }
   ]
 }
 ```
@@ -381,6 +389,9 @@ Response: danh sách media metadata.
 **GET /media/{mediaId}**
 Response: metadata chi tiết.
 
+**GET /media/{mediaId}/content**
+Response: luồng byte file ảnh/video kèm `Content-Type` tương ứng.
+
 **POST /media/{mediaId}/analysis-jobs**
 Request: `{ taskType, modelName?, modelVersion?, parameters? }`.
 Response data: `{ jobId, status, taskType, createdAt }`.
@@ -397,7 +408,11 @@ Response: `{ anomalyScore, flags[], evidence[], modelName, modelVersion, generat
 
 **POST /ai/forecast**
 Request: `{ houseId, metric, horizonMinutes, historyMinutes? }`.
-Response: `{ targetTime, horizonSeconds, value, uncertainty?, modelName, modelVersion, generatedAt }`.
+Response: `{ targetTime, horizonSeconds, value, uncertainty?, forecasts[], baselineComparison?, modelName, modelVersion, generatedAt }`.
+
+**POST /ai/risk-evaluation**
+Request: `{ houseId, forecasts?, regionObservations? }`.
+Response: `{ houseId, flockId?, flockAgeDays?, flockStage?, level, evidence[], recommendations[], contributingFactors, ruleVersion, modelName, modelVersion, generatedAt }`.
 
 ### Inter-service AI (Backend → AI Service)
 
@@ -450,8 +465,11 @@ Request: `{ mode, actorId }`. Response: mode đã thay đổi.
 **GET /houses/{houseId}/control-policies**
 Response: danh sách policy phiên bản.
 
-**PUT /houses/{houseId}/control-policies/{policyId}**
-Request: policy JSON (xem ví dụ trong DOC-05). Response: policy đã cập nhật.
+**POST /houses/{houseId}/control-policies** & **PUT /houses/{houseId}/control-policies/{policyId}**
+Request: `{ name, config, safetyBounds, active? }`. Response: policy đã tạo/cập nhật phiên bản.
+
+**GET /houses/{houseId}/recommendations**
+Response: danh sách khuyến nghị/quyết định `AI_ASSISTED` của chuồng.
 
 **POST /devices/{deviceId}/commands**
 Request: `{ commandType, desiredState, sourceMode, idempotencyKey, actorId? }`.

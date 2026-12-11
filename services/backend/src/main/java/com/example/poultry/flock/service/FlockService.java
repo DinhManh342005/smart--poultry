@@ -269,6 +269,16 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	@Override
 	@Transactional(readOnly = true)
+	public Optional<ActiveFlockContext> findActiveFlockContextByHouseId(String houseId) {
+		return this.flockRepository.findFirstByHouseIdAndStatusOrderByStartDateDesc(houseId, FlockStatus.ACTIVE)
+			.map(entity -> {
+				FlockResponse resp = toFlockResponse(entity);
+				return new ActiveFlockContext(resp.id(), resp.code(), resp.ageInDays(), resp.developmentStage());
+			});
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<FlockResponse> findActiveFlockForHouse(String houseId) {
 		return this.flockRepository.findFirstByHouseIdAndStatusOrderByStartDateDesc(houseId, FlockStatus.ACTIVE)
 			.map(this::toFlockResponse);
