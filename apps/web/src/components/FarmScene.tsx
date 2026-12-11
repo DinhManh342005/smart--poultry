@@ -256,34 +256,54 @@ function Chick({
 }) {
   const mirrored = pose === "right";
 
+  // Thứ tự vẽ: đuôi → mào → đầu → mắt → thân → cánh → mỏ → chân.
+  // Đầu vẽ trước thân để thân che mép dưới đầu, silhouette liền một khối.
   const body = (
+    <path
+      d="M-30 24 C-34 2 -22 -12 0 -14 C22 -16 33 -4 33 14 C33 33 16 45 -2 45 C-18 45 -28 36 -30 24 Z"
+      fill="url(#sp-chick)"
+      stroke="#e8c48d"
+      strokeWidth="1.1"
+    />
+  );
+
+  const wing = (
+    <path
+      d="M2 8 C18 6 26 14 26 22 C22 24 20 22 17 24 C14 26 10 22 6 23 C0 22 -2 14 2 8 Z"
+      fill="#f1cf9b"
+      opacity="0.8"
+    />
+  );
+
+  const headPart = (
     <>
-      <path
-        d="M-30 26 C-34 6 -24 -10 -2 -14 C20 -18 32 -6 32 12 C32 32 16 44 -2 44 C-18 44 -28 38 -30 26 Z"
-        fill="url(#sp-chick)"
-      />
-      <ellipse cx="-2" cy="30" rx="22" ry="10" fill="#eec893" opacity="0.18" />
-      <path
-        d="M-2 12 q16 -4 18 10 q-12 10 -26 2 q-1 -9 8 -12 Z"
-        fill="#f6dca8"
-        fillOpacity="0.55"
-      />
-      <g stroke="#e8a04b" strokeWidth="2.6" strokeLinecap="round" fill="none">
-        <path d="M-11 43 v7 M-11 50 l-5 3 M-11 50 l5 3" />
-        <path d="M7 43 v7 M7 50 l-5 3 M7 50 l5 3" />
+      {/* mào: 3 vệt lông nhọn vểnh lên, vẽ trước đầu nên chân mào bị đầu che */}
+      <g fill="#eebf7f" stroke="#dfa765" strokeWidth="0.6">
+        <ellipse cx="-19" cy="-40" rx="3.4" ry="5.6" transform="rotate(-24 -19 -40)" />
+        <ellipse cx="-13.5" cy="-42" rx="3.6" ry="6" transform="rotate(-4 -13.5 -42)" />
+        <ellipse cx="-8" cy="-39.5" rx="3.2" ry="5.2" transform="rotate(18 -8 -39.5)" />
       </g>
+      <circle cx="-14" cy="-24" r="15" fill="url(#sp-chick)" stroke="#e8c48d" strokeWidth="1.1" />
+      <circle cx="-20.5" cy="-29" r="2.8" fill="#241708" />
+      <circle cx="-21.4" cy="-30" r="1.05" fill="#fff8ea" />
     </>
   );
 
-  const headSide = (
-    <>
-      {/* mỏ vẽ TRƯỚC đầu để đầu che đáy mỏ, không lộ đỉnh tam giác */}
-      <path d="M-26 -22 l-14 3 l13 6 Z" fill="#f2a13c" />
-      <circle cx="-16" cy="-22" r="15.5" fill="url(#sp-chick)" />
-      <path d="M-24 -35 q2 -9 9 -10 q-3 4 -2 9 Z" fill="#f0c88a" />
-      <circle cx="-22" cy="-27" r="2.7" fill="#241708" />
-      <circle cx="-22.9" cy="-28" r="1" fill="#fff8ea" />
-    </>
+  const beak = (
+    <path
+      d="M-27 -27 l-13 3 l11 6 Z"
+      fill="#f2a13c"
+      stroke="#d98a2b"
+      strokeWidth="0.7"
+      strokeLinejoin="round"
+    />
+  );
+
+  const legs = (
+    <g stroke="#e8a04b" strokeWidth="3" strokeLinecap="round" fill="none">
+      <path d="M-9 44 v9 M-9 53 l-5.5 3.5 M-9 53 l5.5 3.5" />
+      <path d="M9 44 v9 M9 53 l-5.5 3.5 M9 53 l5.5 3.5" />
+    </g>
   );
 
   return (
@@ -292,21 +312,20 @@ function Chick({
       <g transform={`translate(${x} ${y}) scale(${scale})`}>
         <ellipse
           cx="-2"
-          cy="46"
-          rx="33"
+          cy="56"
+          rx="34"
           ry="7"
           fill="#000"
-          opacity="0.42"
+          opacity="0.4"
           filter="url(#sp-blur-2)"
         />
 
         <g transform={mirrored ? "scale(-1 1)" : undefined}>
-          {/* đuôi */}
-          <path d="M24 20 q24 -3 22 -26 q-12 18 -22 18 Z" fill="#ffe9c6" />
-
-          {/* Đầu vẽ trước thân để silhouette liền, không lộ đường nối */}
-          {headSide}
+          {headPart}
           {body}
+          {wing}
+          {beak}
+          {legs}
         </g>
       </g>
     </g>
