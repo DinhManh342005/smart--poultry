@@ -16,19 +16,57 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
+  const ctaRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const everRevealed = useRef(false);
 
-  // Mở bảng: đưa focus vào ô đầu tiên sau khi panel trượt xong.
+  // Mở bảng: đưa focus vào ô đầu tiên sau khi panel trượt xong; đóng thì trả focus về CTA.
   useEffect(() => {
-    if (!revealed) return;
-    const timer = window.setTimeout(() => usernameRef.current?.focus(), 320);
-    return () => window.clearTimeout(timer);
+    if (revealed) {
+      everRevealed.current = true;
+      const timer = window.setTimeout(() => usernameRef.current?.focus(), 320);
+      return () => window.clearTimeout(timer);
+    }
+    if (everRevealed.current) {
+      ctaRef.current?.focus();
+    }
   }, [revealed]);
 
-  // Esc đóng bảng, quay lại cảnh.
+  // Esc đóng bảng, quay lại cảnh; Tab quẩn trong bảng (aria-modal).
   useEffect(() => {
     if (!revealed) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setRevealed(false);
+      if (event.key === "Escape") {
+        setRevealed(false);
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      const panel = panelRef.current;
+      if (!panel) {
+        return;
+      }
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) {
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -53,6 +91,9 @@ export function LoginPage() {
     navigate("/");
   };
 
+  // Ẩn hẳn khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
+  const hiddenWhenRevealed = revealed ? ({ visibility: "hidden" } as const) : undefined;
+
   return (
     <main className="dark relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
       {/* Cảnh đêm toàn màn hình; khi mở bảng thì lùi nhẹ sang trái và tối đi */}
@@ -64,8 +105,10 @@ export function LoginPage() {
         <span className="ember ember-4" aria-hidden="true" />
       </div>
 
-      {/* Thương hiệu + tagline đứng yên, mờ dần khi mở bảng */}
+      {/* Thương hiệu + tagline đứng yên, mờ dần và rời khỏi tab order khi mở bảng */}
       <div
+        aria-hidden={revealed}
+        style={hiddenWhenRevealed}
         className={cn(
           "pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 p-6 transition-opacity duration-200 sm:p-8",
           revealed ? "opacity-30" : "opacity-100",
@@ -73,27 +116,30 @@ export function LoginPage() {
       >
         <Logo className="h-10 w-10" />
         <div className="leading-tight">
-          <div className="text-base font-bold text-white">Smart Poultry</div>
-          <div className="text-xs text-white/60">Trang trại Đức Hoà</div>
+          <div className="text-base font-bold text-[color:var(--scene-ink)]">Smart Poultry</div>
+          <div className="text-xs text-[color:var(--scene-ink-muted)]">Trang trại Đức Hoà</div>
         </div>
       </div>
 
       {/* Lời mời vào bảng điều khiển — desktop neo góc trái để không che gà, mobile neo giữa */}
       <div
+        aria-hidden={revealed}
+        style={hiddenWhenRevealed}
         className={cn(
           "absolute inset-x-0 bottom-0 z-10 px-6 pb-8 transition-opacity duration-200 sm:px-8",
           revealed && "pointer-events-none opacity-0",
         )}
       >
         <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 text-center lg:mx-0 lg:items-start lg:text-left">
-          <p className="max-w-xs text-sm leading-relaxed text-white/55">
-            Giám sát chuồng trại gà thông minh — sưởi ấm đúng lúc, cảnh báo kịp thời.
+          <p className="max-w-xs text-sm leading-relaxed text-[color:var(--scene-ink-muted)]">
+            Từ gà con đến xuất chuồng — nhiệt độ, độ ẩm và NH₃ theo từng giai đoạn của đàn.
           </p>
           <div className="flex flex-col items-center gap-2 lg:flex-row lg:gap-4">
             <button
+              ref={ctaRef}
               type="button"
               onClick={() => setRevealed(true)}
-              className="group inline-flex h-12 items-center gap-3 rounded-full border border-white/15 bg-white/10 px-7 text-base font-semibold text-white shadow-lg outline-none transition-colors duration-200 hover:bg-white/15"
+              className="group inline-flex h-12 items-center gap-3 rounded-full border border-[color:var(--scene-glass-border)] bg-[color:var(--scene-glass)] px-7 text-base font-semibold text-[color:var(--scene-ink)] shadow-lg transition-colors duration-200 hover:bg-[color:var(--scene-glass-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)]"
             >
               Đăng nhập
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -101,7 +147,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={enterDemo}
-              className="rounded-md px-2 py-1 text-xs text-white/55 underline-offset-4 transition-colors duration-200 hover:text-white/85"
+              className="min-h-11 rounded-md px-3 py-2.5 text-xs text-[color:var(--scene-ink-muted)] underline-offset-4 transition-colors duration-200 hover:text-[color:var(--scene-ink)]"
             >
               Xem bản demo (không cần backend)
             </button>
@@ -114,40 +160,45 @@ export function LoginPage() {
         aria-hidden="true"
         onClick={() => setRevealed(false)}
         className={cn(
-          "fixed inset-0 z-20 bg-black/45 transition-opacity duration-200",
+          "fixed inset-0 z-20 bg-[color:var(--scene-scrim)] transition-opacity duration-200",
           revealed ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
 
       {/* Bảng đăng nhập: desktop trượt từ phải, mobile trượt từ đáy */}
       <section
-        aria-label="Đăng nhập"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-title"
         aria-hidden={!revealed}
         className={cn(
-          "login-panel fixed inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-background px-6 pb-8 pt-10 shadow-2xl",
+          "login-panel fixed inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-background px-6 pb-8 shadow-2xl",
           "lg:inset-y-0 lg:left-auto lg:right-0 lg:flex lg:h-full lg:w-[440px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-none lg:border-l lg:border-t-0 lg:px-10",
-          revealed
-            ? "login-panel--open translate-y-0 lg:translate-x-0"
-            : "pointer-events-none translate-y-full lg:translate-x-full",
+          revealed ? "login-panel--open" : "pointer-events-none",
         )}
       >
-        <button
-          type="button"
-          onClick={() => setRevealed(false)}
-          aria-label="Đóng bảng đăng nhập"
-          className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-secondary hover:text-foreground"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setRevealed(false)}
+            aria-label="Đóng bảng đăng nhập"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-secondary hover:text-foreground"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
         <div className="mx-auto w-full max-w-sm">
-          <div className="mb-6 flex items-center gap-3">
+          <div className="mb-6 mt-4 flex items-center gap-3">
             <Logo className="h-9 w-9" />
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Smart Poultry
             </div>
           </div>
-          <h1 className="text-xl font-bold text-foreground">Đăng nhập</h1>
+          <h1 id="login-title" className="text-xl font-bold text-foreground">
+            Đăng nhập
+          </h1>
           <p className="mb-6 mt-1 text-sm text-muted-foreground">
             Truy cập bảng điều khiển trang trại của bạn.
           </p>
@@ -173,7 +224,7 @@ export function LoginPage() {
                   onChange={(event) => setUsername(event.target.value)}
                   autoComplete="username"
                   required
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
                 />
               </label>
               <label className="block">
@@ -184,7 +235,7 @@ export function LoginPage() {
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
                   required
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
                 />
               </label>
               <Button type="submit" className="w-full" disabled={loading}>
@@ -204,9 +255,28 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-muted-foreground">
-            Nhấn Esc để quay lại cảnh trang trại.
-          </p>
+          <div className="mt-8 border-t border-border pt-4 text-xs text-muted-foreground">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Chỉ số theo dõi
+                </dt>
+                <dd className="mt-0.5 text-foreground/80">Nhiệt độ · Độ ẩm · NH₃</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">Đối tượng</dt>
+                <dd className="mt-0.5 text-foreground/80">Gà thịt, theo lứa</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">Phiên bản</dt>
+                <dd className="mt-0.5 text-foreground/80">0.1.0</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">Phím tắt</dt>
+                <dd className="mt-0.5 text-foreground/80">Esc quay lại cảnh</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </section>
     </main>

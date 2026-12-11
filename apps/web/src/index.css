@@ -136,7 +136,18 @@
 }
 
 /* ===== Login — cảnh trang trại đêm =====
-   Tàn lửa: 4 hạt nhỏ, màu kem ấm, trôi chậm (tinh tế, không phải pháo hoa). */
+   Token riêng của lớp phủ trên ảnh (chữ trên nền tối, không dùng token UI thường). */
+:root {
+  --scene-ink: #f8fafc;
+  --scene-ink-muted: rgb(248 250 252 / 0.58);
+  --scene-glass: rgb(255 255 255 / 0.1);
+  --scene-glass-hover: rgb(255 255 255 / 0.16);
+  --scene-glass-border: rgb(255 255 255 / 0.18);
+  --scene-scrim: rgb(0 0 0 / 0.52);
+  --scene-ember: #ffd9a0;
+}
+
+/* Tàn lửa: 4 hạt nhỏ, màu kem ấm, trôi chậm (tinh tế, không phải pháo hoa). */
 @keyframes ember-rise {
   0% {
     transform: translate3d(0, 0, 0) scale(0.9);
@@ -157,7 +168,7 @@
   width: 7px;
   height: 7px;
   border-radius: 9999px;
-  background: #ffd9a0;
+  background: var(--scene-ember);
   box-shadow: 0 0 10px 2px rgb(255 177 61 / 0.45);
   filter: blur(0.3px);
   opacity: 0;
@@ -230,32 +241,63 @@
   .scene-chick {
     animation: chick-bob 5.5s ease-in-out infinite;
   }
+  .scene-dust {
+    animation: dust-drift 18s ease-in-out infinite;
+  }
+  @keyframes dust-drift {
+    0%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.75;
+    }
+    50% {
+      transform: translateY(-9px);
+      opacity: 1;
+    }
+  }
 }
 
-/* Mở bảng đăng nhập: cảnh lùi nhẹ + tối, panel trượt vào (300ms theo chuẩn) */
+/* Mở bảng đăng nhập: cảnh lùi nhẹ (chỉ transform), panel trượt vào (300ms theo chuẩn).
+   Panel dùng chính CSS này cho transform — không trộn `translate-*` của Tailwind
+   (Tailwind v4 đổi sang thuộc tính `translate`, transition `transform` sẽ bị snap). */
 .login-scene {
-  transition:
-    transform 300ms cubic-bezier(0.2, 0, 0, 1),
-    filter 300ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .login-scene--open {
-  transform: scale(1.035) translateX(-6%);
-  filter: brightness(0.62) saturate(1.05);
+  /* translate vừa đủ để mép phải chạm khung, không lộ nền khi panel mở */
+  transform: scale(1.02) translateX(-1%);
 }
 
 .login-panel {
   visibility: hidden;
+  transform: translate3d(0, 100%, 0);
   transition:
     transform 300ms cubic-bezier(0.2, 0, 0, 1),
     visibility 0s linear 300ms;
 }
 
+@media (min-width: 1024px) {
+  .login-panel {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 .login-panel--open {
   visibility: visible;
+  transform: translate3d(0, 0, 0);
   transition:
     transform 300ms cubic-bezier(0.2, 0, 0, 1),
     visibility 0s;
+}
+
+/* Panel thấp hơn nội dung → canh từ trên để không bị "mất" phần đầu khi cuộn */
+@media (min-width: 1024px) and (max-height: 700px) {
+  .login-panel {
+    justify-content: flex-start;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -265,7 +307,8 @@
   .login-scene,
   .login-panel,
   .scene-halo,
-  .scene-chick {
+  .scene-chick,
+  .scene-dust {
     animation: none;
     transition: none;
   }
