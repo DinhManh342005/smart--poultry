@@ -19,4 +19,8 @@ public interface DeviceCommandRepository extends JpaRepository<DeviceCommandEnti
 
 	Page<DeviceCommandEntity> findByDeviceIdOrderByIssuedAtDesc(String deviceId, Pageable pageable);
 
+	Page<DeviceCommandEntity> findByDeviceIdInOrderByIssuedAtDesc(Collection<String> deviceIds, Pageable pageable);
+
+	Page<DeviceCommandEntity> findAllByOrderByIssuedAtDesc(Pageable pageable);
+
 }

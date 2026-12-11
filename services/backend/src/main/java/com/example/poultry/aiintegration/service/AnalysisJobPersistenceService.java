@@ -15,6 +15,7 @@ import com.example.poultry.aiintegration.repository.AnalysisResultRepository;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.util.UuidV7Generator;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,6 +72,14 @@ public class AnalysisJobPersistenceService {
 	@Transactional(readOnly = true)
 	public AnalysisJobResponse getJob(String jobId) {
 		return AnalysisJobResponse.from(findJobOrThrow(jobId));
+	}
+
+	@Transactional(readOnly = true)
+	public List<AnalysisJobResponse> listRecentJobs(int limit) {
+		return this.jobRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, Math.max(1, limit)))
+			.stream()
+			.map(AnalysisJobResponse::from)
+			.toList();
 	}
 
 	@Transactional(readOnly = true)

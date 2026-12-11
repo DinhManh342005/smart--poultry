@@ -49,6 +49,7 @@ Failure:
 | POST | `/admin/users` | Create user |
 | PATCH | `/admin/users/{userId}` | Update user |
 | PATCH | `/admin/users/{userId}/status` | Lock/unlock |
+| GET | `/admin/audit-logs` | Query sensitive action audit trail (ADMIN) |
 
 ### Farm / House
 | Method | Path | Purpose |
@@ -125,7 +126,9 @@ Failure:
 | GET | `/houses/{houseId}/control-mode` | Current mode |
 | PUT | `/houses/{houseId}/control-mode` | Change mode |
 | GET | `/houses/{houseId}/control-policies` | List policies |
+| POST | `/houses/{houseId}/control-policies` | Create policy |
 | PUT | `/houses/{houseId}/control-policies/{policyId}` | Update policy |
+| GET | `/houses/{houseId}/recommendations` | List AI-assisted recommendations/decisions |
 | POST | `/devices/{deviceId}/commands` | Request command |
 | GET | `/devices/{deviceId}/commands` | Command history |
 | POST | `/recommendations/{recommendationId}/accept` | Accept AI suggestion |
@@ -459,8 +462,11 @@ Request: `{ mode, actorId }`. Response: mode đã thay đổi.
 **GET /houses/{houseId}/control-policies**
 Response: danh sách policy phiên bản.
 
-**PUT /houses/{houseId}/control-policies/{policyId}**
-Request: policy JSON (xem ví dụ trong DOC-05). Response: policy đã cập nhật.
+**POST /houses/{houseId}/control-policies** & **PUT /houses/{houseId}/control-policies/{policyId}**
+Request: `{ name, config, safetyBounds, active? }`. Response: policy đã tạo/cập nhật phiên bản.
+
+**GET /houses/{houseId}/recommendations**
+Response: danh sách khuyến nghị/quyết định `AI_ASSISTED` của chuồng.
 
 **POST /devices/{deviceId}/commands**
 Request: `{ commandType, desiredState, sourceMode, idempotencyKey, actorId? }`.

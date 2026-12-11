@@ -9,6 +9,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.example.poultry.audit.domain.AuditActorType;
+import com.example.poultry.audit.domain.AuditOutcome;
+import com.example.poultry.audit.service.AuditPublisher;
+import com.example.poultry.audit.service.AuditPublisher.AuditEventDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
@@ -60,9 +64,12 @@ public class IdentityService {
 
 	private final JwtTokenService jwtTokenService;
 
+	private final AuditPublisher auditPublisher;
+
 	public IdentityService(UserRepository userRepository, RoleRepository roleRepository,
 			UserRoleRepository userRoleRepository, UserHouseAssignmentRepository userHouseAssignmentRepository,
-			HouseCatalogService houseCatalogService, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService) {
+			HouseCatalogService houseCatalogService, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService,
+			AuditPublisher auditPublisher) {
 		this.userRepository = userRepository;
 		this.roleRepository = roleRepository;
 		this.userRoleRepository = userRoleRepository;
@@ -70,6 +77,7 @@ public class IdentityService {
 		this.houseCatalogService = houseCatalogService;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtTokenService = jwtTokenService;
+		this.auditPublisher = auditPublisher;
 	}
 
 	@Transactional(noRollbackFor = BusinessException.class)
@@ -191,8 +199,12 @@ public class IdentityService {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "At least one status field must be provided");
 		}
 		UserEntity user = findUserOrThrow(userId);
+		Map<String, Object> before = Map.of("active", user.isActive(), "locked", user.isLocked());
 		user.updateStatus(request.isActive(), request.isLocked(), Instant.now());
 		this.userRepository.save(user);
+		this.auditPublisher.recordAudit(new AuditEventDraft(actorUserId, AuditActorType.USER, "USER_STATUS_UPDATED",
+				"USER", user.getId(), before, Map.of("active", user.isActive(), "locked", user.isLocked()),
+				AuditOutcome.SUCCESS, null));
 		log.info("Updated status for user {} by actor {}", user.getId(), actorUserId);
 		return buildUserProfile(user);
 	}

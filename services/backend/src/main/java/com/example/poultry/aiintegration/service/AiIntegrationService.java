@@ -49,6 +49,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -83,11 +84,14 @@ public class AiIntegrationService {
 
 	private final Executor aiVisionTaskExecutor;
 
+	private final ObjectProvider<RecommendationRegistry> recommendationRegistryProvider;
+
 	public AiIntegrationService(AiServiceClient aiServiceClient, AiClientProperties aiProperties,
 			AnalysisJobPersistenceService jobPersistenceService, MediaCatalogService mediaCatalogService,
 			HouseCatalogService houseCatalogService, FlockCatalogService flockCatalogService,
 			TelemetryQueryService telemetryQueryService, AlertPublisher alertPublisher, ObjectMapper objectMapper,
-			@Qualifier("aiVisionTaskExecutor") Executor aiVisionTaskExecutor) {
+			@Qualifier("aiVisionTaskExecutor") Executor aiVisionTaskExecutor,
+			ObjectProvider<RecommendationRegistry> recommendationRegistryProvider) {
 		this.aiServiceClient = aiServiceClient;
 		this.aiProperties = aiProperties;
 		this.jobPersistenceService = jobPersistenceService;
@@ -98,6 +102,7 @@ public class AiIntegrationService {
 		this.alertPublisher = alertPublisher;
 		this.objectMapper = objectMapper;
 		this.aiVisionTaskExecutor = aiVisionTaskExecutor;
+		this.recommendationRegistryProvider = recommendationRegistryProvider;
 	}
 
 	public AnalysisJobCreatedResponse createAnalysisJob(String mediaId, CreateAnalysisJobRequest request) {
@@ -125,6 +130,10 @@ public class AiIntegrationService {
 
 	public AnalysisResultResponse getAnalysisJobResult(String jobId) {
 		return this.jobPersistenceService.getJobResult(jobId);
+	}
+
+	public List<AnalysisJobResponse> listRecentAnalysisJobs(int limit) {
+		return this.jobPersistenceService.listRecentJobs(limit);
 	}
 
 	public AnomalyAnalysisResponse analyzeAnomaly(AnomalyAnalysisRequest request) {
@@ -302,13 +311,27 @@ public class AiIntegrationService {
 
 		String level = resultNode.path("level").asText("NORMAL");
 		List<Map<String, Object>> evidence = convertJsonArrayToCamelMaps(resultNode.path("evidence"));
-		List<Map<String, Object>> recommendations = convertJsonArrayToCamelMaps(resultNode.path("recommendations"));
+		List<Map<String, Object>> rawRecommendations = convertJsonArrayToCamelMaps(resultNode.path("recommendations"));
 		Map<String, Object> contributingFactors = convertJsonObjectToCamelMap(resultNode.path("contributing_factors"));
 		String ruleVersion = resultNode.path("rule_version").asText(null);
 		String modelName = root.path("model_name").asText();
 		String modelVersion = root.path("model_version").asText();
 		Instant generatedAt = Instant.parse(root.path("generated_at").asText());
 		List<Map<String, Object>> warnings = convertJsonArrayToCamelMaps(root.path("warnings"));
+
+		RecommendationRegistry registry = this.recommendationRegistryProvider.getIfAvailable();
+		List<Map<String, Object>> recommendations = rawRecommendations;
+		if (registry != null && !rawRecommendations.isEmpty()) {
+			Map<String, Object> inputContext = new LinkedHashMap<>();
+			inputContext.put("riskLevel", level);
+			inputContext.put("contributingFactors", contributingFactors);
+			activeFlock.ifPresent(f -> {
+				inputContext.put("flockId", f.flockId());
+				inputContext.put("flockAgeDays", f.ageInDays());
+				inputContext.put("flockStage", f.stage().name());
+			});
+			recommendations = registry.registerAdvisoryRecommendations(houseId, inputContext, rawRecommendations);
+		}
 
 		if ("ATTENTION".equalsIgnoreCase(level) || "PRIORITY_CHECK".equalsIgnoreCase(level)) {
 			AlertSeverity severity = "PRIORITY_CHECK".equalsIgnoreCase(level) ? AlertSeverity.CRITICAL

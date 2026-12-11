@@ -7,10 +7,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.example.poultry.audit.domain.AuditActorType;
+import com.example.poultry.audit.domain.AuditOutcome;
+import com.example.poultry.audit.service.AuditPublisher;
+import com.example.poultry.audit.service.AuditPublisher.AuditEventDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
 import com.example.poultry.common.util.UuidV7Generator;
+import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.iot.config.IotProperties;
 import com.example.poultry.iot.domain.CommandAckStatus;
 import com.example.poultry.iot.domain.CommandSourceMode;
@@ -47,18 +52,29 @@ public class DeviceCommandService {
 
 	private final IotProperties iotProperties;
 
+	private final HouseCatalogService houseCatalogService;
+
+	private final AuditPublisher auditPublisher;
+
 	public DeviceCommandService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
-			DeviceCommandRepository deviceCommandRepository, IotProperties iotProperties) {
+			DeviceCommandRepository deviceCommandRepository, IotProperties iotProperties,
+			HouseCatalogService houseCatalogService, AuditPublisher auditPublisher) {
 		this.deviceTokenVerifier = deviceTokenVerifier;
 		this.deviceRepository = deviceRepository;
 		this.deviceCommandRepository = deviceCommandRepository;
 		this.iotProperties = iotProperties;
+		this.houseCatalogService = houseCatalogService;
+		this.auditPublisher = auditPublisher;
 	}
 
 	@Transactional
 	public CommandCreatedResponse createCommand(String deviceIdOrCode, CreateDeviceCommandRequest request,
 			String headerIdempotencyKey, String actorUserId) {
 		if (request.sourceMode() == CommandSourceMode.AUTOMATIC) {
+			this.auditPublisher
+				.recordAudit(new AuditEventDraft(actorUserId, AuditActorType.USER, "DEVICE_COMMAND_BLOCKED", "DEVICE",
+						null, null, Map.of("device", deviceIdOrCode, "sourceMode", "AUTOMATIC"), AuditOutcome.FAILURE,
+						"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved"));
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved");
 		}
@@ -91,6 +107,12 @@ public class DeviceCommandService {
 				request.sourceMode(), effectiveIdempotencyKey, actorUserId, now);
 		this.deviceCommandRepository.save(command);
 
+		this.auditPublisher.recordAudit(new AuditEventDraft(actorUserId, AuditActorType.USER, "DEVICE_COMMAND_CREATED",
+				"DEVICE_COMMAND", command.getId(), null,
+				Map.of("deviceId", device.getId(), "commandType", command.getCommandType().name(), "sourceMode",
+						command.getSourceMode().name(), "desiredState", command.getDesiredState()),
+				AuditOutcome.SUCCESS, null));
+
 		log.info("Created command {} ({}) for device {} by actor {}", command.getId(), command.getCommandType(),
 				device.getId(), actorUserId);
 		return CommandCreatedResponse.from(command);
@@ -102,6 +124,26 @@ public class DeviceCommandService {
 		return PageResponse
 			.from(this.deviceCommandRepository.findByDeviceIdOrderByIssuedAtDesc(device.getId(), pageable)
 				.map(DeviceCommandDetailResponse::from));
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<DeviceCommandDetailResponse> listCommandHistory(String houseId, String deviceIdOrCode,
+			Pageable pageable) {
+		if (deviceIdOrCode != null && !deviceIdOrCode.isBlank()) {
+			return listDeviceCommands(deviceIdOrCode.trim(), pageable);
+		}
+		if (houseId != null && !houseId.isBlank()) {
+			this.houseCatalogService.requireHouseExists(houseId.trim());
+			List<String> deviceIds = this.houseCatalogService.listDeviceIdsByHouseId(houseId.trim());
+			if (deviceIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+			return PageResponse
+				.from(this.deviceCommandRepository.findByDeviceIdInOrderByIssuedAtDesc(deviceIds, pageable)
+					.map(DeviceCommandDetailResponse::from));
+		}
+		return PageResponse.from(this.deviceCommandRepository.findAllByOrderByIssuedAtDesc(pageable)
+			.map(DeviceCommandDetailResponse::from));
 	}
 
 	@Transactional
