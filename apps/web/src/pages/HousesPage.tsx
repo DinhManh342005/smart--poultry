@@ -104,7 +104,7 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
                   <td className="px-4 py-3">
                     <a
                       href={`#/houses/${house.id}`}
-                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                      className="font-semibold text-primary-text underline-offset-4 hover:underline"
                     >
                       {house.code}
                     </a>

@@ -19,12 +19,17 @@
   --ring: #d97a24;
   --primary: #d97a24;
   --primary-foreground: #ffffff;
+  /* chữ nhấn trên nền tint sáng (nav active) — đủ 4.5:1 */
+  --primary-text: #9a4f0f;
+  --icon-sun: #ffb13d;
+  /* nền sáng: đậm hơn #9db8d9 để đạt 3:1 cho control (spec gốc dùng cho dark) */
+  --icon-moon: #6f93bb;
 
   /* ngữ nghĩa nhiệt độ */
   --normal: #0a5c36;
   --attention: #6b4512;
   --critical: #d64545;
-  --cold: #1f8cc9;
+  --cold: #0f6288;
 
   /* brand (logo) — tile/lamp/frame đổi theo theme; màu chính cố định */
   --brand-tile: #e3e9f0;
@@ -50,6 +55,9 @@
   --ring: #ff9d45;
   --primary: #ff9d45;
   --primary-foreground: #221305;
+  --primary-text: #ff9d45;
+  --icon-sun: #ffb13d;
+  --icon-moon: #9db8d9;
 
   --normal: #35d07f;
   --attention: #f5b843;
@@ -75,6 +83,7 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
   --color-normal: var(--normal);
   --color-attention: var(--attention);
   --color-critical: var(--critical);
@@ -467,4 +476,32 @@
 :root[data-motion="reduce"] .cine-draw {
   stroke-dasharray: none;
   stroke-dashoffset: 0;
+}
+
+/* ===== Hiện dần khi cuộn tới (một chiều, không ẩn lại phần đã xem) ===== */
+.reveal-block {
+  transition:
+    opacity 420ms cubic-bezier(0.2, 0, 0, 1),
+    transform 420ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reveal-block:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+:root[data-motion="reduce"] .reveal-block,
+:root[data-motion="reduce"] .reveal-block:not(.is-revealed) {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-block,
+  .reveal-block:not(.is-revealed) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

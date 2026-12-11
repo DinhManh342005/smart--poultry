@@ -71,7 +71,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       <div className="space-y-4">
         <a
           href="#/houses"
-          className="inline-block text-sm text-primary underline-offset-4 hover:underline"
+          className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
         >
           ← Quay lại danh sách chuồng
         </a>
@@ -88,7 +88,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
     <div className="space-y-6">
       <a
         href="#/houses"
-        className="inline-block text-sm text-primary underline-offset-4 hover:underline"
+        className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
       >
         ← Quay lại danh sách chuồng
       </a>

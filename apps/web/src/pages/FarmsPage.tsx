@@ -146,7 +146,7 @@ export function FarmsPage() {
                   <td className="px-4 py-3">
                     <a
                       href={`#/houses?farmId=${encodeURIComponent(farm.id)}`}
-                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                      className="font-semibold text-primary-text underline-offset-4 hover:underline"
                     >
                       {farm.code}
                     </a>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   AlertTriangle,
   Bird,
@@ -19,6 +20,8 @@ import { formatVn, minutesSince } from "../api/dashboard";
 import { useDashboard } from "../hooks/useDashboard";
 import { cn } from "../lib/utils";
 import { TEMP_LEVEL_LABELS, type TempLevel } from "../lib/temperature";
+import { buildSmoothPath, pickLabelIndices, seriesSpanHours, takeWindow } from "../lib/chart";
+import { useReveal } from "../lib/useReveal";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -61,8 +64,21 @@ export function DashboardPage() {
           <AiJobsCard model={model} />
         </div>
       </div>
-      <MetricGrid model={model} />
-      <TempChartCard model={model} />
+      <Reveal>
+        <MetricGrid model={model} />
+      </Reveal>
+      <Reveal>
+        <TempChartCard model={model} />
+      </Reveal>
+    </div>
+  );
+}
+
+function Reveal({ children }: { children: ReactNode }) {
+  const ref = useReveal<HTMLDivElement>();
+  return (
+    <div ref={ref} className="reveal-block">
+      {children}
     </div>
   );
 }
@@ -178,7 +194,7 @@ function AlertStrip({ alerts, houses }: { alerts: AlertItem[]; houses: HouseStat
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
       <span className="font-semibold">{first.houseCode}</span>
       <span>{first.title}</span>
-      <span className="text-xs opacity-80">
+      <span className="text-xs">
         {first.minutesAgo <= 1 ? "Vừa xảy ra" : `${first.minutesAgo} phút trước`}
         {rest.length > 0 ? ` · và ${rest.length} cảnh báo khác` : ""}
       </span>
@@ -359,7 +375,7 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
       </CardHeader>
       <CardContent className="space-y-2">
         {model.aiJobs.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+          <div className="px-1 py-2 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa có lượt phân tích nào</p>
             <p className="mt-1 text-xs leading-relaxed">
               Job phân tích ảnh/camera của AI service sẽ xuất hiện ở đây kèm mô hình và trạng thái.
@@ -432,48 +448,90 @@ function MetricGrid({ model }: { model: DashboardModel }) {
 function TempChartCard({ model }: { model: DashboardModel }) {
   const withData = model.seriesSets.filter((set) => set.sampleCount > 0);
   const [selectedId, setSelectedId] = useState<string | null>(withData[0]?.houseId ?? null);
+  const [hours, setHours] = useState(0);
   const selected =
     withData.find((set) => set.houseId === selectedId) ??
     withData[0] ??
     model.seriesSets[0] ??
     null;
+  const spanHours = selected ? seriesSpanHours(selected.points).spanHours : 0;
+  const allHours = Math.max(3, Math.round(spanHours));
+  const rangeHours = hours === 0 ? allHours : Math.min(hours, allHours);
 
   return (
     <Card>
       <CardHeader className="flex-wrap items-center justify-between gap-2">
         <div>
-          <CardTitle>Nhiệt độ chuồng — 24 giờ</CardTitle>
+          <CardTitle>Nhiệt độ chuồng — {rangeHours} giờ</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
             {selected ? <SeriesCaption set={selected} /> : "Chưa có nguồn dữ liệu lịch sử"}
           </p>
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Chọn chuồng để xem biểu đồ">
-          {model.seriesSets.map((set) => {
-            const active = selected?.houseId === set.houseId;
-            return (
-              <button
-                key={set.houseId}
-                type="button"
-                onClick={() => setSelectedId(set.houseId)}
-                aria-pressed={active}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200",
-                  active
-                    ? "border-primary/50 bg-primary/15 text-primary"
-                    : "border-border text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {set.houseCode}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Chọn chuồng để xem biểu đồ">
+            {model.seriesSets.map((set) => {
+              const active = selected?.houseId === set.houseId;
+              return (
+                <button
+                  key={set.houseId}
+                  type="button"
+                  onClick={() => setSelectedId(set.houseId)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200",
+                    active
+                      ? "border-primary/50 bg-primary/15 text-primary-text"
+                      : "border-border text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {set.houseCode}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            className="flex items-center gap-1 rounded-full border border-border p-0.5"
+            role="group"
+            aria-label="Khoảng thời gian hiển thị"
+          >
+            {[
+              { value: 0, label: "Tất cả" },
+              { value: 12, label: "12 giờ" },
+              { value: 6, label: "6 giờ" },
+            ].map((option) => {
+              const disabled = option.value > spanHours && option.value !== 0;
+              const active = hours === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setHours(option.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
+                    active
+                      ? "bg-primary/15 text-primary-text"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
         {selected && selected.points.length >= 2 ? (
-          <TempChart key={selected.houseId} series={selected.points} />
+          <TempChart
+            key={selected.houseId}
+            series={selected.points}
+            hours={rangeHours}
+            onHoursChange={setHours}
+          />
         ) : (
-          <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
+          <div className="px-2 py-10 text-center text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa đủ dữ liệu để vẽ biểu đồ</p>
             <p className="mt-1 text-xs">
               {selected?.houseCode ?? "Chuồng này"} mới có {selected?.sampleCount ?? 0} điểm trong
@@ -490,6 +548,7 @@ function TempChartCard({ model }: { model: DashboardModel }) {
             <span className="h-0 w-4 border-t border-dashed border-muted-foreground" aria-hidden />
             Nét đứt = ngưỡng chú ý 27°C
           </span>
+          <span className="ml-auto hidden sm:inline">Lăn chuột trên biểu đồ để đổi khung giờ</span>
         </div>
       </CardContent>
     </Card>
@@ -503,103 +562,177 @@ function SeriesCaption({ set }: { set: SeriesSet }) {
   return (
     <>
       {set.houseCode} · đỉnh {formatVn(max)}°C / đáy {formatVn(min)}°C · {set.sampleCount} điểm thật
-      từ <span className="font-mono text-[11px]">/reports/houses/…/environment</span>
+      từ <span className="font-mono text-xs">/reports/houses/…/environment</span>
     </>
   );
 }
 
-function TempChart({ series }: { series: ChartPoint[] }) {
-  const width = 560;
-  const height = 200;
-  const padX = 30;
-  const padTop = 12;
-  const padBottom = 26;
+function TempChart({
+  series,
+  hours,
+  onHoursChange,
+}: {
+  series: ChartPoint[];
+  hours: number;
+  onHoursChange: (hours: number) => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(560);
+  const { points, stepHours, spanHours } = takeWindow(series, hours);
   const threshold = 27;
 
-  const temps = series.map((point) => point.temp);
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width ?? 0;
+      if (next > 0) setWidth(Math.round(next));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const factor = event.deltaY > 0 ? -1 : 1;
+      const step = Math.max(1, Math.round(stepHours || 1));
+      const next = Math.min(Math.round(spanHours), Math.max(3, hours + factor * step));
+      if (next !== hours) onHoursChange(next);
+    };
+
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [hours, spanHours, stepHours, onHoursChange]);
+
+  const height = width < 520 ? 210 : 250;
+  const padLeft = 34;
+  const padRight = 48;
+  const padTop = 16;
+  const padBottom = 30;
+  const baseline = height - padBottom;
+  const plotWidth = Math.max(60, width - padLeft - padRight);
+
+  const temps = points.map((point) => point.temp);
   const rawMin = Math.min(...temps, threshold);
   const rawMax = Math.max(...temps, threshold);
   const minTemp = Math.floor(rawMin - 1);
   const maxTemp = Math.ceil(rawMax + 1);
   const span = Math.max(1, maxTemp - minTemp);
 
-  const x = (index: number) => padX + (index / (series.length - 1)) * (width - padX * 2);
-  const y = (temp: number) => padTop + ((maxTemp - temp) / span) * (height - padTop - padBottom);
+  const x = (index: number) => padLeft + (index / Math.max(1, points.length - 1)) * plotWidth;
+  const y = (temp: number) => padTop + ((maxTemp - temp) / span) * (baseline - padTop);
 
-  const linePoints = series.map((point, index) => `${x(index)},${y(point.temp)}`).join(" ");
-  const areaPoints = `${x(0)},${height - padBottom} ${linePoints} ${x(series.length - 1)},${height - padBottom}`;
+  const coords = points.map((point, index) => ({ x: x(index), y: y(point.temp) }));
+  const linePath = buildSmoothPath(coords);
+  const areaPath = `${linePath} L ${coords[coords.length - 1]!.x} ${baseline} L ${coords[0]!.x} ${baseline} Z`;
   const gridValues = [minTemp, threshold, maxTemp].filter(
     (value, index, list) => list.indexOf(value) === index,
   );
+  const lastX = x(points.length - 1);
+  const labelIndices = pickLabelIndices(points.length, x, {
+    minGap: 78,
+    endPadding: 62,
+    endX: lastX,
+  });
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full"
-      role="img"
-      aria-label={`Biểu đồ nhiệt độ 24 giờ, từ ${formatVn(rawMin)} đến ${formatVn(rawMax)} độ C`}
-    >
-      {gridValues.map((temp) => (
-        <g key={temp}>
-          <line
-            x1={padX}
-            x2={width - padX}
-            y1={y(temp)}
-            y2={y(temp)}
-            stroke="var(--border)"
-            strokeWidth={1}
-            strokeDasharray={temp === threshold ? "4 4" : undefined}
-          />
-          <text x={width - padX + 6} y={y(temp) + 3} fill="var(--muted-foreground)" fontSize={10}>
-            {temp}°
-          </text>
-        </g>
-      ))}
-      <polygon points={areaPoints} className="cine-area" fill="var(--primary)" opacity={0.08} />
-      <polyline
-        points={linePoints}
-        pathLength={1}
-        className="cine-draw"
-        fill="none"
-        stroke="var(--primary)"
-        strokeWidth={2}
-        strokeLinejoin="round"
-      />
-      {series.map((point, index) => (
-        <circle
-          key={`${point.time}-${index}`}
-          cx={x(index)}
-          cy={y(point.temp)}
-          r={2.5}
-          fill="var(--primary)"
+    <div ref={wrapRef} className="relative">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        width={width}
+        height={height}
+        className="block max-w-full select-none"
+        role="img"
+        aria-label={`Biểu đồ nhiệt độ ${hours} giờ, từ ${formatVn(rawMin)} đến ${formatVn(rawMax)} độ C`}
+      >
+        {gridValues.map((temp) => (
+          <g key={temp}>
+            <line
+              x1={padLeft}
+              x2={width - padRight}
+              y1={y(temp)}
+              y2={y(temp)}
+              stroke="var(--border)"
+              strokeWidth={1}
+              strokeDasharray={temp === threshold ? "4 4" : undefined}
+            />
+            <text
+              x={width - padRight + 8}
+              y={y(temp) + 4}
+              fill="var(--muted-foreground)"
+              fontSize={11}
+            >
+              {temp}°
+            </text>
+          </g>
+        ))}
+
+        {/* vạch dọc ngăn từng khung thời gian */}
+        {points.map((point, index) =>
+          index === 0 ? null : (
+            <line
+              key={`tick-${point.time}-${index}`}
+              x1={x(index)}
+              x2={x(index)}
+              y1={padTop}
+              y2={baseline}
+              stroke="var(--border)"
+              strokeWidth={1}
+              strokeDasharray="2 5"
+              opacity={0.55}
+            />
+          ),
+        )}
+
+        <path d={areaPath} className="cine-area" fill="var(--primary)" opacity={0.08} />
+        <path
+          d={linePath}
+          pathLength={1}
+          className="cine-draw"
+          fill="none"
+          stroke="var(--primary)"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-      ))}
-      {series.map((point, index) =>
-        index % Math.max(1, Math.floor(series.length / 6)) === 0 &&
-        index !== series.length - 1 &&
-        x(index) < width - padX - 34 ? (
+        {coords.map((point, index) => (
+          <circle
+            key={`dot-${points[index]!.time}-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r={2.5}
+            fill="var(--primary)"
+          />
+        ))}
+
+        {labelIndices.map((index) => (
           <text
-            key={`label-${point.time}-${index}`}
+            key={`label-${points[index]!.time}-${index}`}
             x={x(index)}
-            y={height - 8}
+            y={height - 9}
             textAnchor="middle"
             fill="var(--muted-foreground)"
-            fontSize={10}
+            fontSize={11}
           >
-            {point.time}
+            {points[index]!.time}
           </text>
-        ) : null,
-      )}
-      <text
-        x={x(series.length - 1)}
-        y={height - 8}
-        textAnchor="end"
-        fill="var(--muted-foreground)"
-        fontSize={10}
-      >
-        {series[series.length - 1]?.time}
-      </text>
-    </svg>
+        ))}
+        <text
+          x={lastX}
+          y={height - 9}
+          textAnchor="end"
+          fill="var(--muted-foreground)"
+          fontSize={11}
+        >
+          {points[points.length - 1]?.time}
+        </text>
+      </svg>
+    </div>
   );
 }
 
