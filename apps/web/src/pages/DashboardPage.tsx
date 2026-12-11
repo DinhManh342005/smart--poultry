@@ -22,6 +22,14 @@ import { cn } from "../lib/utils";
 import { TEMP_LEVEL_LABELS, type TempLevel } from "../lib/temperature";
 import { buildSmoothPath, pickLabelIndices, seriesSpanHours, takeWindow } from "../lib/chart";
 import { useReveal } from "../lib/useReveal";
+import { useInViewOnce } from "../lib/useInViewOnce";
+import {
+  formatMetricNumber,
+  metricDecimals,
+  parseMetricNumber,
+  useCountUp,
+} from "../lib/useCountUp";
+import { useMotionPreference } from "../lib/motion";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -422,31 +430,46 @@ function MetricGrid({ model }: { model: DashboardModel }) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {metrics.map((metric) => (
         <Reveal key={metric.key} className="h-full">
-          <Card className="h-full">
-            <CardContent className="pt-4">
-              <div className="text-xs font-medium text-muted-foreground">{metric.label}</div>
-              <div className="mt-1 flex items-baseline gap-1">
-                <span
-                  className={cn(
-                    "font-mono text-2xl font-semibold tabular",
-                    metric.tone === "critical"
-                      ? "text-critical"
-                      : metric.tone === "attention"
-                        ? "text-attention"
-                        : "text-foreground",
-                  )}
-                >
-                  {metric.value}
-                </span>
-                {metric.unit ? (
-                  <span className="text-sm text-muted-foreground">{metric.unit}</span>
-                ) : null}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">{metric.note}</div>
-            </CardContent>
-          </Card>
+          <MetricCard metric={metric} />
         </Reveal>
       ))}
+    </div>
+  );
+}
+
+function MetricCard({ metric }: { metric: DashboardModel["metrics"][number] & { key: string } }) {
+  const [ref, inView] = useInViewOnce<HTMLDivElement>(0.5);
+  const target = parseMetricNumber(String(metric.value));
+  const decimals = metricDecimals(String(metric.value));
+  const counted = useCountUp(target, inView);
+  const display =
+    target === null || counted === null ? metric.value : formatMetricNumber(counted, decimals);
+
+  return (
+    <div ref={ref} className="h-full">
+      <Card className="h-full">
+        <CardContent className="pt-4">
+          <div className="text-xs font-medium text-muted-foreground">{metric.label}</div>
+          <div className="mt-1 flex items-baseline gap-1">
+            <span
+              className={cn(
+                "font-mono text-2xl font-semibold tabular",
+                metric.tone === "critical"
+                  ? "text-critical"
+                  : metric.tone === "attention"
+                    ? "text-attention"
+                    : "text-foreground",
+              )}
+            >
+              {display}
+            </span>
+            {metric.unit ? (
+              <span className="text-sm text-muted-foreground">{metric.unit}</span>
+            ) : null}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">{metric.note}</div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -455,6 +478,8 @@ function TempChartCard({ model }: { model: DashboardModel }) {
   const withData = model.seriesSets.filter((set) => set.sampleCount > 0);
   const [selectedId, setSelectedId] = useState<string | null>(withData[0]?.houseId ?? null);
   const [hours, setHours] = useState(0);
+  const [chartRef, chartInView] = useInViewOnce<HTMLDivElement>(0.5);
+  const { reduced } = useMotionPreference();
   const selected =
     withData.find((set) => set.houseId === selectedId) ??
     withData[0] ??
@@ -530,12 +555,15 @@ function TempChartCard({ model }: { model: DashboardModel }) {
       </CardHeader>
       <CardContent>
         {selected && selected.points.length >= 2 ? (
-          <TempChart
-            key={selected.houseId}
-            series={selected.points}
-            hours={rangeHours}
-            onHoursChange={setHours}
-          />
+          <div ref={chartRef}>
+            <TempChart
+              key={selected.houseId}
+              series={selected.points}
+              hours={rangeHours}
+              onHoursChange={setHours}
+              animate={chartInView && !reduced}
+            />
+          </div>
         ) : (
           <div className="px-2 py-10 text-center text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa đủ dữ liệu để vẽ biểu đồ</p>
@@ -577,10 +605,12 @@ function TempChart({
   series,
   hours,
   onHoursChange,
+  animate,
 }: {
   series: ChartPoint[];
   hours: number;
   onHoursChange: (hours: number) => void;
+  animate: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(560);
@@ -695,11 +725,17 @@ function TempChart({
           ),
         )}
 
-        <path d={areaPath} className="cine-area" fill="var(--primary)" opacity={0.08} />
+        <path
+          d={areaPath}
+          className="cine-area"
+          fill="var(--primary)"
+          opacity={0.08}
+        />
         <path
           d={linePath}
           pathLength={1}
           className="cine-draw"
+          data-animate={animate}
           fill="none"
           stroke="var(--primary)"
           strokeWidth={2}

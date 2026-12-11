@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Accessibility,
   BellRing,
@@ -8,9 +9,11 @@ import {
   LogOut,
   MapPinned,
   Moon,
+  Settings,
   Sparkles,
   Sun,
   Warehouse,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ROLE_LABELS } from "../api/labels";
@@ -87,6 +90,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const route = useHashRoute();
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   const handleLogout = () => {
     logout();
@@ -96,7 +101,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background">
       {/* Sidebar (desktop) */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border p-4">
           <Logo className="h-9 w-9" />
           <div className="leading-tight">
@@ -181,30 +186,35 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
           {/* brand (mobile only) */}
-          <span className="flex items-center gap-2 md:hidden">
+          <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
             <Logo className="h-8 w-8" />
             <span className="text-sm font-bold">Đức Hoà</span>
           </span>
 
-          <h1 className="text-xl font-bold tracking-tight text-foreground">{pageTitle(route)}</h1>
+          <h1 className="truncate whitespace-nowrap text-xl font-bold tracking-tight text-foreground">
+            {pageTitle(route)}
+          </h1>
 
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden items-center gap-1.5 rounded-full bg-normal/15 px-2 py-0.5 text-xs font-medium text-normal sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
               Đang trực tiếp
             </span>
-            <MotionToggle />
+            <div className="hidden items-center gap-3 md:flex">
+              <MotionToggle />
+              <ThemeButton theme={theme} onClick={toggle} />
+            </div>
             <Button
               variant="ghost"
               size="icon"
-              onClick={toggle}
-              aria-label={theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+              className="md:hidden"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Mở cài đặt giao diện"
+              aria-haspopup="dialog"
+              aria-controls="settings-sheet"
+              aria-expanded={settingsOpen}
             >
-              {theme === "dark" ? (
-                <Moon className="h-4 w-4 text-[color:var(--icon-moon)]" aria-hidden />
-              ) : (
-                <Sun className="h-4 w-4 text-[color:var(--icon-sun)]" aria-hidden />
-              )}
+              <Settings className="h-4 w-4" aria-hidden />
             </Button>
           </div>
         </header>
@@ -237,6 +247,196 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
 
         <main className="flex-1 p-4 md:p-6">{children}</main>
+      </div>
+
+      <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
+    </div>
+  );
+}
+
+/** Nút sáng/tối: icon tô mềm để dễ đọc trên cả hai theme. */
+function ThemeButton({ theme, onClick }: { theme: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="theme-toggle"
+      onClick={onClick}
+      aria-label={theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+    >
+      {theme === "dark" ? (
+        <Moon className="h-4 w-4 text-[color:var(--icon-moon)]" aria-hidden />
+      ) : (
+        <Sun className="h-4 w-4 text-[color:var(--icon-sun)]" aria-hidden />
+      )}
+    </Button>
+  );
+}
+
+/**
+ * Bảng cài đặt trên điện thoại: gom chế độ sáng/tối, giảm chuyển động và đăng xuất
+ * về một chỗ thay vì nhồi ba nút lên header hẹp.
+ */
+function SettingsSheet({
+  open,
+  onClose,
+  onLogout,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onLogout: () => void;
+}) {
+  const { theme, toggle } = useTheme();
+  const { reduced, toggle: toggleMotion } = useMotionPreference();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  // Focus + khoá cuộn chỉ phụ thuộc `open`; đổi theme không được kéo focus về nút X.
+  useEffect(() => {
+    if (!open) return;
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const panel = panelRef.current;
+    const firstControl =
+      panel?.querySelector<HTMLElement>('button[aria-pressed="true"]') ??
+      panel?.querySelector<HTMLElement>("button");
+    firstControl?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      restoreFocusRef.current?.focus();
+    };
+  }, [open]);
+
+  // Esc đóng, Tab kẹp trong panel.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !panel.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      id="settings-sheet"
+      className="fixed inset-0 z-50 md:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cài đặt giao diện"
+    >
+      <div
+        className="absolute inset-0 bg-black/45"
+        aria-hidden="true"
+        onClick={onClose}
+        role="presentation"
+      />
+      <div
+        ref={panelRef}
+        className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-border bg-card p-4 pb-6 shadow-2xl"
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden />
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-bold text-foreground">Cài đặt giao diện</h2>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Đóng cài đặt">
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+            <span className="text-sm font-medium">Chế độ hiển thị</span>
+            <div
+              role="group"
+              aria-label="Chế độ hiển thị"
+              className="flex rounded-md bg-secondary p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={theme === "light"}
+                onClick={() => theme !== "light" && toggle()}
+                className={cn(
+                  "rounded px-3 py-1 text-sm font-medium",
+                  theme === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                Sáng
+              </button>
+              <button
+                type="button"
+                aria-pressed={theme === "dark"}
+                onClick={() => theme !== "dark" && toggle()}
+                className={cn(
+                  "rounded px-3 py-1 text-sm font-medium",
+                  theme === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                Tối
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={reduced}
+            onClick={toggleMotion}
+            className="flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left"
+          >
+            <span className="text-sm font-medium">Giảm chuyển động</span>
+            <span
+              className={cn(
+                "inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200",
+                reduced ? "bg-primary" : "bg-border",
+              )}
+              aria-hidden
+            >
+              <span
+                className={cn(
+                  "h-5 w-5 rounded-full bg-card shadow transition-transform duration-200",
+                  reduced ? "translate-x-5" : "translate-x-0",
+                )}
+              />
+            </span>
+          </button>
+
+          <Button variant="outline" size="default" className="w-full" onClick={onLogout}>
+            <LogOut className="h-4 w-4" aria-hidden />
+            Đăng xuất
+          </Button>
+        </div>
       </div>
     </div>
   );

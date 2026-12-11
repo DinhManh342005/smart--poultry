@@ -25,6 +25,8 @@
   --icon-sun: #a8620a;
   /* nền sáng: đậm hơn #9db8d9 để đạt 3:1 cho control (spec gốc dùng cho dark) */
   --icon-moon: #6f93bb;
+  /* tô mềm bên trong icon nút sáng/tối (đổi sang 1 nếu muốn bản đặc) */
+  --icon-fill-opacity: 0.2;
 
   /* ngữ nghĩa nhiệt độ */
   --normal: #0a5c36;
@@ -59,6 +61,7 @@
   --primary-text: #ff9d45;
   --icon-sun: #ffb13d;
   --icon-moon: #9db8d9;
+  --icon-fill-opacity: 0.16;
 
   --normal: #35d07f;
   --attention: #f5b843;
@@ -345,6 +348,16 @@
   stroke-dashoffset: 0;
 }
 
+/* Chart chưa vào khung: giấu nét để lúc đạt ≥50% mới vẽ, tránh giật từ nét đầy. */
+@media (prefers-reduced-motion: no-preference) {
+  .cine-draw[data-animate="false"] {
+    stroke-dashoffset: 1;
+  }
+  .cine-draw[data-animate="true"] {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .cine-page > * {
     animation: cine-up 200ms cubic-bezier(0.2, 0, 0, 1) both;
@@ -397,8 +410,7 @@
     pointer-events: none;
   }
 
-  .cine-draw {
-    stroke-dashoffset: 1;
+  .cine-draw[data-animate="true"] {
     animation: cine-draw 500ms 100ms cubic-bezier(0.2, 0, 0, 1) forwards;
   }
   .cine-area {
@@ -503,4 +515,10 @@
     transform: none;
     will-change: auto;
   }
+}
+
+/* Nút sáng/tối: tô mềm lòng icon để dễ đọc, đổi --icon-fill-opacity = 1 để thành bản đặc. */
+.theme-toggle svg {
+  fill: currentColor;
+  fill-opacity: var(--icon-fill-opacity, 0.16);
 }
