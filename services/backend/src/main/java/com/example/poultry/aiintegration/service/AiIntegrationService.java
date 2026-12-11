@@ -3,6 +3,7 @@ package com.example.poultry.aiintegration.service;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -179,7 +180,7 @@ public class AiIntegrationService {
 		String baselineMethod = resultNode.path("baseline_method").asText(null);
 		String modelName = root.path("model_name").asText();
 		String modelVersion = root.path("model_version").asText();
-		Instant generatedAt = Instant.parse(root.path("generated_at").asText());
+		Instant generatedAt = parseIsoInstant(root.path("generated_at").asText());
 		List<Map<String, Object>> warnings = convertJsonArrayToCamelMaps(root.path("warnings"));
 
 		if (!flags.isEmpty() || anomalyScore >= 0.7) {
@@ -238,7 +239,7 @@ public class AiIntegrationService {
 			throw new BusinessException(ErrorCode.AI_RESPONSE_INVALID, "AI Service returned zero forecast points");
 		}
 		Map<String, Object> lastForecast = forecasts.get(forecasts.size() - 1);
-		Instant targetTime = Instant.parse(String.valueOf(lastForecast.get("targetTime")));
+		Instant targetTime = parseIsoInstant(String.valueOf(lastForecast.get("targetTime")));
 		int horizonSeconds = ((Number) lastForecast.get("horizonSeconds")).intValue();
 		double forecastedValue = ((Number) lastForecast.get("value")).doubleValue();
 		Double uncertainty = lastForecast.get("uncertainty") instanceof Number n ? n.doubleValue() : null;
@@ -246,7 +247,7 @@ public class AiIntegrationService {
 		Map<String, Object> baselineComparison = convertJsonObjectToCamelMap(resultNode.path("baseline_comparison"));
 		String modelName = root.path("model_name").asText();
 		String modelVersion = root.path("model_version").asText();
-		Instant generatedAt = Instant.parse(root.path("generated_at").asText());
+		Instant generatedAt = parseIsoInstant(root.path("generated_at").asText());
 		List<Map<String, Object>> warnings = convertJsonArrayToCamelMaps(root.path("warnings"));
 
 		maybeTriggerForecastAlert(houseId, request.metric(), BigDecimal.valueOf(forecastedValue), targetTime, modelName,
@@ -316,7 +317,7 @@ public class AiIntegrationService {
 		String ruleVersion = resultNode.path("rule_version").asText(null);
 		String modelName = root.path("model_name").asText();
 		String modelVersion = root.path("model_version").asText();
-		Instant generatedAt = Instant.parse(root.path("generated_at").asText());
+		Instant generatedAt = parseIsoInstant(root.path("generated_at").asText());
 		List<Map<String, Object>> warnings = convertJsonArrayToCamelMaps(root.path("warnings"));
 
 		RecommendationRegistry registry = this.recommendationRegistryProvider.getIfAvailable();
@@ -366,7 +367,11 @@ public class AiIntegrationService {
 			payload.put("job_id", jobId);
 			payload.put("media_url", resolveMediaUrlForAi(media));
 			if (parameters != null) {
-				copyOptionalVisionParameter(parameters, "samplingPolicy", "sampling_policy", payload);
+				Object rawSampling = parameters.containsKey("samplingPolicy") ? parameters.get("samplingPolicy")
+						: parameters.get("sampling_policy");
+				if (rawSampling instanceof Map<?, ?> samplingMap) {
+					payload.put("sampling_policy", convertMapToSnakeCase(samplingMap));
+				}
 				copyOptionalVisionParameter(parameters, "confidenceThreshold", "confidence_threshold", payload);
 				copyOptionalVisionParameter(parameters, "maxFramesPerVideo", "max_frames_per_video", payload);
 				copyOptionalVisionParameter(parameters, "saveAnnotated", "save_annotated", payload);
@@ -573,16 +578,39 @@ public class AiIntegrationService {
 		});
 	}
 
+	private Instant parseIsoInstant(String raw) {
+		return OffsetDateTime.parse(raw).toInstant();
+	}
+
 	private List<Map<String, Object>> convertMapsToSnakeCase(List<Map<String, Object>> input) {
 		List<Map<String, Object>> out = new ArrayList<>(input.size());
 		for (Map<String, Object> map : input) {
-			Map<String, Object> converted = new LinkedHashMap<>();
-			for (Map.Entry<String, Object> e : map.entrySet()) {
-				converted.put(camelToSnake(e.getKey()), e.getValue());
-			}
-			out.add(converted);
+			out.add(convertMapToSnakeCase(map));
 		}
 		return out;
+	}
+
+	private Map<String, Object> convertMapToSnakeCase(Map<?, ?> map) {
+		Map<String, Object> converted = new LinkedHashMap<>();
+		for (Map.Entry<?, ?> e : map.entrySet()) {
+			String snakeKey = camelToSnake(String.valueOf(e.getKey()));
+			converted.put(snakeKey, convertValueToSnakeCase(e.getValue()));
+		}
+		return converted;
+	}
+
+	private Object convertValueToSnakeCase(Object value) {
+		if (value instanceof Map<?, ?> nestedMap) {
+			return convertMapToSnakeCase(nestedMap);
+		}
+		if (value instanceof List<?> nestedList) {
+			List<Object> convertedList = new ArrayList<>(nestedList.size());
+			for (Object item : nestedList) {
+				convertedList.add(convertValueToSnakeCase(item));
+			}
+			return convertedList;
+		}
+		return value;
 	}
 
 	private String snakeToCamel(String key) {

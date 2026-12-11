@@ -1,6 +1,7 @@
 package com.example.poultry.control.service;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -365,7 +366,7 @@ public class ControlService implements RecommendationRegistry {
 		Object validUntilObj = entity.getDecision().get("validUntil");
 		if (validUntilObj != null) {
 			try {
-				Instant validUntil = Instant.parse(String.valueOf(validUntilObj));
+				Instant validUntil = OffsetDateTime.parse(String.valueOf(validUntilObj)).toInstant();
 				if (now.isAfter(validUntil)) {
 					entity.markExpired(now);
 					this.decisionRepository.save(entity);

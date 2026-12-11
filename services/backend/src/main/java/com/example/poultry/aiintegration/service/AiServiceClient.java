@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -52,13 +53,15 @@ public class AiServiceClient {
 		String effectiveBase = resolveBaseUrl();
 		String url = effectiveBase + internalPath;
 		try {
-			String rawBody = this.restClient.post()
+			RestClient.RequestBodySpec requestSpec = this.restClient.post()
 				.uri(url)
 				.contentType(MediaType.APPLICATION_JSON)
-				.accept(MediaType.APPLICATION_JSON)
-				.body(snakeCasePayload)
-				.retrieve()
-				.body(String.class);
+				.accept(MediaType.APPLICATION_JSON);
+			String requestId = MDC.get("requestId");
+			if (requestId != null && !requestId.isBlank()) {
+				requestSpec = requestSpec.header("X-Request-ID", requestId);
+			}
+			String rawBody = requestSpec.body(snakeCasePayload).retrieve().body(String.class);
 
 			if (rawBody == null || rawBody.isBlank()) {
 				throw new BusinessException(ErrorCode.AI_RESPONSE_INVALID, "AI Service returned an empty response");

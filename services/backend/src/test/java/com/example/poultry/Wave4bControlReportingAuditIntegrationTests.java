@@ -73,8 +73,8 @@ class Wave4bControlReportingAuditIntegrationTests {
 		mockAiServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		mockAiServer.createContext("/internal/v1/risk/evaluate", exchange -> {
 			JsonNode req = STATIC_MAPPER.readTree(exchange.getRequestBody());
-			String now = Instant.now().toString();
-			String validUntil = Instant.now().plus(20, ChronoUnit.MINUTES).toString();
+			String now = Instant.now().toString().replace("Z", "+00:00");
+			String validUntil = Instant.now().plus(20, ChronoUnit.MINUTES).toString().replace("Z", "+00:00");
 			Map<String, Object> body = Map.of("request_id", UUID.randomUUID().toString(), "task_type", "RISK",
 					"model_name", "risk_rule_aggregator", "model_version", "1.0.0", "generated_at", now,
 					"result_schema_version", "1.0", "warnings", List.of(), "result",
@@ -313,6 +313,19 @@ class Wave4bControlReportingAuditIntegrationTests {
 		String auditsRaw = auditsRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
 		assertThat(auditsRaw).contains("CONTROL_MODE_CHANGE_BLOCKED", "CONTROL_POLICY_UPSERTED", "CONTROL_MODE_UPDATED",
 				"DEVICE_COMMAND_CREATED", "RECOMMENDATION_ACCEPTED", "RECOMMENDATION_REJECTED");
+
+		// 5. GlobalExceptionHandler returns 400/404 instead of 500 on bad query param or
+		// unknown path
+		this.mockMvc
+			.perform(get("/api/v1/alerts").param("status", "INVALID_STATUS")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+		this.mockMvc
+			.perform(get("/api/v1/non-existent-endpoint").header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
 	}
 
 	private static void sendJson(HttpExchange exchange, int status, Object payload) throws IOException {

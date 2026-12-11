@@ -63,6 +63,8 @@ Failure:
 | GET | `/houses/{houseId}` | House detail |
 | PATCH | `/houses/{houseId}` | Update house |
 | GET | `/houses/{houseId}/overview` | House summary |
+| GET | `/houses/{houseId}/thresholds` | List house metric thresholds |
+| PUT | `/houses/{houseId}/thresholds` | Configure house metric thresholds |
 
 ### Flock
 | Method | Path | Purpose |
@@ -97,6 +99,7 @@ Failure:
 | GET | `/devices` | List devices |
 | POST | `/devices` | Register device |
 | GET | `/devices/{deviceId}` | Device detail/status |
+| PATCH | `/devices/{deviceId}` | Update device metadata/status |
 
 ### Media / AI
 | Method | Path | Purpose |
@@ -249,7 +252,7 @@ Response data: danh sách/chi tiết user; status lock/unlock.
 
 ### Farm / House
 
-**GET /farms** — params: page, size, sort, name, status.
+**GET /farms** — params: page, size, name, status (mặc định sắp xếp `createdAt DESC`).
 Response data: `{ content: [...], totalElements, totalPages, page, size }`.
 Item farm: `{ id, code, name, address, status, createdAt, updatedAt }`.
 
@@ -352,8 +355,8 @@ Request (một đợt có thể chứa nhiều readings):
   "measuredAt": "2026-12-01T10:15:00Z",
   "sourceType": "SIMULATED",
   "readings": [
-    { "metric": "TEMPERATURE", "value": 29.4, "unit": "Cel" },
-    { "metric": "HUMIDITY", "value": 68.0, "unit": "%" }
+    { "metric": "TEMPERATURE", "value": 29.4, "unit": "CEL" },
+    { "metric": "HUMIDITY", "value": 68.0, "unit": "PERCENT" }
   ]
 }
 ```
