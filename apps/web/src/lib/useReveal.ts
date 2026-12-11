@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const BAND = 220;
+const BAND = 360;
 
 /**
  * Reveal theo con lăn: khối trượt lên khỏi mép dưới thì hiện dần, và mờ dần

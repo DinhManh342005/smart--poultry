@@ -487,7 +487,7 @@
 
 .reveal-block {
   opacity: var(--reveal-p, 1);
-  transform: translateY(calc((1 - var(--reveal-p, 1)) * 18px));
+  transform: translateY(calc((1 - var(--reveal-p, 1)) * 22px));
   will-change: opacity, transform;
 }
 

@@ -57,18 +57,20 @@ export function DashboardPage() {
       {source === "demo" ? <DemoBanner /> : null}
       <SummaryBar model={model} refreshing={refreshing} onRefresh={refresh} />
       <AlertStrip alerts={model.alerts} houses={model.houses} />
-      <Reveal>
-        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <Reveal className="min-w-0">
           <FarmMap houses={model.houses} />
-          <div className="grid content-start gap-4">
+        </Reveal>
+        <div className="grid content-start gap-4">
+          <Reveal>
             <RiskCard model={model} />
+          </Reveal>
+          <Reveal>
             <AiJobsCard model={model} />
-          </div>
+          </Reveal>
         </div>
-      </Reveal>
-      <Reveal>
-        <MetricGrid model={model} />
-      </Reveal>
+      </div>
+      <MetricGrid model={model} />
       <Reveal>
         <TempChartCard model={model} />
       </Reveal>
@@ -76,10 +78,10 @@ export function DashboardPage() {
   );
 }
 
-function Reveal({ children }: { children: ReactNode }) {
+function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useReveal<HTMLDivElement>();
   return (
-    <div ref={ref} className="reveal-block">
+    <div ref={ref} className={cn("reveal-block", className)}>
       {children}
     </div>
   );
@@ -417,31 +419,33 @@ function MetricGrid({ model }: { model: DashboardModel }) {
     },
   ];
   return (
-    <div className="cine-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {metrics.map((metric) => (
-        <Card key={metric.key}>
-          <CardContent className="pt-4">
-            <div className="text-xs font-medium text-muted-foreground">{metric.label}</div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span
-                className={cn(
-                  "font-mono text-2xl font-semibold tabular",
-                  metric.tone === "critical"
-                    ? "text-critical"
-                    : metric.tone === "attention"
-                      ? "text-attention"
-                      : "text-foreground",
-                )}
-              >
-                {metric.value}
-              </span>
-              {metric.unit ? (
-                <span className="text-sm text-muted-foreground">{metric.unit}</span>
-              ) : null}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">{metric.note}</div>
-          </CardContent>
-        </Card>
+        <Reveal key={metric.key} className="h-full">
+          <Card className="h-full">
+            <CardContent className="pt-4">
+              <div className="text-xs font-medium text-muted-foreground">{metric.label}</div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span
+                  className={cn(
+                    "font-mono text-2xl font-semibold tabular",
+                    metric.tone === "critical"
+                      ? "text-critical"
+                      : metric.tone === "attention"
+                        ? "text-attention"
+                        : "text-foreground",
+                  )}
+                >
+                  {metric.value}
+                </span>
+                {metric.unit ? (
+                  <span className="text-sm text-muted-foreground">{metric.unit}</span>
+                ) : null}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">{metric.note}</div>
+            </CardContent>
+          </Card>
+        </Reveal>
       ))}
     </div>
   );
