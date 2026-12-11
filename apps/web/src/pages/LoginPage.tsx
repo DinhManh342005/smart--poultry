@@ -110,14 +110,16 @@ export function LoginPage() {
         aria-hidden={revealed}
         style={hiddenWhenRevealed}
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 p-6 transition-opacity duration-200 sm:p-8",
+          "scene-brand pointer-events-none absolute left-0 top-0 z-10 flex w-max items-center gap-3 px-5 py-3.5 transition-opacity duration-200",
           revealed ? "opacity-30" : "opacity-100",
         )}
       >
-        <Logo className="h-10 w-10" />
+        <Logo className="h-11 w-11" />
         <div className="leading-tight">
-          <div className="text-base font-bold text-[color:var(--scene-ink)]">Smart Poultry</div>
-          <div className="text-xs text-[color:var(--scene-ink-muted)]">Trang trại Đức Hoà</div>
+          <div className="text-[15px] font-semibold text-[color:var(--scene-ink)]">
+            Smart Poultry
+          </div>
+          <div className="text-[13px] text-[color:var(--scene-ink-soft)]">Trang trại Đức Hoà</div>
         </div>
       </div>
 
@@ -192,11 +194,11 @@ export function LoginPage() {
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-6 mt-4 flex items-center gap-3">
             <Logo className="h-9 w-9" />
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-[13px] font-semibold uppercase tracking-wide text-foreground/80">
               Smart Poultry
             </div>
           </div>
-          <h1 id="login-title" className="text-xl font-bold text-foreground">
+          <h1 id="login-title" className="text-2xl font-bold text-foreground">
             Đăng nhập
           </h1>
           <p className="mb-6 mt-1 text-sm text-muted-foreground">

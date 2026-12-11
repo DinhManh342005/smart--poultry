@@ -180,13 +180,6 @@ export function FarmScene({ className }: { className?: string }) {
           <path d="M574 376 h48" />
           <path d="M574 390 h34" />
         </g>
-        <path
-          d="M566 322 a8 8 0 0 1 8 -6"
-          stroke="#ffcf8a"
-          strokeWidth="1.8"
-          fill="none"
-          opacity="0.22"
-        />
       </g>
 
       {/* đồng hồ treo tường, phải đèn */}

@@ -145,6 +145,19 @@
   --scene-glass-border: rgb(255 255 255 / 0.18);
   --scene-scrim: rgb(0 0 0 / 0.52);
   --scene-ember: #ffd9a0;
+  --scene-ink-soft: rgb(248 250 252 / 0.74);
+  --scene-plate: rgb(8 10 14 / 0.6);
+  --scene-plate-fade: rgb(8 10 14 / 0);
+}
+
+/* Tấm nền mờ sau thương hiệu trên cảnh đêm: đủ tương phản, không thành một dải ngang */
+.scene-brand {
+  background: radial-gradient(
+    130% 160% at 0% 50%,
+    var(--scene-plate),
+    var(--scene-plate-fade) 78%
+  );
+  border-radius: 0 18px 18px 0;
 }
 
 /* Tàn lửa: 4 hạt nhỏ, màu kem ấm, trôi chậm (tinh tế, không phải pháo hoa). */
