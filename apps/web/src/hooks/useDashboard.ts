@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { DEMO_DASHBOARD, fetchLiveDashboard, type DashboardModel } from "@/api/dashboard";
+import {
+  DEMO_DASHBOARD,
+  EmptyDashboardError,
+  fetchLiveDashboard,
+  type DashboardModel,
+} from "@/api/dashboard";
 import { useAuth } from "@/auth/AuthContext";
 
 export type DashboardStatus = "loading" | "data" | "empty" | "error";
@@ -10,8 +15,10 @@ export interface DashboardState {
   model: DashboardModel | null;
   error: string | null;
   source: DashboardSource;
+  refreshing: boolean;
   loadLive: () => void;
   loadDemo: () => void;
+  refresh: () => void;
 }
 
 export function useDashboard(): DashboardState {
@@ -24,10 +31,11 @@ export function useDashboard(): DashboardState {
   const [model, setModel] = useState<DashboardModel | null>(isDemoSession ? DEMO_DASHBOARD : null);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<DashboardSource>(isDemoSession ? "demo" : "live");
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadLive = useCallback(() => {
-    setStatus("loading");
     setError(null);
+    setStatus((current) => (current === "data" ? current : "loading"));
     fetchLiveDashboard()
       .then((data) => {
         setModel(data);
@@ -35,6 +43,10 @@ export function useDashboard(): DashboardState {
         setStatus("data");
       })
       .catch((err) => {
+        if (err instanceof EmptyDashboardError) {
+          setStatus("empty");
+          return;
+        }
         setError(err instanceof Error ? err.message : "Không kết nối được backend");
         setStatus("error");
       });
@@ -45,6 +57,25 @@ export function useDashboard(): DashboardState {
     setSource("demo");
     setStatus("data");
   }, []);
+
+  const refresh = useCallback(() => {
+    if (isDemoSession) {
+      setModel(DEMO_DASHBOARD);
+      return;
+    }
+    setRefreshing(true);
+    fetchLiveDashboard()
+      .then((data) => {
+        setModel(data);
+        setSource("live");
+        setStatus("data");
+        setError(null);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Không kết nối được backend");
+      })
+      .finally(() => setRefreshing(false));
+  }, [isDemoSession]);
 
   useEffect(() => {
     if (isDemoSession) {
@@ -64,6 +95,10 @@ export function useDashboard(): DashboardState {
         if (cancelled) {
           return;
         }
+        if (err instanceof EmptyDashboardError) {
+          setStatus("empty");
+          return;
+        }
         setError(err instanceof Error ? err.message : "Không kết nối được backend");
         setStatus("error");
       });
@@ -72,5 +107,5 @@ export function useDashboard(): DashboardState {
     };
   }, [isDemoSession]);
 
-  return { status, model, error, source, loadLive, loadDemo };
+  return { status, model, error, source, refreshing, loadLive, loadDemo, refresh };
 }

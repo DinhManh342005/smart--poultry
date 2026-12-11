@@ -46,7 +46,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Vận hành",
     items: [
       { path: "/devices", label: "Thiết bị", icon: Cpu },
-      { path: "/alerts", label: "Cảnh báo", icon: BellRing, badge: "2", disabled: true },
+      { path: "/alerts", label: "Cảnh báo", icon: BellRing, disabled: true },
     ],
   },
   {
