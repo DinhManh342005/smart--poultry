@@ -308,7 +308,7 @@ export function FarmScene({ className }: { className?: string }) {
         <circle cx="450" cy="354" r="24" fill="#fff4dc" opacity="0.24" filter="url(#sp-blur-2)" />
       </g>
 
-      {/* 4. Bụi lơ lửng trong chùm sáng */}
+      {/* 4. Bụi lơ lửng + 4 đốm lửa ấm nằm trực tiếp trong hệ toạ độ SVG (giữ đúng tỷ lệ mọi mức zoom) */}
       <g fill="#ffe0b0" className="scene-dust">
         <circle cx="412" cy="452" r="1.1" opacity="0.35" />
         <circle cx="474" cy="470" r="0.9" opacity="0.28" />
@@ -318,6 +318,12 @@ export function FarmScene({ className }: { className?: string }) {
         <circle cx="466" cy="566" r="0.9" opacity="0.2" />
         <circle cx="404" cy="592" r="0.8" opacity="0.2" />
         <circle cx="486" cy="610" r="1" opacity="0.22" />
+      </g>
+      <g fill="#ffd9a0" filter="url(#sp-blur-2)">
+        <circle cx="348" cy="608" r="2.6" className="svg-ember svg-ember-1" />
+        <circle cx="424" cy="616" r="2.2" className="svg-ember svg-ember-2" />
+        <circle cx="494" cy="612" r="2.5" className="svg-ember svg-ember-3" />
+        <circle cx="562" cy="604" r="2.1" className="svg-ember svg-ember-4" />
       </g>
 
       {/* 4b. Ánh đèn ấm loang trên vách */}
@@ -400,12 +406,13 @@ export function FarmScene({ className }: { className?: string }) {
         <path d="M760 906 q30 -34 80 -30" strokeWidth="4" />
       </g>
 
-      {/* 5b. Hạt cám vàng rải gần chú gà mổ thóc + vòng rơm ổ nhỏ cho chú gà út */}
-      <g fill="#f0b64e" opacity="0.88">
-        <ellipse cx="394" cy="624" rx="2.7" ry="1.4" transform="rotate(-14 394 624)" />
-        <ellipse cx="403" cy="627" rx="2.3" ry="1.2" transform="rotate(18 403 627)" />
-        <ellipse cx="386" cy="629" rx="2.4" ry="1.2" transform="rotate(8 386 629)" />
-        <ellipse cx="409" cy="622" rx="2.1" ry="1.1" transform="rotate(-22 409 622)" />
+      {/* 5b. Hạt cám vàng rải bên trái chân chú gà mổ thóc + vòng rơm ổ nhỏ cho chú gà út */}
+      <g fill="#f0b64e" opacity="0.9">
+        <ellipse cx="309" cy="624" rx="2.7" ry="1.4" transform="rotate(-14 309 624)" />
+        <ellipse cx="318" cy="627" rx="2.3" ry="1.2" transform="rotate(16 318 627)" />
+        <ellipse cx="302" cy="628" rx="2.2" ry="1.2" transform="rotate(9 302 628)" />
+        <ellipse cx="325" cy="623" rx="2.1" ry="1.1" transform="rotate(-20 325 623)" />
+        <ellipse cx="313" cy="621" rx="1.9" ry="1" transform="rotate(6 313 621)" />
       </g>
       <g stroke="#a67c3c" strokeLinecap="round" fill="none" opacity="0.58">
         <path d="M518 620 q38 14 78 2" strokeWidth="2.2" />
@@ -414,7 +421,7 @@ export function FarmScene({ className }: { className?: string }) {
       </g>
 
       {/* 6. Ba gà con 3 dáng riêng dưới ánh đèn úm */}
-      <PeckingChick x={356} y={566} />
+      <PeckingChick x={366} y={566} />
       <AlertChick x={456} y={564} />
       <SleepingChick x={558} y={598} />
 
@@ -425,14 +432,14 @@ export function FarmScene({ className }: { className?: string }) {
   );
 }
 
-/** Chú gà bên trái: dáng cúi nhẹ hướng vào hạt thóc, định kỳ mổ 2 nhịp rồi ngó quanh. */
+/** Chú gà bên trái: quay mặt sang trái về cụm hạt thóc, cúi sâu mổ 2 nhịp, ngẩng đầu ngó quanh + nháy mắt + nhún cánh. */
 function PeckingChick({ x, y }: { x: number; y: number }) {
   return (
     <g className="scene-chick">
       <g transform={`translate(${x} ${y})`}>
         {/* bóng đổ trên nền rơm */}
         <ellipse
-          cx="2"
+          cx="-2"
           cy="57"
           rx="33"
           ry="7"
@@ -441,7 +448,7 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
           filter="url(#sp-blur-2)"
         />
 
-        {/* chân đứng vững trên rơm */}
+        {/* chân đứng vững hơi bước tới giữ trọng tâm khi cúi mổ */}
         <g
           stroke="#e69a43"
           strokeWidth="2.8"
@@ -449,42 +456,48 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
           strokeLinejoin="round"
           fill="none"
         >
-          <path d="M-9 39 l-2 15 m0 0 l-6 3.2 m6 -3.2 l5 3.4 m-5 -3.4 l0.5 4" />
-          <path d="M7 40 l1.5 14.5 m0 0 l-5.5 3.2 m5.5 -3.2 l6 3.2 m-6 -3.2 l1 3.8" />
+          <path d="M-8 40 l-1.5 14.5 m0 0 l-6 3.2 m6 -3.2 l5.5 3.2 m-5.5 -3.2 l-0.5 3.8" />
+          <path d="M9 39 l2 15 m0 0 l-5 3.4 m5 -3.4 l6 3.2 m-6 -3.2 l-0.5 4" />
         </g>
 
-        {/* thân + cổ + đầu liền khối, xoay quanh hông khi cúi mổ thóc */}
+        {/* thân + cổ + đầu liền khối hướng trái, xoay quanh khớp hông (-4, 34) để mỏ chạm sát hạt */}
         <g className="chick-peck-pivot">
-          {/* chỏm lông tơ mềm trên đỉnh đầu */}
+          {/* chỏm lông tơ mềm cắm sâu vào đỉnh đầu (vẽ trước đầu nên không bao giờ hở) */}
           <path
-            d="M11 -29 C10 -36 15 -38 17 -33 C19 -38 24 -36 22 -29"
+            d="M-11 -20 C-10 -32 -15 -34 -17 -28 C-20 -34 -25 -31 -22 -21 Z"
             fill="#f7d698"
             stroke="#e4b773"
             strokeWidth="0.7"
             strokeLinejoin="round"
           />
-          {/* mỏ 2 mảnh bo mềm hướng sang phải */}
-          <path d="M29 -18 C36 -18 40 -14 39 -11 C35 -10 31 -11 28 -12 Z" fill="#f39c34" />
-          <path d="M28 -12 C33 -11 36 -10 35 -8.5 C32 -7.5 29 -8.5 27 -10 Z" fill="#d97d1e" />
-
-          {/* silhouette đầu-cổ-thân-đuôi liền một nét hữu cơ */}
+          {/* mỏ 2 mảnh nhỏ gọn cân tỷ lệ với chú gà giữa, hướng sang trái */}
           <path
-            d="M-31 12
-               C-33 2 -27 -8 -16 -9
-               C-9 -10 -3 -12 1 -19
-               C5 -27 14 -31 22 -27
-               C30 -23 32 -14 29 -6
-               C27 0 28 8 25 18
-               C21 33 10 42 -4 42
-               C-19 42 -29 33 -32 22
-               C-35 19 -37 14 -33 12 Z"
+            d="M-28 -16.5 C-33.5 -16 -36.5 -13 -35.5 -10.5 C-32.5 -9.8 -29.5 -10.5 -27.5 -11.5 Z"
+            fill="#f39c34"
+          />
+          <path
+            d="M-27.5 -11.5 C-31.5 -10.8 -33.5 -9.8 -32.8 -8.6 C-30.5 -7.8 -28 -8.8 -26.5 -10 Z"
+            fill="#d97d1e"
+          />
+
+          {/* silhouette đầu-cổ-thân-đuôi liền một nét hữu cơ hướng trái */}
+          <path
+            d="M31 12
+               C33 2 27 -8 16 -9
+               C9 -10 3 -12 -1 -19
+               C-5 -27 -14 -30 -22 -26
+               C-30 -22 -31 -13 -28 -5
+               C-26 1 -27 8 -24 18
+               C-20 33 -9 42 5 42
+               C20 42 29 33 32 22
+               C35 19 37 14 33 12 Z"
             fill="url(#sp-chick)"
             stroke="#e4ba7a"
             strokeWidth="1"
           />
           {/* ánh đèn úm viền mềm sống lưng & đỉnh đầu */}
           <path
-            d="M-24 2 C-17 -6 -5 -9 3 -19 C8 -26 16 -28 22 -25"
+            d="M24 2 C17 -6 5 -9 -3 -18 C-8 -25 -15 -27 -21 -24"
             fill="none"
             stroke="#fffaf0"
             strokeWidth="1.6"
@@ -492,19 +505,28 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
             opacity="0.55"
           />
 
-          {/* cánh nhỏ nhún nhẹ lấy thăng bằng khi mổ */}
+          {/* cánh nhỏ nhún nhẹ khi mổ và khi rướn cổ ngó quanh */}
           <g className="chick-peck-wing">
             <path
-              d="M-19 10 C-9 4 4 7 9 16 C6 22 2 22 -2 24 C-6 26 -11 23 -15 24 C-21 23 -23 15 -19 10 Z"
+              d="M19 10 C9 4 -4 7 -9 16 C-6 22 -2 22 2 24 C6 26 11 23 15 24 C21 23 23 15 19 10 Z"
               fill="url(#sp-chick-wing)"
               opacity="0.88"
             />
           </g>
 
-          {/* má ửng ấm + mắt đen có điểm sáng */}
-          <ellipse cx="18" cy="-10.5" rx="4.2" ry="2.5" fill="#f49a68" opacity="0.28" />
-          <circle cx="21.5" cy="-17" r="2.7" fill="#231608" />
-          <circle cx="22.4" cy="-18" r="1" fill="#fff8ea" />
+          {/* má ửng ấm + mắt đen + mi chớp tự nhiên */}
+          <ellipse cx="-17.5" cy="-10" rx="4" ry="2.4" fill="#f49a68" opacity="0.28" />
+          <circle cx="-21" cy="-16" r="2.6" fill="#231608" />
+          <circle cx="-21.9" cy="-17" r="1" fill="#fff8ea" />
+          <rect
+            x="-24.5"
+            y="-19.5"
+            width="7"
+            height="7"
+            rx="2.6"
+            fill="#fce8be"
+            className="chick-peck-blink"
+          />
         </g>
       </g>
     </g>
@@ -701,6 +723,19 @@ function SleepingChick({ x, y }: { x: number; y: number }) {
               strokeLinecap="round"
             />
           </g>
+        </g>
+
+        {/* 3 chữ z z z bay lững lờ phía trên chú gà đang ngủ */}
+        <g
+          fill="none"
+          stroke="#ffe4b5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M-20 -26 h5 l-5 6 h5" strokeWidth="1.5" className="chick-zzz chick-zzz-1" />
+          <path d="M-15 -34 h6 l-6 7 h6" strokeWidth="1.6" className="chick-zzz chick-zzz-2" />
+          <path d="M-8 -43 h7 l-7 8 h7" strokeWidth="1.7" className="chick-zzz chick-zzz-3" />
         </g>
       </g>
     </g>
