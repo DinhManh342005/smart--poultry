@@ -1,4 +1,7 @@
 import type {
+  AlertSeverity,
+  AlertStatus,
+  AlertType,
   DeviceStatus,
   DeviceType,
   FarmStatus,
@@ -8,6 +11,29 @@ import type {
   RoleCode,
   SensorMetric,
 } from "./types";
+
+export const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  INFO: "Thông tin",
+  WARNING: "Cảnh báo",
+  CRITICAL: "Nguy hiểm",
+};
+
+export const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
+  OPEN: "Đang mở",
+  ACKNOWLEDGED: "Đã xác nhận",
+  IN_PROGRESS: "Đang xử lý",
+  RESOLVED: "Đã xử lý",
+  DISMISSED: "Đã bỏ qua",
+};
+
+export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
+  THRESHOLD_EXCEEDED: "Vượt ngưỡng",
+  ANOMALY_DETECTED: "Bất thường",
+  FORECAST_WARNING: "Cảnh báo dự báo",
+  DEVICE_OFFLINE: "Thiết bị mất kết nối",
+  DATA_QUALITY: "Chất lượng dữ liệu",
+  CONTROL_FAILURE: "Lỗi điều khiển",
+};
 
 export const METRIC_LABELS: Record<SensorMetric, string> = {
   TEMPERATURE: "Nhiệt độ",

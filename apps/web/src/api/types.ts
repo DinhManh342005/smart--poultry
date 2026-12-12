@@ -163,3 +163,45 @@ export interface LatestHouseSensors {
   houseId: string;
   sensors: SensorReading[];
 }
+
+export type AlertSeverity = "INFO" | "WARNING" | "CRITICAL";
+export type AlertStatus = "OPEN" | "ACKNOWLEDGED" | "IN_PROGRESS" | "RESOLVED" | "DISMISSED";
+export type AlertType =
+  | "THRESHOLD_EXCEEDED"
+  | "ANOMALY_DETECTED"
+  | "FORECAST_WARNING"
+  | "DEVICE_OFFLINE"
+  | "DATA_QUALITY"
+  | "CONTROL_FAILURE";
+
+export interface Alert {
+  id: string;
+  alertType: AlertType;
+  severity: AlertSeverity;
+  houseId?: string;
+  flockId?: string;
+  deviceId?: string;
+  title: string;
+  description?: string;
+  evidence?: Record<string, unknown>;
+  deduplicationKey?: string;
+  status: AlertStatus;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  dismissedBy?: string;
+  dismissedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AlertQuery {
+  status?: AlertStatus;
+  severity?: AlertSeverity;
+  houseId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}

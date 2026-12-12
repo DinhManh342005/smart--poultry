@@ -1,4 +1,11 @@
-import type { DeviceStatus, FarmStatus, HouseStatus, ReadingQuality } from "../api/types";
+import type {
+  AlertSeverity,
+  AlertStatus,
+  DeviceStatus,
+  FarmStatus,
+  HouseStatus,
+  ReadingQuality,
+} from "../api/types";
 import type { BadgeTone } from "./StatusBadge";
 
 const DEVICE_STATUS_TONES: Record<DeviceStatus, BadgeTone> = {
@@ -29,7 +36,23 @@ const QUALITY_TONES: Record<ReadingQuality, BadgeTone> = {
   STALE: "secondary",
 };
 
+const ALERT_SEVERITY_TONES: Record<AlertSeverity, BadgeTone> = {
+  INFO: "cold",
+  WARNING: "attention",
+  CRITICAL: "critical",
+};
+
+const ALERT_STATUS_TONES: Record<AlertStatus, BadgeTone> = {
+  OPEN: "attention",
+  ACKNOWLEDGED: "cold",
+  IN_PROGRESS: "cold",
+  RESOLVED: "normal",
+  DISMISSED: "secondary",
+};
+
 export const deviceStatusTone = (status: DeviceStatus): BadgeTone => DEVICE_STATUS_TONES[status];
 export const farmStatusTone = (status: FarmStatus): BadgeTone => FARM_STATUS_TONES[status];
 export const houseStatusTone = (status: HouseStatus): BadgeTone => HOUSE_STATUS_TONES[status];
 export const qualityTone = (quality: ReadingQuality): BadgeTone => QUALITY_TONES[quality];
+export const alertSeverityTone = (severity: AlertSeverity): BadgeTone => ALERT_SEVERITY_TONES[severity];
+export const alertStatusTone = (status: AlertStatus): BadgeTone => ALERT_STATUS_TONES[status];

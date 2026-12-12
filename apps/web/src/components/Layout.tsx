@@ -51,7 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Vận hành",
     items: [
       { path: "/devices", label: "Thiết bị", icon: Cpu },
-      { path: "/alerts", label: "Cảnh báo", icon: BellRing, disabled: true },
+      { path: "/alerts", label: "Cảnh báo", icon: BellRing },
     ],
   },
   {
@@ -75,6 +75,9 @@ function pageTitle(route: string): string {
   }
   if (route.startsWith("/devices")) {
     return "Thiết bị";
+  }
+  if (route.startsWith("/alerts")) {
+    return "Cảnh báo";
   }
   return "Smart Poultry";
 }

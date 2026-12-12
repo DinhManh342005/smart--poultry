@@ -1,4 +1,5 @@
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { AlertsPage } from "./pages/AlertsPage";
 import { Layout } from "./components/Layout";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -58,6 +59,14 @@ function Router() {
     return (
       <Layout>
         <DevicesPage />
+      </Layout>
+    );
+  }
+
+  if (first === "alerts") {
+    return (
+      <Layout>
+        <AlertsPage />
       </Layout>
     );
   }
