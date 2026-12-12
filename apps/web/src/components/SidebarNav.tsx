@@ -49,16 +49,23 @@ export function SidebarNav({
   groups,
   route,
   isActive,
+  collapsed = false,
+  onShowTip,
+  onHideTip,
 }: {
   groups: ReadonlyArray<SidebarNavGroup>;
   route: string;
   isActive: (path: string, route: string) => boolean;
+  collapsed?: boolean;
+  onShowTip?: (label: string, element: HTMLElement) => void;
+  onHideTip?: () => void;
 }) {
   const { reduced: userReduced } = useMotionPreference();
   const listNodesRef = useRef<Array<HTMLUListElement | null>>([]);
   const indicatorNodesRef = useRef<Array<HTMLSpanElement | null>>([]);
   const lastRectsRef = useRef<Array<{ x: number; y: number } | null>>([]);
   const prevGroupRef = useRef<number | null>(null);
+  const prevCollapsedRef = useRef<boolean>(collapsed);
   const initializedRef = useRef(false);
 
   const activeGroupIndex = groups.findIndex((group) =>
@@ -86,6 +93,7 @@ export function SidebarNav({
   useEffect(() => {
     const reduced = userReduced || osReducedMotion();
     const prevGroup = prevGroupRef.current;
+    const layoutChanged = prevCollapsedRef.current !== collapsed;
 
     for (let idx = 0; idx < groups.length; idx += 1) {
       const list = listNodesRef.current[idx];
@@ -93,7 +101,7 @@ export function SidebarNav({
       if (!list || !indicator) continue;
 
       if (idx !== activeGroupIndex) {
-        if (prevGroup === idx && activeGroupIndex !== -1 && !reduced) {
+        if (prevGroup === idx && activeGroupIndex !== -1 && !reduced && !layoutChanged) {
           const prevRect = lastRectsRef.current[idx];
           const exitOffset = activeGroupIndex > idx ? 10 : -10;
           indicator.style.transition = CROSS_EXIT_TRANSITION;
@@ -115,7 +123,7 @@ export function SidebarNav({
       }
       lastRectsRef.current[idx] = { x: rect.x, y: rect.y };
 
-      if (!initializedRef.current || reduced) {
+      if (!initializedRef.current || reduced || layoutChanged) {
         indicator.style.transition = "none";
         indicator.style.width = `${rect.w.toFixed(2)}px`;
         indicator.style.height = `${rect.h.toFixed(2)}px`;
@@ -143,8 +151,9 @@ export function SidebarNav({
     }
 
     prevGroupRef.current = activeGroupIndex;
+    prevCollapsedRef.current = collapsed;
     initializedRef.current = true;
-  }, [activePath, activeGroupIndex, groups.length, userReduced]);
+  }, [activePath, activeGroupIndex, groups.length, collapsed, userReduced]);
 
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
@@ -182,16 +191,24 @@ export function SidebarNav({
   }, [groups.length]);
 
   return (
-    <nav className="flex-1 space-y-3 overflow-y-auto p-3" aria-label="Điều hướng chính">
+    <nav
+      className={cn("flex-1 overflow-y-auto", collapsed ? "space-y-2.5 p-2" : "space-y-3 p-3")}
+      aria-label="Điều hướng chính"
+    >
       {groups.map((group, groupIndex) => (
         <section
           key={group.label}
           aria-label={group.label}
-          className="overflow-hidden rounded-md border border-border/50 bg-background/70 p-1.5 dark:bg-secondary/35"
+          className={cn(
+            "overflow-hidden rounded-md border border-border/50 bg-background/70 dark:bg-secondary/35",
+            collapsed ? "p-1" : "p-1.5",
+          )}
         >
-          <div className="px-2 pb-1.5 pt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {group.label}
-          </div>
+          {!collapsed ? (
+            <div className="px-2 pb-1.5 pt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {group.label}
+            </div>
+          ) : null}
           <ul ref={setListNode(groupIndex)} className="relative space-y-0.5 overflow-hidden rounded-md">
             <span
               ref={setIndicatorNode(groupIndex)}
@@ -206,12 +223,22 @@ export function SidebarNav({
                 return (
                   <li key={item.path}>
                     <span
-                      className="relative z-10 flex cursor-not-allowed items-center gap-3 rounded-md px-2.5 py-2 text-sm text-muted-foreground/60"
+                      className={cn(
+                        "relative z-10 flex cursor-not-allowed items-center rounded-md py-2 text-sm text-muted-foreground/60",
+                        collapsed ? "justify-center px-0" : "gap-3 px-2.5",
+                      )}
                       aria-disabled="true"
+                      aria-label={collapsed ? `${item.label} (chưa khả dụng)` : undefined}
+                      onMouseEnter={
+                        collapsed && onShowTip
+                          ? (event) => onShowTip(`${item.label} (sắp có)`, event.currentTarget)
+                          : undefined
+                      }
+                      onMouseLeave={collapsed ? onHideTip : undefined}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {item.badge ? (
+                      {!collapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
+                      {!collapsed && item.badge ? (
                         <span className="rounded-full bg-attention/15 px-1.5 py-0.5 text-[11px] font-semibold text-attention">
                           {item.badge}
                         </span>
@@ -225,16 +252,26 @@ export function SidebarNav({
                   <a
                     href={`#${item.path}`}
                     aria-current={active ? "page" : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    onMouseEnter={
+                      collapsed && onShowTip ? (event) => onShowTip(item.label, event.currentTarget) : undefined
+                    }
+                    onMouseLeave={collapsed ? onHideTip : undefined}
+                    onFocus={
+                      collapsed && onShowTip ? (event) => onShowTip(item.label, event.currentTarget) : undefined
+                    }
+                    onBlur={collapsed ? onHideTip : undefined}
                     className={cn(
-                      "relative z-10 flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-200",
+                      "relative z-10 flex items-center rounded-md py-2 text-sm font-medium transition-colors duration-200",
+                      collapsed ? "justify-center px-0" : "gap-3 px-2.5",
                       active
                         ? "text-primary-text"
                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.badge ? (
+                    {!collapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
+                    {!collapsed && item.badge ? (
                       <span className="rounded-full bg-attention/15 px-1.5 py-0.5 text-[11px] font-semibold text-attention">
                         {item.badge}
                       </span>

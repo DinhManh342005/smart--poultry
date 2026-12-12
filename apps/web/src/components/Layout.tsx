@@ -10,6 +10,8 @@ import {
   LogOut,
   MapPinned,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -23,6 +25,7 @@ import { useAuth } from "../auth/AuthContext";
 import { navigate, useHashRoute } from "../hooks/useHashRoute";
 import { cn } from "../lib/utils";
 import { useMotionPreference } from "../lib/motion";
+import { useSidebarPreference } from "../lib/sidebar";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
@@ -108,8 +111,20 @@ export function Layout({ children }: { children: ReactNode }) {
   const route = useHashRoute();
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const { reduced } = useMotionPreference();
+  const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const showTip = useCallback((label: string, element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
+  }, []);
+  const hideTip = useCallback(() => setTip(null), []);
+  const handleToggleSidebar = useCallback(() => {
+    setTip(null);
+    toggleSidebar();
+  }, [toggleSidebar]);
   const activeNavPath =
     NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.disabled && isActive(item.path, route))?.path ?? "";
   const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
@@ -122,32 +137,100 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background">
       {/* Sidebar (desktop) */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden">
-        <div className="flex items-center gap-3 border-b border-border p-4">
-          <Logo className="h-9 w-9" />
-          <div className="leading-tight">
-            <div className="text-sm font-bold text-foreground">Đức Hoà</div>
-            <div className="text-xs text-muted-foreground">Trang trại gà thịt</div>
-          </div>
+      <aside
+        className={cn(
+          "hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden",
+          collapsed ? "w-[68px]" : "w-60",
+          !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        )}
+      >
+        <div
+          className={cn(
+            "flex border-b border-border",
+            collapsed ? "flex-col items-center gap-2 px-2 py-3" : "items-center gap-2.5 p-3.5",
+          )}
+        >
+          <Logo className="h-9 w-9 shrink-0" />
+          {!collapsed ? (
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-sm font-bold text-foreground">Đức Hoà</div>
+              <div className="truncate text-xs text-muted-foreground">Trang trại gà thịt</div>
+            </div>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={handleToggleSidebar}
+            aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+            aria-expanded={!collapsed}
+            onMouseEnter={
+              collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+            }
+            onMouseLeave={collapsed ? hideTip : undefined}
+            onFocus={
+              collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+            }
+            onBlur={collapsed ? hideTip : undefined}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden />
+            )}
+          </Button>
         </div>
 
-        <SidebarNav groups={NAV_GROUPS} route={route} isActive={isActive} />
+        <SidebarNav
+          groups={NAV_GROUPS}
+          route={route}
+          isActive={isActive}
+          collapsed={collapsed}
+          onShowTip={showTip}
+          onHideTip={hideTip}
+        />
 
-        <div className="border-t border-border p-3">
-          {user ? (
+        <div className={cn("border-t border-border", collapsed ? "p-2" : "p-3")}>
+          {!collapsed && user ? (
             <div className="mb-2 px-2 text-xs">
-              <div className="font-semibold text-foreground">{user.username}</div>
-              <div className="text-muted-foreground">
+              <div className="truncate font-semibold text-foreground">{user.username}</div>
+              <div className="truncate text-muted-foreground">
                 {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
               </div>
             </div>
           ) : null}
-          <Button variant="ghost" size="sm" className="w-full justify-start" onClick={handleLogout}>
-            <LogOut className="h-4 w-4" aria-hidden />
-            Đăng xuất
-          </Button>
+          {collapsed ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="mx-auto flex h-9 w-9 text-muted-foreground hover:text-foreground"
+              onClick={handleLogout}
+              aria-label="Đăng xuất"
+              onMouseEnter={(event) => showTip("Đăng xuất", event.currentTarget)}
+              onMouseLeave={hideTip}
+              onFocus={(event) => showTip("Đăng xuất", event.currentTarget)}
+              onBlur={hideTip}
+            >
+              <LogOut className="h-4 w-4" aria-hidden />
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={handleLogout}>
+              <LogOut className="h-4 w-4" aria-hidden />
+              Đăng xuất
+            </Button>
+          )}
         </div>
       </aside>
+
+      {collapsed && tip ? (
+        <div
+          role="tooltip"
+          style={{ top: tip.top, left: tip.left }}
+          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
+        >
+          {tip.label}
+        </div>
+      ) : null}
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
