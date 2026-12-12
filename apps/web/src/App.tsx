@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AiInsightsPage } from "./pages/AiInsightsPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { ControlPage } from "./pages/ControlPage";
 import { Layout } from "./components/Layout";
+import { SceneTransitionOverlay } from "./components/SceneTransitionOverlay";
+import { captureBrandLogoRect, type LogoMorphSnapshot } from "./lib/logoMorph";
+import { isMotionReduced } from "./lib/motion";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DevicesPage } from "./pages/DevicesPage";
@@ -69,46 +72,95 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
   return <DashboardPage />;
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    isMotionReduced() ||
+    (typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
 function Router() {
   const route = useHashRoute();
   const { token } = useAuth();
-  const prevTokenRef = useRef<string | null>(token);
-  const [enteringApp, setEnteringApp] = useState(false);
-  const [fromLogout, setFromLogout] = useState(false);
-  const handleEnterApp = useCallback(() => setEnteringApp(true), []);
+  const [morphSnapshot, setMorphSnapshot] = useState<LogoMorphSnapshot | null>(null);
+  const [enteringMode, setEnteringMode] = useState<"morph" | "fade" | null>(null);
 
-  useEffect(() => {
-    const prev = prevTokenRef.current;
-    prevTokenRef.current = token;
-    if (prev && !token) {
-      const start = window.setTimeout(() => setFromLogout(true), 0);
-      const end = window.setTimeout(() => setFromLogout(false), 460);
-      return () => {
-        window.clearTimeout(start);
-        window.clearTimeout(end);
-      };
+  const handleBeforeEnterApp = useCallback((snapshot: LogoMorphSnapshot | null) => {
+    if (prefersReducedMotion() || !snapshot) {
+      setMorphSnapshot(null);
+      setEnteringMode("fade");
+      return;
     }
-    return undefined;
-  }, [token]);
+    setMorphSnapshot(snapshot);
+    setEnteringMode("morph");
+  }, []);
+
+  const handleBeforeLogout = useCallback(() => {
+    if (prefersReducedMotion()) {
+      setMorphSnapshot(null);
+      setEnteringMode("fade");
+      return;
+    }
+    const fromRect = captureBrandLogoRect();
+    if (fromRect) {
+      setMorphSnapshot({ direction: "to-login", fromRect, panelWidth: null });
+      setEnteringMode("morph");
+    } else {
+      setMorphSnapshot(null);
+      setEnteringMode("fade");
+    }
+  }, []);
+
+  const handleMorphComplete = useCallback(() => {
+    setMorphSnapshot(null);
+  }, []);
 
   useEffect(() => {
-    if (!enteringApp) return;
-    const timer = window.setTimeout(() => setEnteringApp(false), 440);
+    if (!enteringMode) return;
+    const ms = enteringMode === "fade" ? 220 : 480;
+    const timer = window.setTimeout(() => setEnteringMode(null), ms);
     return () => window.clearTimeout(timer);
-  }, [enteringApp]);
+  }, [enteringMode]);
 
   const { path, query } = parseRoute(route);
   const segments = path.split("/").filter(Boolean);
 
   if (!token) {
-    return <LoginPage onEnterApp={handleEnterApp} fromLogout={fromLogout} />;
+    return (
+      <div
+        className={
+          enteringMode === "morph"
+            ? "login-morph-enter"
+            : enteringMode === "fade"
+              ? "scene-fade-enter"
+              : undefined
+        }
+      >
+        <LoginPage onBeforeEnterApp={handleBeforeEnterApp} />
+        {morphSnapshot && morphSnapshot.direction === "to-login" ? (
+          <SceneTransitionOverlay snapshot={morphSnapshot} onComplete={handleMorphComplete} />
+        ) : null}
+      </div>
+    );
   }
 
   return (
-    <div className={enteringApp ? "app-enter-portal" : undefined}>
-      <Layout>{renderAuthenticatedPage(segments, query)}</Layout>
-      {enteringApp ? (
-        <div aria-hidden="true" className="scene-curtain pointer-events-none fixed inset-0 z-50" />
+    <div
+      className={
+        enteringMode === "morph"
+          ? "app-morph-enter"
+          : enteringMode === "fade"
+            ? "scene-fade-enter"
+            : undefined
+      }
+    >
+      <Layout onBeforeLogout={handleBeforeLogout}>
+        {renderAuthenticatedPage(segments, query)}
+      </Layout>
+      {morphSnapshot && morphSnapshot.direction === "to-app" ? (
+        <SceneTransitionOverlay snapshot={morphSnapshot} onComplete={handleMorphComplete} />
       ) : null}
     </div>
   );

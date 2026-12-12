@@ -110,7 +110,13 @@ function isActive(path: string, route: string): boolean {
   return route === path || route.startsWith(`${path}/`);
 }
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({
+  children,
+  onBeforeLogout,
+}: {
+  children: ReactNode;
+  onBeforeLogout?: () => void;
+}) {
   const route = useHashRoute();
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
@@ -136,6 +142,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const crumb = pageBreadcrumb(route);
 
   const handleLogout = () => {
+    onBeforeLogout?.();
     logout();
     navigate("/login");
   };
@@ -180,7 +187,9 @@ export function Layout({ children }: { children: ReactNode }) {
         </button>
 
         <div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border pl-[15px] pr-3">
-          <Logo className="h-9 w-9 shrink-0" />
+          <span data-brand-logo="true" className="inline-flex shrink-0">
+            <Logo className="h-9 w-9 shrink-0" />
+          </span>
           <div
             aria-hidden={collapsed || undefined}
             className={cn(
@@ -267,7 +276,9 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="app-shell-topbar flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
           {/* brand (mobile only) */}
           <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
-            <Logo className="h-8 w-8" />
+            <span data-brand-logo="true" className="inline-flex shrink-0">
+              <Logo className="h-8 w-8" />
+            </span>
             <span className="text-sm font-bold">Đức Hoà</span>
           </span>
 

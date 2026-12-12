@@ -7,24 +7,13 @@ import { Spinner } from "../components/ui/spinner";
 import { Logo } from "../components/Logo";
 import { MotionToggle } from "../components/MotionToggle";
 import { FarmScene } from "../components/FarmScene";
-import { isMotionReduced } from "../lib/motion";
+import { captureBrandLogoRect, type LogoMorphSnapshot } from "../lib/logoMorph";
 import { cn } from "../lib/utils";
 
-function prefersReducedMotion(): boolean {
-  return (
-    isMotionReduced() ||
-    (typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-  );
-}
-
 export function LoginPage({
-  onEnterApp,
-  fromLogout = false,
+  onBeforeEnterApp,
 }: {
-  onEnterApp?: () => void;
-  fromLogout?: boolean;
+  onBeforeEnterApp?: (snapshot: LogoMorphSnapshot | null) => void;
 }) {
   const { login, demoLogin } = useAuth();
   const [username, setUsername] = useState("");
@@ -32,24 +21,14 @@ export function LoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [exiting, setExiting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
-  const exitTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Tàn lửa dừng khi bảng mở hoặc tab bị ẩn — animation không chạy khi người dùng không nhìn.
+  // Dừng chuyển động khi tab ẩn để không đốt CPU nền.
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
@@ -108,16 +87,27 @@ export function LoginPage({
     return () => window.removeEventListener("keydown", onKey);
   }, [revealed]);
 
+  const buildMorphSnapshot = (): LogoMorphSnapshot | null => {
+    const fromRect = captureBrandLogoRect();
+    if (!fromRect) return null;
+    const panelWidth =
+      revealed && typeof window !== "undefined" && window.innerWidth >= 1024 && panelRef.current
+        ? panelRef.current.getBoundingClientRect().width
+        : null;
+    return { direction: "to-app", fromRect, panelWidth };
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (exiting) return;
     setError(null);
     setLoading(true);
+    const snapshot = buildMorphSnapshot();
     try {
+      onBeforeEnterApp?.(snapshot);
       await login(username.trim(), password);
-      onEnterApp?.();
       navigate("/");
     } catch (err) {
+      onBeforeEnterApp?.(null);
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
     } finally {
       setLoading(false);
@@ -125,32 +115,18 @@ export function LoginPage({
   };
 
   const enterDemo = () => {
-    if (exiting) return;
-    if (prefersReducedMotion()) {
-      onEnterApp?.();
-      demoLogin();
-      navigate("/");
-      return;
-    }
-    setExiting(true);
-    exitTimerRef.current = window.setTimeout(() => {
-      onEnterApp?.();
-      demoLogin();
-      navigate("/");
-    }, 265);
+    const snapshot = buildMorphSnapshot();
+    onBeforeEnterApp?.(snapshot);
+    demoLogin();
+    navigate("/");
   };
 
-  // Ẩn hẳn khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
+  // Ẩn hẳn phần hero khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
   const hiddenWhenRevealed = revealed ? ({ visibility: "hidden" } as const) : undefined;
 
   return (
-    <main
-      className={cn(
-        "dark login-enter relative min-h-[100dvh] overflow-hidden bg-background text-foreground",
-        exiting && "login-exiting",
-      )}
-    >
-      {/* Cảnh đêm toàn màn hình; đốm lửa nằm trong SVG để giữ đúng tỷ lệ mọi mức zoom */}
+    <main className="dark login-enter relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
+      {/* Cảnh đêm toàn màn hình; khi mở bảng bên trái thì dịch nhẹ sang phải để không che 3 chú gà */}
       <div
         className={cn(
           "login-scene absolute inset-0",
@@ -161,22 +137,22 @@ export function LoginPage({
         <FarmScene className="h-full w-full" />
       </div>
 
-      {/* Lớp dải tối mềm góc trái dưới giúp khối chữ hero nổi rõ mà không che 3 chú gà */}
+      {/* Lớp dải tối mềm 2 góc dưới trái & dưới phải giúp chữ và nút sắc nét mà không che 3 chú gà */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(62%_56%_at_14%_88%,rgb(5_8_13_/_0.78),transparent_72%)]"
+        className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(56%_52%_at_12%_90%,rgb(5_8_13_/_0.78),transparent_72%),radial-gradient(46%_44%_at_90%_90%,rgb(5_8_13_/_0.68),transparent_72%)]"
       />
 
-      {/* Thương hiệu góc trên trái — nâng cỡ rõ ràng ở 100% zoom desktop */}
+      {/* Thương hiệu duy nhất góc trên trái (z-40) — vừa neo trên cảnh đêm vừa làm đầu panel trái & mỏ neo FLIP morph */}
       <div
-        aria-hidden={revealed}
-        style={hiddenWhenRevealed}
         className={cn(
-          "scene-brand login-hero-enter pointer-events-none absolute left-0 top-0 z-10 flex w-max items-center gap-3.5 px-6 py-4 transition-opacity duration-200 lg:px-8 lg:py-6",
-          revealed ? "opacity-30" : "opacity-100",
+          "login-hero-enter pointer-events-none fixed left-0 top-0 z-40 flex w-max items-center gap-3.5 px-6 py-4 transition-colors duration-200 lg:px-8 lg:py-6",
+          !revealed && "scene-brand",
         )}
       >
-        <Logo className="h-11 w-11 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px]" />
+        <span data-brand-logo="true" className="inline-flex shrink-0">
+          <Logo className="h-11 w-11 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px]" />
+        </span>
         <div className="leading-tight">
           <div className="text-base font-bold tracking-tight text-[color:var(--scene-ink)] sm:text-lg lg:text-[20px]">
             Smart Poultry
@@ -189,17 +165,15 @@ export function LoginPage({
 
       {/* Công tắc giảm chuyển động góc trên phải — đồng bộ trạng thái với Dashboard */}
       <div
-        aria-hidden={revealed}
-        style={hiddenWhenRevealed}
         className={cn(
-          "login-hero-enter absolute right-4 top-4 z-10 transition-opacity duration-200 sm:right-6 sm:top-5 lg:right-8 lg:top-6",
-          revealed && "pointer-events-none opacity-0",
+          "login-hero-enter absolute right-4 top-4 z-20 transition-opacity duration-200 sm:right-6 sm:top-5 lg:right-8 lg:top-6",
+          revealed && "pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100",
         )}
       >
         <MotionToggle variant="scene" />
       </div>
 
-      {/* Cụm hero góc dưới trái — desktop hiện đủ cụm lớn bên trái, mobile gọn dưới chân gà */}
+      {/* Thanh đáy biên tập cân 2 cánh: trái = nội dung giới thiệu căn lề chuẩn, phải = hành động Đăng nhập / Demo */}
       <div
         aria-hidden={revealed}
         style={hiddenWhenRevealed}
@@ -208,38 +182,44 @@ export function LoginPage({
           revealed && "pointer-events-none opacity-0",
         )}
       >
-        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2.5 text-center lg:mx-0 lg:max-w-[500px] lg:items-start lg:gap-4 lg:text-left">
-          <div className="hidden flex-wrap items-center gap-2 lg:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)] backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-              Nhiệt độ °C
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)] backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-cold" aria-hidden />
-              Độ ẩm %
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)] backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
-              Khí NH₃
-            </span>
+        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3.5 text-center lg:mx-0 lg:max-w-none lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:text-left">
+          {/* Cánh trái: 3 pill + tiêu đề + mô tả hạ sát căn lề trái chuẩn */}
+          <div className="flex flex-col items-center gap-2.5 lg:max-w-[430px] lg:items-start lg:gap-3.5">
+            <div className="hidden flex-wrap items-center gap-2 lg:flex">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[rgb(16_20_28_/_0.72)] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+                Nhiệt độ °C
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[rgb(16_20_28_/_0.72)] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-cold" aria-hidden />
+                Độ ẩm %
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[rgb(16_20_28_/_0.72)] px-2.5 py-1 text-xs font-medium text-[color:var(--scene-ink-soft)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
+                Khí NH₃
+              </span>
+            </div>
+
+            <h1 className="max-w-[320px] text-xl font-bold leading-[1.18] tracking-tight text-[color:var(--scene-ink)] sm:max-w-md sm:text-2xl lg:max-w-[430px] lg:text-[38px] lg:leading-[1.14]">
+              Giám sát chuồng úm{" "}
+              <span className="text-[color:var(--scene-ember)] lg:block">
+                theo nhịp từng lứa gà
+              </span>
+            </h1>
+
+            <p className="max-w-[310px] text-pretty text-xs leading-relaxed text-[color:var(--scene-ink-soft)] sm:max-w-sm sm:text-sm lg:max-w-[410px] lg:text-[15px]">
+              Cảnh báo sớm môi trường, theo dõi tăng trưởng và hỗ trợ điều khiển an toàn suốt lứa
+              nuôi.
+            </p>
           </div>
 
-          <h1 className="max-w-[320px] text-xl font-bold leading-[1.18] tracking-tight text-[color:var(--scene-ink)] sm:max-w-md sm:text-2xl lg:max-w-[440px] lg:text-[38px] lg:leading-[1.14]">
-            Giám sát chuồng úm{" "}
-            <span className="text-[color:var(--scene-ember)] lg:block">theo nhịp từng lứa gà</span>
-          </h1>
-
-          <p className="max-w-[310px] text-pretty text-xs leading-relaxed text-[color:var(--scene-ink-soft)] sm:max-w-sm sm:text-sm lg:max-w-[420px] lg:text-[15px]">
-            Cảnh báo sớm môi trường, theo dõi tăng trưởng và hỗ trợ điều khiển an toàn suốt lứa
-            nuôi.
-          </p>
-
-          <div className="mt-1 flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+          {/* Cánh phải: nút Đăng nhập (nền đặc bán trong suốt, bỏ backdrop-blur để hết vệt sọc GPU) + Xem bản demo */}
+          <div className="flex flex-col items-center gap-2 lg:items-end lg:gap-2.5">
             <button
               ref={ctaRef}
               type="button"
               onClick={() => setRevealed(true)}
-              className="group inline-flex h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-[color:var(--scene-glass-border)] bg-[color:var(--scene-glass)] px-7 text-sm font-semibold text-[color:var(--scene-ink)] shadow-lg backdrop-blur-md transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/55 hover:bg-[color:var(--scene-glass-hover)] hover:shadow-[0_0_28px_rgb(245_165_36_/_0.22)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:h-[52px] lg:px-8 lg:text-base"
+              className="group inline-flex h-11 shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-white/20 bg-[rgb(22_27_36_/_0.88)] px-7 text-sm font-semibold text-[color:var(--scene-ink)] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.12),0_10px_28px_rgb(0_0_0_/_0.42)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/60 hover:bg-[rgb(30_36_48_/_0.94)] hover:shadow-[inset_0_1px_0_rgb(255_255_255_/_0.16),0_0_28px_rgb(245_165_36_/_0.22)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:h-[52px] lg:px-8 lg:text-base"
             >
               Đăng nhập
               <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
@@ -247,7 +227,7 @@ export function LoginPage({
             <button
               type="button"
               onClick={enterDemo}
-              className="min-h-10 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-[color:var(--scene-ink-soft)] underline-offset-4 transition-colors duration-200 hover:text-[color:var(--scene-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:min-h-11 lg:text-sm"
+              className="min-h-10 shrink-0 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium text-[color:var(--scene-ink-soft)] underline-offset-4 transition-colors duration-200 hover:text-[color:var(--scene-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:text-sm"
             >
               Xem bản demo (không cần backend)
             </button>
@@ -265,7 +245,7 @@ export function LoginPage({
         )}
       />
 
-      {/* Bảng đăng nhập kính tối ánh ấm: desktop trượt từ phải, mobile trượt từ đáy */}
+      {/* Bảng đăng nhập kính tối ánh ấm: desktop trượt từ TRÁI (khớp vị trí Sidebar Dashboard), mobile trượt từ đáy */}
       <section
         ref={panelRef}
         role="dialog"
@@ -273,8 +253,8 @@ export function LoginPage({
         aria-labelledby="login-title"
         aria-hidden={!revealed}
         className={cn(
-          "login-panel fixed inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-background/92 px-6 pb-8 shadow-2xl backdrop-blur-xl",
-          "lg:inset-y-0 lg:left-auto lg:right-0 lg:flex lg:h-full lg:w-[448px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-none lg:border-l lg:border-t-0 lg:px-10",
+          "login-panel fixed inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-background/94 px-6 pb-8 shadow-2xl backdrop-blur-xl",
+          "lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:h-full lg:w-[448px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-none lg:border-r lg:border-t-0 lg:px-10 lg:pt-24",
           revealed ? "login-panel--open" : "pointer-events-none",
         )}
       >
@@ -284,7 +264,7 @@ export function LoginPage({
           className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(85%_100%_at_50%_0%,rgb(245_165_36_/_0.14),transparent_72%)]"
         />
 
-        <div className="relative flex justify-end pt-4 lg:pt-0">
+        <div className="relative flex justify-end pt-4 lg:absolute lg:right-5 lg:top-6 lg:pt-0">
           <button
             type="button"
             onClick={() => setRevealed(false)}
@@ -296,17 +276,10 @@ export function LoginPage({
         </div>
 
         <div className="relative mx-auto w-full max-w-sm">
-          <div className="login-panel-item mb-5 mt-2 flex items-center gap-3">
-            <Logo className="h-10 w-10" />
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Smart Poultry
-              </div>
-              <div className="text-xs text-muted-foreground">Phòng giám sát chuồng trại</div>
-            </div>
-          </div>
-
           <div className="login-panel-item mb-6">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              Phòng giám sát chuồng trại
+            </div>
             <h2 id="login-title" className="text-2xl font-bold tracking-tight text-foreground">
               Đăng nhập
             </h2>
@@ -369,7 +342,7 @@ export function LoginPage({
               <Button
                 type="submit"
                 className="h-10 w-full shadow-[0_6px_20px_rgb(245_165_36_/_0.2)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgb(245_165_36_/_0.32)]"
-                disabled={loading || exiting}
+                disabled={loading}
               >
                 {loading ? <Spinner /> : null}
                 {loading ? "Đang đăng nhập…" : "Đăng nhập"}
@@ -386,7 +359,7 @@ export function LoginPage({
               type="button"
               variant="outline"
               className="h-10 w-full border-border/80 bg-card/50 hover:bg-secondary/70"
-              disabled={loading || exiting}
+              disabled={loading}
               onClick={enterDemo}
             >
               Xem bản demo (không cần backend)
@@ -423,22 +396,6 @@ export function LoginPage({
           </div>
         </div>
       </section>
-
-      {/* Màn trượt viền hổ phách (Kiểu 1) quét gọn từ phải sang trái trước khi mở Dashboard */}
-      {exiting ? (
-        <div
-          aria-hidden="true"
-          className="login-wipe-curtain pointer-events-none fixed inset-0 z-50"
-        />
-      ) : null}
-
-      {/* Rèm tan nhẹ khi vừa đăng xuất quay về màn Đăng nhập */}
-      {fromLogout ? (
-        <div
-          aria-hidden="true"
-          className="login-logout-veil pointer-events-none fixed inset-0 z-40"
-        />
-      ) : null}
     </main>
   );
 }

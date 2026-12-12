@@ -236,7 +236,7 @@
   }
 }
 
-/* Chú gà trái quay sang trái: cúi sâu chạm hạt thóc 2 nhịp, rồi rướn cổ ngó quanh & nhún cánh */
+/* Chú gà trái quay sang trái: xoay quanh khớp hông (0, 35), chân cắm sâu trong thân không bao giờ rời */
 @keyframes chick-peck-pivot {
   0%,
   100% {
@@ -246,28 +246,28 @@
     transform: rotate(-10deg) translate(-1px, 1px);
   }
   16% {
-    transform: rotate(-70deg) translate(-2px, 6px);
+    transform: rotate(-68deg) translate(-1px, 4px);
   }
   22% {
-    transform: rotate(-40deg) translate(-1px, 3px);
+    transform: rotate(-38deg) translate(-0.5px, 2px);
   }
   28% {
-    transform: rotate(-72deg) translate(-2px, 6px);
+    transform: rotate(-70deg) translate(-1px, 4px);
   }
   40% {
-    transform: rotate(5deg) translate(1px, -2px);
+    transform: rotate(5deg) translate(0.5px, -1px);
   }
   52% {
-    transform: rotate(10deg) translate(1.5px, -3px);
+    transform: rotate(9deg) translate(1px, -1.5px);
   }
   65% {
-    transform: rotate(2deg) translate(0, -1px);
+    transform: rotate(2deg) translate(0, -0.5px);
   }
   78% {
-    transform: rotate(-13deg) translate(-1px, 1.5px);
+    transform: rotate(-12deg) translate(-0.5px, 1px);
   }
   88% {
-    transform: rotate(3deg) translate(0, -1px);
+    transform: rotate(3deg) translate(0, -0.5px);
   }
 }
 
@@ -412,15 +412,15 @@
 }
 
 .chick-peck-pivot {
-  transform-origin: -4px 34px;
+  transform-origin: 0px 35px;
 }
 
 .chick-peck-wing {
-  transform-origin: 14px 12px;
+  transform-origin: 14px 15px;
 }
 
 .chick-peck-blink {
-  transform-origin: -21px -19.5px;
+  transform-origin: -21px -16.5px;
   transform: scaleY(0);
 }
 
@@ -555,8 +555,8 @@
 }
 
 .login-scene--open {
-  /* translate vừa đủ để mép phải chạm khung, không lộ nền khi panel mở */
-  transform: scale(1.02) translateX(-1%);
+  /* Khi mở bảng bên trái, dịch cảnh nhẹ sang phải để 3 chú gà nằm trọn ở khoảng trống bên phải */
+  transform: scale(1.05) translateX(2.2%);
 }
 
 .login-panel {
@@ -569,7 +569,7 @@
 
 @media (min-width: 1024px) {
   .login-panel {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(-100%, 0, 0);
   }
 }
 
@@ -581,11 +581,11 @@
     visibility 0s;
 }
 
-/* Panel thấp hơn nội dung → canh từ trên để không bị "mất" phần đầu khi cuộn */
+/* Panel thấp hơn nội dung → canh từ trên và chừa khoảng cho cụm Logo cố định góc trên trái */
 @media (min-width: 1024px) and (max-height: 700px) {
   .login-panel {
     justify-content: flex-start;
-    padding-top: 1.5rem;
+    padding-top: 5.75rem;
     padding-bottom: 1.5rem;
   }
 }
@@ -893,8 +893,9 @@
   }
 }
 
-/* ===== Chuyển cảnh Login ↔ Dashboard (Kiểu 1: Màn trượt viền hổ phách + dựng khung theo lớp) =====
-   - Bật chuyển động: thuần GPU translate3d + opacity, 0 clip-path, 0 filter, 0 vệt loang màu.
+/* ===== Chuyển cảnh giao thoa Logo (Shared-Logo FLIP Morph) =====
+   - Bật chuyển động: Logo làm mỏ neo FLIP trượt khớp từ Login ↔ Sidebar,
+     Sidebar hiện dịu phía sau panel thu gọn, Topbar mở ngang từ mép Logo, nội dung trồi nhẹ lên.
    - Giảm chuyển động (OS hoặc công tắc sp-motion): crossfade opacity 180ms nhẹ nhàng. */
 @keyframes gentle-scene-fade {
   from {
@@ -905,64 +906,25 @@
   }
 }
 
+.scene-fade-enter {
+  animation: gentle-scene-fade 180ms ease both;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .login-enter .login-hero-enter {
-    animation: login-hero-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  .login-morph-enter .login-hero-enter {
+    animation: login-hero-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
   }
 
-  .login-exiting .login-panel {
-    transform: translate3d(32px, 0, 0) !important;
-    opacity: 0;
-    transition:
-      transform 200ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 170ms ease !important;
+  .app-morph-enter .app-shell-sidebar {
+    animation: morph-sidebar-in 340ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
   }
 
-  .login-exiting .login-hero-enter {
-    opacity: 0;
-    transform: translate3d(-16px, 0, 0);
-    transition:
-      opacity 180ms ease,
-      transform 220ms cubic-bezier(0.4, 0, 1, 1) !important;
+  .app-morph-enter .app-shell-topbar {
+    animation: morph-topbar-in 340ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
   }
 
-  /* Pha 1: Màn tối liền màu nền Dashboard kèm đường viền sáng hổ phách 2px quét từ phải sang trái */
-  .login-wipe-curtain {
-    background: var(--background);
-    border-left: 2px solid color-mix(in srgb, var(--primary) 82%, transparent);
-    box-shadow: -18px 0 36px rgb(245 165 36 / 0.16);
-    animation: wipe-cover-in 260ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    will-change: transform;
-  }
-
-  /* Pha 2: Màn tiếp tục trượt thoát sang trái, để lộ Dashboard dựng theo từng lớp */
-  .scene-curtain {
-    background: var(--background);
-    border-right: 2px solid color-mix(in srgb, var(--primary) 72%, transparent);
-    box-shadow: 16px 0 32px rgb(245 165 36 / 0.14);
-    animation: wipe-reveal-out 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform;
-  }
-
-  /* Chiều ngược lại (Đăng xuất → Đăng nhập): màn trượt gọn sang phải trả lại cảnh chuồng úm */
-  .login-logout-veil {
-    background: var(--background);
-    border-left: 2px solid color-mix(in srgb, var(--primary) 70%, transparent);
-    box-shadow: -14px 0 28px rgb(245 165 36 / 0.12);
-    animation: wipe-logout-out 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform;
-  }
-
-  .app-enter-portal .app-shell-sidebar {
-    animation: shell-sidebar-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .app-enter-portal .app-shell-topbar {
-    animation: shell-topbar-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both;
-  }
-
-  .app-enter-portal .app-shell-main {
-    animation: shell-main-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  .app-morph-enter .app-shell-main {
+    animation: morph-main-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
   }
 
   @keyframes login-hero-rise {
@@ -976,34 +938,18 @@
     }
   }
 
-  @keyframes wipe-cover-in {
+  @keyframes morph-sidebar-in {
     from {
-      transform: translate3d(102%, 0, 0);
+      opacity: 0;
+      transform: translate3d(-14px, 0, 0);
     }
     to {
-      transform: translate3d(0%, 0, 0);
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
     }
   }
 
-  @keyframes wipe-reveal-out {
-    from {
-      transform: translate3d(0%, 0, 0);
-    }
-    to {
-      transform: translate3d(-104%, 0, 0);
-    }
-  }
-
-  @keyframes wipe-logout-out {
-    from {
-      transform: translate3d(0%, 0, 0);
-    }
-    to {
-      transform: translate3d(104%, 0, 0);
-    }
-  }
-
-  @keyframes shell-sidebar-in {
+  @keyframes morph-topbar-in {
     from {
       opacity: 0;
       transform: translate3d(-18px, 0, 0);
@@ -1014,21 +960,10 @@
     }
   }
 
-  @keyframes shell-topbar-in {
+  @keyframes morph-main-in {
     from {
       opacity: 0;
-      transform: translate3d(0, -10px, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
-  @keyframes shell-main-in {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 12px, 0);
+      transform: translate3d(0, 14px, 0);
     }
     to {
       opacity: 1;
@@ -1044,22 +979,11 @@
   transition: none !important;
 }
 
-:root[data-motion="reduce"] .login-enter,
-:root[data-motion="reduce"] .app-enter-portal {
-  animation: gentle-scene-fade 180ms ease both !important;
-}
-
-:root[data-motion="reduce"] .login-enter .login-hero-enter,
-:root[data-motion="reduce"] .app-enter-portal .app-shell-sidebar,
-:root[data-motion="reduce"] .app-enter-portal .app-shell-topbar,
-:root[data-motion="reduce"] .app-enter-portal .app-shell-main {
+:root[data-motion="reduce"] .login-morph-enter .login-hero-enter,
+:root[data-motion="reduce"] .app-morph-enter .app-shell-sidebar,
+:root[data-motion="reduce"] .app-morph-enter .app-shell-topbar,
+:root[data-motion="reduce"] .app-morph-enter .app-shell-main {
   animation: none !important;
-}
-
-:root[data-motion="reduce"] .scene-curtain,
-:root[data-motion="reduce"] .login-wipe-curtain,
-:root[data-motion="reduce"] .login-logout-veil {
-  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1067,15 +991,6 @@
     opacity: 1;
     transform: none;
     transition: none;
-  }
-  .login-enter,
-  .app-enter-portal {
-    animation: gentle-scene-fade 180ms ease both;
-  }
-  .scene-curtain,
-  .login-wipe-curtain,
-  .login-logout-veil {
-    display: none;
   }
 }
 
