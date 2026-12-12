@@ -1,19 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
+import { DEMO_FARMS, DEMO_HOUSES } from "../api/farms";
 import { HOUSE_STATUS_LABELS, ORIENTATION_LABELS } from "../api/labels";
 import type { Farm, House, PageResponse } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { houseStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
 import { Spinner } from "../components/ui/spinner";
 
 export function HousesPage({ farmId }: { farmId: string | null }) {
-  const [houses, setHouses] = useState<House[]>([]);
-  const [farms, setFarms] = useState<Farm[]>([]);
+  const { token } = useAuth();
+  const isDemo = token === "demo";
+
+  const [houses, setHouses] = useState<House[]>(isDemo ? DEMO_HOUSES : []);
+  const [farms, setFarms] = useState<Farm[]>(isDemo ? DEMO_FARMS : []);
   const [filterFarmId, setFilterFarmId] = useState<string>(farmId ?? "");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isDemo) return;
     let cancelled = false;
     const query = filterFarmId
       ? `?farmId=${encodeURIComponent(filterFarmId)}&page=0&size=100`
@@ -39,24 +45,35 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
     return () => {
       cancelled = true;
     };
-  }, [filterFarmId]);
+  }, [isDemo, filterFarmId]);
 
   useEffect(() => {
+    if (isDemo) return;
     api
       .get<PageResponse<Farm>>("/farms?page=0&size=100")
       .then((page) => setFarms(page.content))
       .catch(() => setFarms([]));
-  }, []);
+  }, [isDemo]);
+
+  const visibleHouses = useMemo(() => {
+    if (!isDemo) return houses;
+    return filterFarmId ? DEMO_HOUSES.filter((house) => house.farmId === filterFarmId) : DEMO_HOUSES;
+  }, [isDemo, houses, filterFarmId]);
 
   return (
-    <div className="space-y-4">
+    <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Chuồng trại</h1>
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Chuồng trại</h1>
+          {isDemo ? (
+            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+          ) : null}
+        </div>
         <select
           aria-label="Lọc theo trang trại"
           value={filterFarmId}
           onChange={(event) => {
-            setLoading(true);
+            if (!isDemo) setLoading(true);
             setFilterFarmId(event.target.value);
           }}
           className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:border-ring"
@@ -81,7 +98,7 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
           <Spinner />
           Đang tải…
         </div>
-      ) : houses.length === 0 ? (
+      ) : visibleHouses.length === 0 ? (
         <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Chưa có chuồng nào. Hãy tạo chuồng cho trang trại.
         </div>
@@ -98,8 +115,8 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
                 <th className="px-4 py-3">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {houses.map((house) => (
+            <tbody className="cine-rows divide-y divide-border">
+              {visibleHouses.map((house) => (
                 <tr key={house.id} className="transition-colors duration-150 hover:bg-secondary/40">
                   <td className="px-4 py-3">
                     <a

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import { fetchEnvironmentReport } from "../api/reports";
+import { buildDemoHouseDetail } from "../api/farms";
+import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
 import {
   HOUSE_STATUS_LABELS,
   METRIC_LABELS,
@@ -8,7 +9,9 @@ import {
   QUALITY_LABELS,
 } from "../api/labels";
 import type { HouseEnvironmentReport, HouseOverview, HouseThreshold, LatestHouseSensors } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { houseStatusTone, qualityTone } from "../components/badges";
+import { CountUpValue } from "../components/MotionPrimitives";
 import { Sparkline } from "../components/Sparkline";
 import { StatusBadge } from "../components/StatusBadge";
 import { Card } from "../components/ui/card";
@@ -23,14 +26,19 @@ function formatRange(min?: string, max?: string): string {
 }
 
 export function HouseDetailPage({ houseId }: { houseId: string }) {
+  const { token } = useAuth();
+  const isDemo = token === "demo";
+  const demoDetail = useMemo(() => (isDemo ? buildDemoHouseDetail(houseId) : null), [isDemo, houseId]);
+
   const [overview, setOverview] = useState<HouseOverview | null>(null);
   const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
   const [latest, setLatest] = useState<LatestHouseSensors | null>(null);
   const [environment, setEnvironment] = useState<HouseEnvironmentReport | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isDemo) return;
     let cancelled = false;
     Promise.all([
       api.get<HouseOverview>(`/houses/${houseId}/overview`),
@@ -63,7 +71,12 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [houseId]);
+  }, [isDemo, houseId]);
+
+  const shownOverview = demoDetail ? demoDetail.overview : overview;
+  const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
+  const shownLatest = demoDetail ? demoDetail.latest : latest;
+  const shownEnvironment = demoDetail ? { ...DEMO_ENVIRONMENT, house: demoDetail.overview.house } : environment;
 
   if (loading) {
     return (
@@ -90,10 +103,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
     );
   }
 
-  const house = overview?.house;
+  const house = shownOverview?.house;
 
   return (
-    <div className="space-y-6">
+    <div className="cine-page space-y-6">
       <a
         href="#/houses"
         className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
@@ -102,9 +115,14 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       </a>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
-          {house ? `${house.name} (${house.code})` : "Chuồng trại"}
-        </h1>
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            {house ? `${house.name} (${house.code})` : "Chuồng trại"}
+          </h1>
+          {isDemo ? (
+            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+          ) : null}
+        </div>
         {house ? (
           <StatusBadge tone={houseStatusTone(house.status)}>
             {HOUSE_STATUS_LABELS[house.status]}
@@ -112,31 +130,37 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
         ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <div className="text-2xl font-bold text-foreground tabular">{overview?.deviceCount ?? 0}</div>
+      <div className="cine-stagger grid gap-3 sm:grid-cols-3">
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.deviceCount ?? 0} />
+          </div>
           <div className="mt-1 text-xs text-muted-foreground">Thiết bị</div>
         </Card>
-        <Card className="p-4">
-          <div className="text-2xl font-bold text-foreground tabular">{overview?.flockCount ?? 0}</div>
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.flockCount ?? 0} />
+          </div>
           <div className="mt-1 text-xs text-muted-foreground">Đàn gà</div>
         </Card>
-        <Card className="p-4">
-          <div className="text-2xl font-bold text-foreground tabular">{overview?.openAlertCount ?? 0}</div>
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.openAlertCount ?? 0} />
+          </div>
           <div className="mt-1 text-xs text-muted-foreground">Cảnh báo đang mở</div>
         </Card>
       </div>
 
       <h3 className="text-base font-semibold text-foreground">Cảm biến mới nhất</h3>
-      {latest && latest.sensors.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {latest.sensors.map((sensor) => (
-            <Card key={sensor.id} className="p-4">
+      {shownLatest && shownLatest.sensors.length > 0 ? (
+        <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shownLatest.sensors.map((sensor) => (
+            <Card key={sensor.id} className="cine-interactive p-4">
               <div className="text-xs font-semibold text-muted-foreground">
                 {METRIC_LABELS[sensor.metric]}
               </div>
               <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                {sensor.value}{" "}
+                {formatNumber(sensor.value)}{" "}
                 <span className="text-sm font-medium text-muted-foreground">
                   {sensor.unit ?? METRIC_UNITS[sensor.metric]}
                 </span>
@@ -160,7 +184,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       )}
 
       <h3 className="text-base font-semibold text-foreground">Ngưỡng cảnh báo</h3>
-      {thresholds.length === 0 ? (
+      {shownThresholds.length === 0 ? (
         <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Chưa cấu hình ngưỡng. Cấu hình ngưỡng nhiệt độ/độ ẩm để hệ thống cảnh báo.
         </div>
@@ -175,8 +199,8 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
                 <th className="px-4 py-3">Nguy hiểm</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {thresholds.map((threshold) => (
+            <tbody className="cine-rows divide-y divide-border">
+              {shownThresholds.map((threshold) => (
                 <tr key={threshold.id} className="transition-colors duration-150 hover:bg-secondary/40">
                   <td className="px-4 py-3">
                     {METRIC_LABELS[threshold.metric]}
@@ -198,10 +222,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
           Báo cáo chi tiết →
         </a>
       </div>
-      {environment && environment.metrics.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {environment.metrics.map((metric) => (
-            <Card key={metric.metric} className="p-4">
+      {shownEnvironment && shownEnvironment.metrics.length > 0 ? (
+        <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shownEnvironment.metrics.map((metric) => (
+            <Card key={metric.metric} className="cine-interactive p-4">
               <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                 <span>{METRIC_LABELS[metric.metric] ?? metric.metric}</span>
                 <span className="tabular">{metric.sampleCount} mẫu</span>

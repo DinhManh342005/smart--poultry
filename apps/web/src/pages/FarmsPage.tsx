@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
+import { DEMO_FARMS } from "../api/farms";
 import { FARM_STATUS_LABELS } from "../api/labels";
 import type { CreateFarmInput, Farm, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -10,11 +11,12 @@ import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 
 export function FarmsPage() {
-  const { user } = useAuth();
-  const canWrite = user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false;
+  const { token, user } = useAuth();
+  const isDemo = token === "demo";
+  const canWrite = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
-  const [farms, setFarms] = useState<Farm[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [farms, setFarms] = useState<Farm[]>(isDemo ? DEMO_FARMS : []);
+  const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -25,6 +27,7 @@ export function FarmsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (isDemo) return;
     let cancelled = false;
     api
       .get<PageResponse<Farm>>("/farms?page=0&size=100")
@@ -47,7 +50,7 @@ export function FarmsPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [isDemo, reloadKey]);
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,9 +77,14 @@ export function FarmsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Trang trại</h1>
+    <div className="cine-page space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Trang trại</h1>
+          {isDemo ? (
+            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+          ) : null}
+        </div>
         {canWrite ? (
           <Button variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Đóng" : "Thêm trang trại"}
@@ -91,7 +99,7 @@ export function FarmsPage() {
       ) : null}
 
       {showForm ? (
-        <Card className="p-4">
+        <Card className="cine-panel p-4">
           <form className="flex flex-wrap gap-2" onSubmit={(event) => void handleCreate(event)}>
             <input
               placeholder="Mã (vd FARM_02)"
@@ -140,7 +148,7 @@ export function FarmsPage() {
                 <th className="px-4 py-3">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="cine-rows divide-y divide-border">
               {farms.map((farm) => (
                 <tr key={farm.id} className="transition-colors duration-150 hover:bg-secondary/40">
                   <td className="px-4 py-3">
