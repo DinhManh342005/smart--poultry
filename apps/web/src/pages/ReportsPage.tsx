@@ -268,8 +268,8 @@ export function ReportsPage() {
       ) : null}
 
       {tab === "environment" ? (
-        <div key={`env-${houseId}-${hours}`} className="cine-panel space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+        <div key={`env-${houseId}-${hours}`} className="space-y-4">
+          <div className="cine-panel flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Chuồng
               <select
@@ -359,8 +359,8 @@ export function ReportsPage() {
           ) : null}
         </div>
       ) : tab === "control" ? (
-        <div key={`ctrl-${controlHouseId}`} className="cine-panel space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+        <div key={`ctrl-${controlHouseId}`} className="space-y-4">
+          <div className="cine-panel flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Chuồng
               <select

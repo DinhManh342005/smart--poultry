@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useMotionPreference } from "./motion";
 
 /** "26,1" → 26.1; chuỗi không phải số → null. */
 export function parseMetricNumber(raw: string): number | null {
@@ -23,7 +24,7 @@ export function formatMetricNumber(value: number, decimals = 0): string {
   });
 }
 
-function motionReduced(): boolean {
+function osReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
     ((typeof window.matchMedia === "function" &&
@@ -36,18 +37,18 @@ const DURATION = 850;
 
 /**
  * Tiến độ 0..1 chạy một lần khi `active`; tắt chuyển động thì trả thẳng giá trị đích.
- * Trước khi vào khung trả null để nơi dùng hiển thị số thật thay vì 0.
+ * Khi người dùng bật lại chuyển động sau khi trang đã mount ở chế độ giảm chuyển động,
+ * tự chạy mượt một nhịp 0 → target thay vì kẹt ở 0.
  */
 export function useCountUp(target: number | null, active: boolean): number | null {
+  const { reduced: userReduced } = useMotionPreference();
+  const reduced = userReduced || osReducedMotion();
   const [progress, setProgress] = useState(0);
-  const done = useRef(false);
+  const completedRef = useRef(false);
 
   useEffect(() => {
-    if (!active || target === null || done.current) return;
-    if (motionReduced()) {
-      done.current = true;
-      return;
-    }
+    if (!active || target === null || reduced || completedRef.current) return;
+
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
@@ -56,13 +57,13 @@ export function useCountUp(target: number | null, active: boolean): number | nul
       if (next < 1) {
         frame = requestAnimationFrame(tick);
       } else {
-        done.current = true;
+        completedRef.current = true;
       }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, target]);
+  }, [active, target, reduced]);
 
   if (target === null || !active) return null;
-  return motionReduced() ? target : progress * target;
+  return reduced ? target : progress * target;
 }
