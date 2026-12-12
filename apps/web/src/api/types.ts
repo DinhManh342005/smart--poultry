@@ -205,3 +205,62 @@ export interface AlertQuery {
   page?: number;
   size?: number;
 }
+
+export type FlockStatus = "ACTIVE" | "COMPLETED" | "CANCELLED";
+export type FlockStage = "BROODING" | "GROWING" | "FINISHING";
+
+export interface Flock {
+  id: string;
+  houseId: string;
+  code: string;
+  breedType?: string;
+  startDate: string;
+  initialCount: number;
+  currentCount: number;
+  ageInDays: number;
+  developmentStage: FlockStage;
+  status: FlockStatus;
+  sourceType?: string;
+  notes?: string;
+  completedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface EnvironmentMetricSummary {
+  metric: SensorMetric;
+  unit?: string;
+  sampleCount: number;
+  minValue?: string;
+  maxValue?: string;
+  avgValue?: string;
+  latestValue?: string;
+  series: SensorReading[];
+}
+
+export interface HouseEnvironmentReport {
+  house: House;
+  from?: string;
+  to?: string;
+  zoneId?: string;
+  metrics: EnvironmentMetricSummary[];
+}
+
+export interface FlockReportSummary {
+  totalFeedKg?: string;
+  totalWaterL?: string;
+  totalMortalityCount: number;
+  totalCulledCount: number;
+  survivalRatePercent?: string;
+}
+
+export interface FlockReport {
+  flock: Flock;
+  summary: FlockReportSummary;
+  timeline: unknown[];
+  events: unknown[];
+  feedRecords: unknown[];
+  waterRecords: unknown[];
+  careRecords: unknown[];
+  vaccinations: unknown[];
+}

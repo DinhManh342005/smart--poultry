@@ -30,3 +30,15 @@ export function formatRelative(iso?: string): string {
   }
   return formatDate(iso);
 }
+
+export function formatNumber(value?: string, unit?: string, digits = 1): string {
+  if (value === undefined || value === null || value === "") {
+    return "—";
+  }
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return value;
+  }
+  const text = numeric.toLocaleString("vi-VN", { maximumFractionDigits: digits });
+  return unit ? `${text} ${unit}` : text;
+}

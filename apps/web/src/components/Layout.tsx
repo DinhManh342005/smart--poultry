@@ -58,7 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Phân tích",
     items: [
       { path: "/ai", label: "AI Insights", icon: Sparkles, disabled: true },
-      { path: "/reports", label: "Báo cáo", icon: FileText, disabled: true },
+      { path: "/reports", label: "Báo cáo", icon: FileText },
     ],
   },
 ];
@@ -78,6 +78,9 @@ function pageTitle(route: string): string {
   }
   if (route.startsWith("/alerts")) {
     return "Cảnh báo";
+  }
+  if (route.startsWith("/reports")) {
+    return "Báo cáo";
   }
   return "Smart Poultry";
 }

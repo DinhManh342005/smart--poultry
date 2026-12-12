@@ -8,6 +8,7 @@ import { FarmsPage } from "./pages/FarmsPage";
 import { HouseDetailPage } from "./pages/HouseDetailPage";
 import { HousesPage } from "./pages/HousesPage";
 import { LoginPage } from "./pages/LoginPage";
+import { ReportsPage } from "./pages/ReportsPage";
 
 interface ParsedRoute {
   path: string;
@@ -67,6 +68,14 @@ function Router() {
     return (
       <Layout>
         <AlertsPage />
+      </Layout>
+    );
+  }
+
+  if (first === "reports") {
+    return (
+      <Layout>
+        <ReportsPage />
       </Layout>
     );
   }
