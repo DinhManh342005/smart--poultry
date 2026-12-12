@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AiInsightsPage } from "./pages/AiInsightsPage";
 import { AlertsPage } from "./pages/AlertsPage";
@@ -72,12 +72,28 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
 function Router() {
   const route = useHashRoute();
   const { token } = useAuth();
+  const prevTokenRef = useRef<string | null>(token);
   const [enteringApp, setEnteringApp] = useState(false);
+  const [fromLogout, setFromLogout] = useState(false);
   const handleEnterApp = useCallback(() => setEnteringApp(true), []);
 
   useEffect(() => {
+    const prev = prevTokenRef.current;
+    prevTokenRef.current = token;
+    if (prev && !token) {
+      const start = window.setTimeout(() => setFromLogout(true), 0);
+      const end = window.setTimeout(() => setFromLogout(false), 460);
+      return () => {
+        window.clearTimeout(start);
+        window.clearTimeout(end);
+      };
+    }
+    return undefined;
+  }, [token]);
+
+  useEffect(() => {
     if (!enteringApp) return;
-    const timer = window.setTimeout(() => setEnteringApp(false), 420);
+    const timer = window.setTimeout(() => setEnteringApp(false), 540);
     return () => window.clearTimeout(timer);
   }, [enteringApp]);
 
@@ -85,11 +101,11 @@ function Router() {
   const segments = path.split("/").filter(Boolean);
 
   if (!token) {
-    return <LoginPage onEnterApp={handleEnterApp} />;
+    return <LoginPage onEnterApp={handleEnterApp} fromLogout={fromLogout} />;
   }
 
   return (
-    <div className={enteringApp ? "app-enter" : undefined}>
+    <div className={enteringApp ? "app-enter-portal" : undefined}>
       <Layout>{renderAuthenticatedPage(segments, query)}</Layout>
       {enteringApp ? (
         <div aria-hidden="true" className="scene-curtain pointer-events-none fixed inset-0 z-50" />

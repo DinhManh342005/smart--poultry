@@ -431,10 +431,24 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
     <g className="scene-chick">
       <g transform={`translate(${x} ${y})`}>
         {/* bóng đổ trên nền rơm */}
-        <ellipse cx="2" cy="57" rx="33" ry="7" fill="#000" opacity="0.42" filter="url(#sp-blur-2)" />
+        <ellipse
+          cx="2"
+          cy="57"
+          rx="33"
+          ry="7"
+          fill="#000"
+          opacity="0.42"
+          filter="url(#sp-blur-2)"
+        />
 
         {/* chân đứng vững trên rơm */}
-        <g stroke="#e69a43" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <g
+          stroke="#e69a43"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
           <path d="M-9 39 l-2 15 m0 0 l-6 3.2 m6 -3.2 l5 3.4 m-5 -3.4 l0.5 4" />
           <path d="M7 40 l1.5 14.5 m0 0 l-5.5 3.2 m5.5 -3.2 l6 3.2 m-6 -3.2 l1 3.8" />
         </g>
@@ -502,10 +516,24 @@ function AlertChick({ x, y }: { x: number; y: number }) {
   return (
     <g className="scene-chick">
       <g transform={`translate(${x} ${y})`}>
-        <ellipse cx="0" cy="58" rx="38" ry="7.8" fill="#000" opacity="0.45" filter="url(#sp-blur-2)" />
+        <ellipse
+          cx="0"
+          cy="58"
+          rx="38"
+          ry="7.8"
+          fill="#000"
+          opacity="0.45"
+          filter="url(#sp-blur-2)"
+        />
 
         {/* chân ngắn mũm mĩm */}
-        <g stroke="#e69a43" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <g
+          stroke="#e69a43"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
           <path d="M-10 42 v13 m0 0 l-6 3.5 m6 -3.5 l5.5 3.5 m-5.5 -3.5 v4.2" />
           <path d="M10 42 v13 m0 0 l-5.5 3.5 m5.5 -3.5 l6 3.5 m-6 -3.5 v4.2" />
         </g>
@@ -598,7 +626,15 @@ function SleepingChick({ x, y }: { x: number; y: number }) {
   return (
     <g className="scene-chick">
       <g transform={`translate(${x} ${y})`}>
-        <ellipse cx="0" cy="24" rx="34" ry="7.5" fill="#000" opacity="0.46" filter="url(#sp-blur-2)" />
+        <ellipse
+          cx="0"
+          cy="24"
+          rx="34"
+          ry="7.5"
+          fill="#000"
+          opacity="0.46"
+          filter="url(#sp-blur-2)"
+        />
 
         {/* đầu ngón chân nhỏ lấp ló dưới lông */}
         <g stroke="#d98c39" strokeWidth="2.2" strokeLinecap="round" opacity="0.85">

@@ -797,46 +797,127 @@
   }
 }
 
+/* ===== Panel đăng nhập: nội dung trượt theo nhịp nhẹ khi mở ===== */
 @media (prefers-reduced-motion: no-preference) {
-  .login-enter {
-    animation: login-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .login-panel-item {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .login-panel--open .login-panel-item {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .login-panel--open .login-panel-item:nth-child(1) {
+    transition-delay: 70ms;
+  }
+  .login-panel--open .login-panel-item:nth-child(2) {
+    transition-delay: 115ms;
+  }
+  .login-panel--open .login-panel-item:nth-child(3) {
+    transition-delay: 165ms;
+  }
+  .login-panel--open .login-panel-item:nth-child(4) {
+    transition-delay: 215ms;
+  }
+  .login-panel--open .login-panel-item:nth-child(5) {
+    transition-delay: 255ms;
+  }
+}
+
+/* ===== Chuyển cảnh Login ↔ Dashboard =====
+   - Bật chuyển động: Amber Iris Portal mở từ tâm đèn úm + dựng khung Dashboard theo lớp.
+   - Giảm chuyển động (OS hoặc công tắc sp-motion): crossfade opacity 180ms nhẹ nhàng. */
+@keyframes gentle-scene-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-enter .login-scene {
+    animation: login-scene-settle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .login-enter .login-hero-enter {
+    animation: login-hero-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
   }
 
   .login-exiting .login-scene {
-    transform: scale(1.055) !important;
-    opacity: 0;
+    transform: scale(1.13) !important;
+    filter: brightness(1.14);
     transition:
-      transform 240ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 220ms cubic-bezier(0.4, 0, 1, 1) !important;
+      transform 310ms cubic-bezier(0.32, 0, 0.2, 1),
+      filter 280ms ease !important;
   }
 
   .login-exiting .login-panel {
-    transform: translateX(28px);
+    transform: translate3d(44px, 0, 0) !important;
     opacity: 0;
     transition:
-      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      transform 220ms cubic-bezier(0.4, 0, 1, 1),
       opacity 180ms ease !important;
   }
 
-  .app-enter {
-    animation: app-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .login-exiting .login-hero-enter {
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 180ms ease,
+      transform 200ms ease !important;
   }
 
-  .scene-curtain {
-    background:
-      radial-gradient(
-        65% 55% at 50% 28%,
-        color-mix(in srgb, var(--primary) 18%, transparent),
-        transparent 72%
-      ),
-      var(--background);
+  .login-iris-portal {
+    background: radial-gradient(
+      circle at 50% 38%,
+      rgb(255 213 148 / 0.36) 0%,
+      color-mix(in srgb, var(--primary) 24%, var(--background)) 26%,
+      var(--background) 64%
+    );
+    animation: iris-portal-expand 320ms cubic-bezier(0.32, 0, 0.18, 1) forwards;
+    will-change: clip-path, opacity;
+  }
+
+  .login-logout-veil {
+    background: radial-gradient(
+      68% 58% at 50% 38%,
+      rgb(245 165 36 / 0.14),
+      rgb(8 11 16 / 0.92) 70%
+    );
     animation: curtain-dissolve 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  @keyframes login-enter {
+  .app-enter-portal .app-shell-sidebar {
+    animation: shell-sidebar-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .app-enter-portal .app-shell-topbar {
+    animation: shell-topbar-in 340ms cubic-bezier(0.22, 1, 0.36, 1) 45ms both;
+  }
+
+  .app-enter-portal .app-shell-main {
+    animation: shell-main-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 85ms both;
+  }
+
+  .scene-curtain {
+    background: radial-gradient(
+      circle at 50% 34%,
+      color-mix(in srgb, var(--primary) 30%, transparent) 0%,
+      color-mix(in srgb, var(--primary) 12%, var(--background)) 32%,
+      var(--background) 74%
+    );
+    animation: curtain-iris-dissolve 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes login-scene-settle {
     from {
-      opacity: 0;
-      transform: scale(1.02);
+      opacity: 0.72;
+      transform: scale(1.06);
     }
     to {
       opacity: 1;
@@ -844,14 +925,43 @@
     }
   }
 
-  @keyframes app-enter {
+  @keyframes login-hero-rise {
     from {
       opacity: 0;
-      transform: scale(0.988) translateY(6px);
+      transform: translateY(14px);
     }
     to {
       opacity: 1;
-      transform: scale(1) translateY(0);
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes iris-portal-expand {
+    0% {
+      clip-path: circle(0% at 50% 38%);
+      opacity: 0.75;
+    }
+    38% {
+      opacity: 1;
+    }
+    100% {
+      clip-path: circle(145% at 50% 38%);
+      opacity: 1;
+    }
+  }
+
+  @keyframes curtain-iris-dissolve {
+    0% {
+      opacity: 0.96;
+      transform: scale(1);
+    }
+    45% {
+      opacity: 0.52;
+      transform: scale(1.05);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.12);
     }
   }
 
@@ -862,6 +972,82 @@
     100% {
       opacity: 0;
     }
+  }
+
+  @keyframes shell-sidebar-in {
+    from {
+      opacity: 0;
+      transform: translate3d(-24px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes shell-topbar-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes shell-main-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0) scale(0.992);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+}
+
+/* Bản chuyển cảnh nhẹ (crossfade opacity 180ms) khi bật Giảm chuyển động */
+:root[data-motion="reduce"] .login-panel-item {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+:root[data-motion="reduce"] .login-enter,
+:root[data-motion="reduce"] .app-enter-portal {
+  animation: gentle-scene-fade 180ms ease both !important;
+}
+
+:root[data-motion="reduce"] .login-enter .login-scene,
+:root[data-motion="reduce"] .login-enter .login-hero-enter,
+:root[data-motion="reduce"] .app-enter-portal .app-shell-sidebar,
+:root[data-motion="reduce"] .app-enter-portal .app-shell-topbar,
+:root[data-motion="reduce"] .app-enter-portal .app-shell-main {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .scene-curtain,
+:root[data-motion="reduce"] .login-iris-portal,
+:root[data-motion="reduce"] .login-logout-veil {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-panel-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .login-enter,
+  .app-enter-portal {
+    animation: gentle-scene-fade 180ms ease both;
+  }
+  .scene-curtain,
+  .login-iris-portal,
+  .login-logout-veil {
+    display: none;
   }
 }
 
