@@ -5,6 +5,7 @@ import { navigate } from "../hooks/useHashRoute";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { Logo } from "../components/Logo";
+import { MotionToggle } from "../components/MotionToggle";
 import { FarmScene } from "../components/FarmScene";
 import { isMotionReduced } from "../lib/motion";
 import { cn } from "../lib/utils";
@@ -136,7 +137,7 @@ export function LoginPage({
       onEnterApp?.();
       demoLogin();
       navigate("/");
-    }, 310);
+    }, 265);
   };
 
   // Ẩn hẳn khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
@@ -149,7 +150,7 @@ export function LoginPage({
         exiting && "login-exiting",
       )}
     >
-      {/* Cảnh đêm toàn màn hình; giữ chuyển động sống động ngay cả khi mở panel, chỉ dừng khi ẩn tab */}
+      {/* Cảnh đêm toàn màn hình; đốm lửa nằm trong SVG để giữ đúng tỷ lệ mọi mức zoom */}
       <div
         className={cn(
           "login-scene absolute inset-0",
@@ -158,10 +159,6 @@ export function LoginPage({
         )}
       >
         <FarmScene className="h-full w-full" />
-        <span className="ember ember-1" aria-hidden="true" />
-        <span className="ember ember-2" aria-hidden="true" />
-        <span className="ember ember-3" aria-hidden="true" />
-        <span className="ember ember-4" aria-hidden="true" />
       </div>
 
       {/* Lớp dải tối mềm góc trái dưới giúp khối chữ hero nổi rõ mà không che 3 chú gà */}
@@ -188,6 +185,18 @@ export function LoginPage({
             Trang trại Đức Hoà
           </div>
         </div>
+      </div>
+
+      {/* Công tắc giảm chuyển động góc trên phải — đồng bộ trạng thái với Dashboard */}
+      <div
+        aria-hidden={revealed}
+        style={hiddenWhenRevealed}
+        className={cn(
+          "login-hero-enter absolute right-4 top-4 z-10 transition-opacity duration-200 sm:right-6 sm:top-5 lg:right-8 lg:top-6",
+          revealed && "pointer-events-none opacity-0",
+        )}
+      >
+        <MotionToggle variant="scene" />
       </div>
 
       {/* Cụm hero góc dưới trái — desktop hiện đủ cụm lớn bên trái, mobile gọn dưới chân gà */}
@@ -220,9 +229,9 @@ export function LoginPage({
             <span className="text-[color:var(--scene-ember)] lg:block">theo nhịp từng lứa gà</span>
           </h1>
 
-          <p className="max-w-[300px] text-xs leading-relaxed text-[color:var(--scene-ink-soft)] sm:max-w-sm sm:text-sm lg:max-w-[400px] lg:text-[15px]">
-            Cảnh báo sớm môi trường, theo dõi tăng trưởng đàn và hỗ trợ điều khiển an toàn từ gà con
-            đến xuất chuồng.
+          <p className="max-w-[310px] text-pretty text-xs leading-relaxed text-[color:var(--scene-ink-soft)] sm:max-w-sm sm:text-sm lg:max-w-[420px] lg:text-[15px]">
+            Cảnh báo sớm môi trường, theo dõi tăng trưởng và hỗ trợ điều khiển an toàn suốt lứa
+            nuôi.
           </p>
 
           <div className="mt-1 flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
@@ -415,11 +424,11 @@ export function LoginPage({
         </div>
       </section>
 
-      {/* Cổng ánh sáng hổ phách (Amber Iris Portal) nở ra từ tâm đèn úm khi vào Dashboard */}
+      {/* Màn trượt viền hổ phách (Kiểu 1) quét gọn từ phải sang trái trước khi mở Dashboard */}
       {exiting ? (
         <div
           aria-hidden="true"
-          className="login-iris-portal pointer-events-none fixed inset-0 z-50"
+          className="login-wipe-curtain pointer-events-none fixed inset-0 z-50"
         />
       ) : null}
 

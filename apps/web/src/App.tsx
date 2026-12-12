@@ -93,7 +93,7 @@ function Router() {
 
   useEffect(() => {
     if (!enteringApp) return;
-    const timer = window.setTimeout(() => setEnteringApp(false), 540);
+    const timer = window.setTimeout(() => setEnteringApp(false), 440);
     return () => window.clearTimeout(timer);
   }, [enteringApp]);
 

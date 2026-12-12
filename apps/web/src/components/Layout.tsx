@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Accessibility,
   BellRing,
   Bird,
   ChevronLeft,
@@ -29,6 +28,7 @@ import { useSidebarPreference } from "../lib/sidebar";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
+import { MotionToggle } from "./MotionToggle";
 import { SidebarNav } from "./SidebarNav";
 import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 
@@ -292,8 +292,8 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
               Đang trực tiếp
             </span>
-            <div className="hidden items-center gap-3 md:flex">
-              <MotionToggle />
+            <div className="hidden items-center gap-2 md:flex">
+              <MotionToggle variant="header" />
               <ThemeButton theme={theme} onClick={toggle} />
             </div>
             <Button
@@ -538,23 +538,5 @@ function SettingsSheet({
         </div>
       </div>
     </div>
-  );
-}
-
-/** Công tắc giảm chuyển động: tắt tàn lửa, entrance và chart tự vẽ cho toàn app. */
-function MotionToggle() {
-  const { reduced, toggle } = useMotionPreference();
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-pressed={reduced}
-      onClick={toggle}
-      aria-label={reduced ? "Bật chuyển động nền" : "Giảm chuyển động nền"}
-      title={reduced ? "Đang giảm chuyển động — bấm để bật lại" : "Giảm chuyển động nền"}
-    >
-      <Accessibility className="h-4 w-4" aria-hidden />
-    </Button>
   );
 }
