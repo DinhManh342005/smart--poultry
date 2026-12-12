@@ -264,3 +264,47 @@ export interface FlockReport {
   careRecords: unknown[];
   vaccinations: unknown[];
 }
+
+export type CommandType = "TURN_ON" | "TURN_OFF" | "SET_SPEED" | "SET_TARGET" | "CALIBRATE";
+export type CommandStatus = "PENDING" | "SENT" | "ACKNOWLEDGED" | "FAILED" | "TIMEOUT";
+export type CommandSourceMode = "MANUAL" | "AI_ASSISTED" | "AUTOMATIC";
+export type ControlModeType = CommandSourceMode;
+export type ControlTriggerType =
+  | "THRESHOLD"
+  | "ANOMALY"
+  | "FORECAST"
+  | "RISK_EVALUATION"
+  | "SCHEDULE"
+  | "MANUAL";
+
+export interface DeviceCommandDetail {
+  commandId: string;
+  deviceId: string;
+  commandType: CommandType;
+  desiredState?: Record<string, unknown>;
+  sourceMode: CommandSourceMode;
+  actorId?: string;
+  status: CommandStatus;
+  issuedAt?: string;
+  sentAt?: string;
+  acknowledgedAt?: string;
+  failedAt?: string;
+  failureReason?: string;
+}
+
+export interface ControlDecision {
+  id: string;
+  houseId: string;
+  policyId?: string;
+  mode: ControlModeType;
+  triggerType: ControlTriggerType;
+  decision?: Record<string, unknown>;
+  executed: boolean;
+  commandId?: string;
+  createdAt: string;
+}
+
+export interface ControlHistoryReport {
+  commands: PageResponse<DeviceCommandDetail>;
+  decisions: ControlDecision[];
+}

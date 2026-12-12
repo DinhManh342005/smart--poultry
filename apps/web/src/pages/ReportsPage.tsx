@@ -1,23 +1,44 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Bird, RefreshCw } from "lucide-react";
+import { BarChart3, Bird, RefreshCw, SlidersHorizontal } from "lucide-react";
 import {
+  DEMO_CONTROL_HISTORY,
   DEMO_ENVIRONMENT,
   DEMO_FLOCK_REPORT,
   DEMO_FLOCKS,
   fetchActiveFlocks,
+  fetchControlHistory,
   fetchEnvironmentReport,
   fetchFlockReport,
   fetchHouses,
 } from "../api/reports";
-import { METRIC_LABELS, METRIC_UNITS } from "../api/labels";
-import type { Flock, FlockReport, House, HouseEnvironmentReport, SensorReading } from "../api/types";
+import { DEMO_DEVICES, DEMO_HOUSE_NAMES, fetchDevices } from "../api/devices";
+import {
+  COMMAND_SOURCE_LABELS,
+  COMMAND_STATUS_LABELS,
+  COMMAND_TYPE_LABELS,
+  CONTROL_TRIGGER_LABELS,
+  METRIC_LABELS,
+  METRIC_UNITS,
+} from "../api/labels";
+import { commandStatusTone } from "../components/badges";
+import { StatusBadge } from "../components/StatusBadge";
+import type {
+  ControlDecision,
+  ControlHistoryReport,
+  Device,
+  Flock,
+  FlockReport,
+  House,
+  HouseEnvironmentReport,
+  SensorReading,
+} from "../api/types";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
-import { formatNumber } from "../lib/format";
+import { formatDate, formatNumber } from "../lib/format";
 import { cn } from "../lib/utils";
 
-type ReportTab = "environment" | "flock";
+type ReportTab = "environment" | "flock" | "control";
 
 const RANGES: Array<{ hours: number; label: string }> = [
   { hours: 24, label: "24 giờ" },
@@ -69,6 +90,20 @@ function Sparkline({ series }: { series: SensorReading[] }) {
   );
 }
 
+function stateSummary(state?: Record<string, unknown>): string {
+  if (!state || Object.keys(state).length === 0) {
+    return "—";
+  }
+  return Object.entries(state)
+    .slice(0, 2)
+    .map(([key, value]) => `${key}: ${String(value)}`)
+    .join(" · ");
+}
+
+function decisionTone(decision: ControlDecision): "normal" | "secondary" {
+  return decision.executed ? "normal" : "secondary";
+}
+
 export function ReportsPage() {
   const { token } = useAuth();
   const isDemo = token === "demo";
@@ -88,9 +123,20 @@ export function ReportsPage() {
   const [loadedKey, setLoadedKey] = useState<string | null>(isDemo ? "demo" : null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [controlHouseId, setControlHouseId] = useState("");
+  const [controlHistory, setControlHistory] = useState<ControlHistoryReport | null>(
+    isDemo ? DEMO_CONTROL_HISTORY : null,
+  );
+  const [deviceNames, setDeviceNames] = useState<Record<string, string>>(
+    isDemo ? Object.fromEntries(DEMO_DEVICES.map((device) => [device.id, device.deviceCode])) : {},
+  );
 
   const queryKey =
-    tab === "environment" ? `env|${houseId}|${hours}|${reloadKey}` : `flock|${flockId}|${reloadKey}`;
+    tab === "environment"
+      ? `env|${houseId}|${hours}|${reloadKey}`
+      : tab === "control"
+        ? `control|${controlHouseId}|${reloadKey}`
+        : `flock|${flockId}|${reloadKey}`;
   const loading = !isDemo && loadedKey !== queryKey;
 
   useEffect(() => {
@@ -163,6 +209,37 @@ export function ReportsPage() {
     };
   }, [isDemo, flockId, tab, reloadKey]);
 
+  useEffect(() => {
+    if (isDemo || tab !== "control") {
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      fetchControlHistory(controlHouseId || undefined),
+      fetchDevices().catch(() => [] as Device[]),
+    ])
+      .then(([report, devices]) => {
+        if (!cancelled) {
+          setControlHistory(report);
+          setDeviceNames(Object.fromEntries(devices.map((device) => [device.id, device.deviceCode])));
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Không tải được lịch sử điều khiển");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadedKey(`control|${controlHouseId}|${reloadKey}`);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, tab, controlHouseId, reloadKey]);
+
   const demoEnvironment = useMemo(
     () => (isDemo && environment ? { ...environment, house: { ...environment.house, id: houseId || environment.house.id } } : null),
     [isDemo, environment, houseId],
@@ -170,11 +247,15 @@ export function ReportsPage() {
 
   const houseOptions = houses.length > 0 ? houses : isDemo ? [DEMO_ENVIRONMENT.house] : [];
   const flockOptions = flocks.length > 0 ? flocks : isDemo ? DEMO_FLOCKS : [];
+  const controlHouseOptions = isDemo
+    ? Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({ id, name }))
+    : houseOptions;
 
   const reload = () => {
     if (isDemo) {
       setEnvironment(DEMO_ENVIRONMENT);
       setFlockReport(DEMO_FLOCK_REPORT);
+      setControlHistory(DEMO_CONTROL_HISTORY);
       return;
     }
     setReloadKey((key) => key + 1);
@@ -203,6 +284,7 @@ export function ReportsPage() {
         {[
           { value: "environment" as const, label: "Môi trường chuồng", icon: BarChart3 },
           { value: "flock" as const, label: "Hiệu suất đàn", icon: Bird },
+          { value: "control" as const, label: "Lịch sử điều khiển", icon: SlidersHorizontal },
         ].map((option) => {
           const Icon = option.icon;
           return (
@@ -336,6 +418,157 @@ export function ReportsPage() {
               {shownEnvironment.metrics.reduce((sum, metric) => sum + metric.sampleCount, 0)} mẫu đo.
             </p>
           ) : null}
+        </div>
+      ) : tab === "control" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Chuồng
+              <select
+                value={controlHouseId}
+                onChange={(event) => setControlHouseId(event.target.value)}
+                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+              >
+                <option value="">Tất cả</option>
+                {controlHouseOptions.map((house) => (
+                  <option key={house.id} value={house.id}>
+                    {house.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {controlHistory ? (
+              <span className="text-xs text-muted-foreground">
+                {controlHistory.commands.totalElements} lệnh · {controlHistory.decisions.length} quyết định tự động
+              </span>
+            ) : null}
+          </div>
+
+          {loading ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner />
+              Đang tải lịch sử điều khiển…
+            </div>
+          ) : !controlHistory || controlHistory.commands.content.length === 0 ? (
+            <div className="rounded-md border border-border bg-card p-8 text-center">
+              <SlidersHorizontal className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
+              <p className="mt-3 text-sm font-semibold text-foreground">Chưa có lệnh điều khiển nào</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Lệnh bật/tắt quạt, đèn, máy bơm sẽ xuất hiện ở đây kèm trạng thái xác nhận của thiết bị.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="hidden overflow-x-auto rounded-md border border-border bg-card sm:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Thời điểm</th>
+                      <th className="px-4 py-3">Thiết bị</th>
+                      <th className="px-4 py-3">Lệnh</th>
+                      <th className="hidden px-4 py-3 sm:table-cell">Chế độ</th>
+                      <th className="px-4 py-3">Trạng thái</th>
+                      <th className="hidden px-4 py-3 md:table-cell">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {controlHistory.commands.content.map((command) => (
+                      <tr key={command.commandId} className="transition-colors duration-150 hover:bg-secondary/40">
+                        <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(command.issuedAt)}</td>
+                        <td className="px-4 py-3 font-mono text-xs">
+                          {deviceNames[command.deviceId] ?? `${command.deviceId.slice(0, 8)}…`}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="font-semibold text-foreground">
+                            {COMMAND_TYPE_LABELS[command.commandType]}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {stateSummary(command.desiredState)}
+                          </span>
+                        </td>
+                        <td className="hidden px-4 py-3 text-xs sm:table-cell">
+                          {COMMAND_SOURCE_LABELS[command.sourceMode]}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge tone={commandStatusTone(command.status)}>
+                            {COMMAND_STATUS_LABELS[command.status]}
+                          </StatusBadge>
+                        </td>
+                        <td className="hidden px-4 py-3 text-xs text-muted-foreground md:table-cell">
+                          {command.failureReason ??
+                            (command.acknowledgedAt ? `Xác nhận ${formatDate(command.acknowledgedAt)}` : "—")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="space-y-2 sm:hidden">
+                {controlHistory.commands.content.map((command) => (
+                  <div key={command.commandId} className="rounded-md border border-border bg-card p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {COMMAND_TYPE_LABELS[command.commandType]}
+                        </p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {deviceNames[command.deviceId] ?? `${command.deviceId.slice(0, 8)}…`}
+                        </p>
+                      </div>
+                      <StatusBadge tone={commandStatusTone(command.status)}>
+                        {COMMAND_STATUS_LABELS[command.status]}
+                      </StatusBadge>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {stateSummary(command.desiredState)} · {COMMAND_SOURCE_LABELS[command.sourceMode]}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(command.issuedAt)}</p>
+                    {command.failureReason ? (
+                      <p className="mt-1 text-xs text-critical">{command.failureReason}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Nguồn: /reports/control-history · lệnh và quyết định điều khiển gần nhất.
+              </p>
+
+              <section aria-labelledby="control-decisions-title" className="space-y-2">
+                <h3 id="control-decisions-title" className="text-sm font-bold text-foreground">
+                  Quyết định tự động
+                </h3>
+                {controlHistory.decisions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Chưa có quyết định tự động nào. Quyết định từ ngưỡng hoặc AI sẽ hiện ở đây kèm lệnh đã thực thi.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {controlHistory.decisions.map((decision) => (
+                      <div key={decision.id} className="rounded-md border border-border bg-card p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-foreground">
+                            {CONTROL_TRIGGER_LABELS[decision.triggerType]}
+                          </p>
+                          <StatusBadge tone={decisionTone(decision)}>
+                            {decision.executed ? "Đã thực thi" : "Chưa thực thi"}
+                          </StatusBadge>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {COMMAND_SOURCE_LABELS[decision.mode]} · {formatDate(decision.createdAt)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {isDemo
+                            ? DEMO_HOUSE_NAMES[decision.houseId] ?? decision.houseId
+                            : houseOptions.find((house) => house.id === decision.houseId)?.name ?? decision.houseId}
+                          {decision.commandId ? ` · lệnh ${decision.commandId.slice(0, 8)}…` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

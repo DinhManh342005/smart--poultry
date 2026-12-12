@@ -2,6 +2,10 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertType,
+  CommandSourceMode,
+  CommandStatus,
+  CommandType,
+  ControlTriggerType,
   DeviceStatus,
   DeviceType,
   FarmStatus,
@@ -101,4 +105,35 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
   ADMIN: "Quản trị viên",
   FARM_MANAGER: "Quản lý trại",
   STAFF: "Nhân viên",
+};
+
+export const COMMAND_TYPE_LABELS: Record<CommandType, string> = {
+  TURN_ON: "Bật",
+  TURN_OFF: "Tắt",
+  SET_SPEED: "Đặt tốc độ",
+  SET_TARGET: "Đặt ngưỡng",
+  CALIBRATE: "Hiệu chuẩn",
+};
+
+export const COMMAND_STATUS_LABELS: Record<CommandStatus, string> = {
+  PENDING: "Chờ gửi",
+  SENT: "Đã gửi",
+  ACKNOWLEDGED: "Đã xác nhận",
+  FAILED: "Thất bại",
+  TIMEOUT: "Quá hạn",
+};
+
+export const COMMAND_SOURCE_LABELS: Record<CommandSourceMode, string> = {
+  MANUAL: "Thủ công",
+  AI_ASSISTED: "AI hỗ trợ",
+  AUTOMATIC: "Tự động",
+};
+
+export const CONTROL_TRIGGER_LABELS: Record<ControlTriggerType, string> = {
+  THRESHOLD: "Vượt ngưỡng",
+  ANOMALY: "Bất thường",
+  FORECAST: "Dự báo",
+  RISK_EVALUATION: "Đánh giá rủi ro",
+  SCHEDULE: "Theo lịch",
+  MANUAL: "Thủ công",
 };

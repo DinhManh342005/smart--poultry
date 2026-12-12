@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type {
+  ControlHistoryReport,
   Flock,
   FlockReport,
   House,
@@ -134,4 +135,76 @@ export function fetchHouses(): Promise<PageResponse<House>> {
 
 export function fetchActiveFlocks(): Promise<PageResponse<Flock>> {
   return api.get<PageResponse<Flock>>("/flocks?status=ACTIVE&page=0&size=100");
+}
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+export const DEMO_CONTROL_HISTORY: ControlHistoryReport = {
+  commands: {
+    content: [
+      {
+        commandId: "demo-cmd-01",
+        deviceId: "demo-device-5",
+        commandType: "SET_SPEED",
+        desiredState: { speedPercent: 70 },
+        sourceMode: "AUTOMATIC",
+        status: "ACKNOWLEDGED",
+        issuedAt: minutesAgo(18),
+        acknowledgedAt: minutesAgo(17),
+      },
+      {
+        commandId: "demo-cmd-02",
+        deviceId: "demo-device-6",
+        commandType: "TURN_ON",
+        desiredState: { targetC: 32 },
+        sourceMode: "MANUAL",
+        actorId: "demo",
+        status: "SENT",
+        issuedAt: minutesAgo(52),
+      },
+      {
+        commandId: "demo-cmd-03",
+        deviceId: "demo-device-5",
+        commandType: "TURN_OFF",
+        sourceMode: "MANUAL",
+        actorId: "demo",
+        status: "FAILED",
+        issuedAt: minutesAgo(130),
+        failureReason: "Thiết bị không phản hồi sau 30 giây",
+      },
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 3,
+    totalPages: 1,
+  },
+  decisions: [
+    {
+      id: "demo-decision-01",
+      houseId: "h-a",
+      mode: "AUTOMATIC",
+      triggerType: "THRESHOLD",
+      executed: true,
+      commandId: "demo-cmd-01",
+      createdAt: minutesAgo(18),
+    },
+    {
+      id: "demo-decision-02",
+      houseId: "h-d",
+      mode: "AI_ASSISTED",
+      triggerType: "ANOMALY",
+      executed: false,
+      createdAt: minutesAgo(240),
+    },
+  ],
+};
+
+export function fetchControlHistory(houseId?: string): Promise<ControlHistoryReport> {
+  const params = new URLSearchParams({ page: "0", size: "50" });
+  if (houseId) {
+    params.set("houseId", houseId);
+  }
+  return api.get<ControlHistoryReport>(`/reports/control-history?${params.toString()}`);
 }
