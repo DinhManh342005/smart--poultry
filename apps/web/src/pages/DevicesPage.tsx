@@ -1,24 +1,68 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Cpu, Plus, RefreshCw } from "lucide-react";
+import { DEMO_DEVICES, DEMO_HOUSE_NAMES, fetchDevices, filterDevices, registerDevice } from "../api/devices";
 import { api } from "../api/client";
 import { DEVICE_STATUS_LABELS, DEVICE_TYPE_LABELS } from "../api/labels";
-import type { Device, PageResponse } from "../api/types";
+import type { Device, DeviceProtocol, DeviceStatus, DeviceType, House, PageResponse } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { deviceStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
-import { formatDate } from "../lib/format";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
+import { formatRelative } from "../lib/format";
+import { cn } from "../lib/utils";
+
+const STATUS_OPTIONS: DeviceStatus[] = ["ONLINE", "STALE", "OFFLINE", "ERROR", "MAINTENANCE"];
+const TYPE_OPTIONS: DeviceType[] = [
+  "GATEWAY",
+  "SENSOR_TEMP_HUM",
+  "SENSOR_AIR_QUALITY",
+  "CAMERA",
+  "ACTUATOR_FAN",
+  "ACTUATOR_HEATER",
+  "ACTUATOR_LIGHT",
+  "ACTUATOR_VENT",
+];
+const PROTOCOL_OPTIONS: DeviceProtocol[] = ["MQTT", "HTTP", "MODBUS", "ONEWIRE"];
+
+const selectClass =
+  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 export function DevicesPage() {
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { token, user } = useAuth();
+  const isDemo = token === "demo";
+  const canWrite = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+
+  const [devices, setDevices] = useState<Device[]>(isDemo ? DEMO_DEVICES : []);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+
+  const [status, setStatus] = useState<DeviceStatus | "">("");
+  const [houseId, setHouseId] = useState("");
+
+  const [houses, setHouses] = useState<House[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({
+    houseId: "",
+    deviceCode: "",
+    deviceType: "SENSOR_TEMP_HUM" as DeviceType,
+    protocol: "MQTT" as DeviceProtocol,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const loading = !isDemo && loadedKey !== String(reloadKey);
 
   useEffect(() => {
+    if (isDemo) {
+      return;
+    }
     let cancelled = false;
-    api
-      .get<PageResponse<Device>>("/devices?page=0&size=100")
-      .then((page) => {
+    fetchDevices()
+      .then((list) => {
         if (!cancelled) {
-          setDevices(page.content);
+          setDevices(list);
           setError(null);
         }
       })
@@ -29,18 +73,97 @@ export function DevicesPage() {
       })
       .finally(() => {
         if (!cancelled) {
-          setLoading(false);
+          setLoadedKey(String(reloadKey));
         }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemo, reloadKey]);
+
+  useEffect(() => {
+    if (isDemo) {
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<PageResponse<House>>("/houses?page=0&size=100")
+      .then((page) => {
+        if (!cancelled) {
+          setHouses(page.content);
+        }
+      })
+      .catch(() => {
+        /* bộ lọc chuồng là phụ; lỗi không chặn danh sách thiết bị */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
+  const houseOptions = useMemo(() => {
+    if (isDemo) {
+      return Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({ id, name }));
+    }
+    return houses.map((house) => ({ id: house.id, name: house.name }));
+  }, [houses, isDemo]);
+
+  const houseName = (id?: string) => {
+    if (!id) {
+      return "—";
+    }
+    if (isDemo) {
+      return DEMO_HOUSE_NAMES[id] ?? id;
+    }
+    return houses.find((house) => house.id === id)?.name ?? id;
+  };
+
+  const visible = useMemo(() => filterDevices(devices, { status, houseId }), [devices, status, houseId]);
+
+  const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await registerDevice({
+        houseId: form.houseId || houseOptions[0]?.id || "",
+        deviceCode: form.deviceCode.trim(),
+        deviceType: form.deviceType,
+        protocol: form.protocol,
+      });
+      setShowForm(false);
+      setForm({ houseId: "", deviceCode: "", deviceType: "SENSOR_TEMP_HUM", protocol: "MQTT" });
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không đăng ký được thiết bị");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-foreground">Thiết bị</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Thiết bị</h2>
+          <p className="text-sm text-muted-foreground">
+            {isDemo
+              ? "Đang xem dữ liệu mẫu — không kết nối backend."
+              : `${visible.length} thiết bị${houseId || status ? " (đã lọc)" : ""} · cập nhật lần hoạt động cuối.`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)} disabled={loading || isDemo}>
+            <RefreshCw className="size-4" aria-hidden />
+            Làm mới
+          </Button>
+          {canWrite ? (
+            <Button size="sm" onClick={() => setShowForm((open) => !open)} aria-expanded={showForm}>
+              <Plus className="size-4" aria-hidden />
+              Đăng ký thiết bị
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {error ? (
@@ -49,46 +172,184 @@ export function DevicesPage() {
         </div>
       ) : null}
 
+      <Card className="flex flex-wrap items-end gap-3 p-3">
+        <label className="text-xs font-semibold text-muted-foreground">
+          <span className="mb-1 block">Trạng thái</span>
+          <select className={selectClass} value={status} onChange={(event) => setStatus(event.target.value as DeviceStatus | "")}>
+            <option value="">Tất cả</option>
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {DEVICE_STATUS_LABELS[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          <span className="mb-1 block">Chuồng</span>
+          <select className={selectClass} value={houseId} onChange={(event) => setHouseId(event.target.value)}>
+            <option value="">Tất cả</option>
+            {houseOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {status || houseId ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setStatus("");
+              setHouseId("");
+            }}
+          >
+            Xoá lọc
+          </Button>
+        ) : null}
+      </Card>
+
+      {showForm ? (
+        <Card className="p-4">
+          <form
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            onSubmit={(event) => void handleRegister(event)}
+          >
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Chuồng *</span>
+              <select
+                required
+                className={cn(selectClass, "w-full")}
+                value={form.houseId}
+                onChange={(event) => setForm((current) => ({ ...current, houseId: event.target.value }))}
+              >
+                <option value="">Chọn chuồng</option>
+                {houseOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Mã thiết bị *</span>
+              <input
+                required
+                maxLength={100}
+                className={cn(selectClass, "w-full font-mono")}
+                value={form.deviceCode}
+                onChange={(event) => setForm((current) => ({ ...current, deviceCode: event.target.value }))}
+                placeholder="ESP32-A-TEMP-01"
+              />
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Loại</span>
+              <select
+                className={cn(selectClass, "w-full")}
+                value={form.deviceType}
+                onChange={(event) => setForm((current) => ({ ...current, deviceType: event.target.value as DeviceType }))}
+              >
+                {TYPE_OPTIONS.map((type) => (
+                  <option key={type} value={type}>
+                    {DEVICE_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Giao thức</span>
+              <select
+                className={cn(selectClass, "w-full")}
+                value={form.protocol}
+                onChange={(event) => setForm((current) => ({ ...current, protocol: event.target.value as DeviceProtocol }))}
+              >
+                {PROTOCOL_OPTIONS.map((protocol) => (
+                  <option key={protocol} value={protocol}>
+                    {protocol}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+                <Button type="submit" size="sm" disabled={saving}>
+                  {saving ? "Đang lưu…" : "Lưu thiết bị"}
+                </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>
+                Huỷ
+              </Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner />
           Đang tải…
         </div>
-      ) : devices.length === 0 ? (
-        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Chưa có thiết bị nào. Đăng ký thiết bị IoT để bắt đầu thu thập dữ liệu.
-        </div>
+      ) : visible.length === 0 ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          {devices.length === 0
+            ? "Chưa có thiết bị nào. Đăng ký gateway hoặc cảm biến IoT để bắt đầu thu thập dữ liệu."
+            : "Không có thiết bị khớp bộ lọc. Thử bỏ lọc trạng thái/chuồng."}
+        </Card>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border bg-card">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Mã thiết bị</th>
-                <th className="px-4 py-3">Loại</th>
-                <th className="px-4 py-3">Vùng</th>
-                <th className="px-4 py-3">Giao thức</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3">Lần cuối hoạt động</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {devices.map((device) => (
-                <tr key={device.id} className="transition-colors duration-150 hover:bg-secondary/40">
-                  <td className="px-4 py-3 font-mono text-xs">{device.deviceCode}</td>
-                  <td className="px-4 py-3">{DEVICE_TYPE_LABELS[device.deviceType]}</td>
-                  <td className="px-4 py-3">{device.zoneId ?? "—"}</td>
-                  <td className="px-4 py-3">{device.protocol}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge tone={deviceStatusTone(device.status)}>
-                      {DEVICE_STATUS_LABELS[device.status]}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-3">{formatDate(device.lastSeenAt)}</td>
+        <>
+          <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Mã thiết bị</th>
+                  <th className="px-4 py-3">Loại</th>
+                  <th className="px-4 py-3">Chuồng</th>
+                  <th className="px-4 py-3">Giao thức</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">Hoạt động cuối</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visible.map((device) => (
+                  <tr key={device.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                    <td className="px-4 py-3">
+                      <span className="flex items-center gap-2 font-mono text-xs">
+                        <Cpu className="size-4 text-muted-foreground" aria-hidden />
+                        {device.deviceCode}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">{DEVICE_TYPE_LABELS[device.deviceType]}</td>
+                    <td className="px-4 py-3">{houseName(device.houseId)}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{device.protocol}</td>
+                    <td className="px-4 py-3">
+                      <StatusBadge tone={deviceStatusTone(device.status)}>
+                        {DEVICE_STATUS_LABELS[device.status]}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{formatRelative(device.lastSeenAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="space-y-2 md:hidden">
+            {visible.map((device) => (
+              <Card key={device.id} className="p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-sm font-semibold">{device.deviceCode}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {DEVICE_TYPE_LABELS[device.deviceType]} · {houseName(device.houseId)} · {device.protocol}
+                    </p>
+                  </div>
+                  <StatusBadge tone={deviceStatusTone(device.status)}>
+                    {DEVICE_STATUS_LABELS[device.status]}
+                  </StatusBadge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">Hoạt động cuối: {formatRelative(device.lastSeenAt)}</p>
+              </Card>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
