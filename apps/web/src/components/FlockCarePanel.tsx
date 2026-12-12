@@ -456,7 +456,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
                     required
                     type="number"
                     min="0.01"
-                    step="0.1"
+                    step="0.01"
                     className={cn(inputClass, "w-full tabular")}
                     value={feedForm.amount}
                     onChange={(e) => setFeedForm((c) => ({ ...c, amount: e.target.value }))}
@@ -549,7 +549,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
                     required
                     type="number"
                     min="0.01"
-                    step="0.1"
+                    step="0.01"
                     className={cn(inputClass, "w-full tabular")}
                     value={waterForm.amount}
                     onChange={(e) => setWaterForm((c) => ({ ...c, amount: e.target.value }))}
