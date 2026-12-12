@@ -223,7 +223,7 @@
   --ember-drift: -16px;
 }
 
-/* Quầng đèn "thở" và gà con nhấp nhô — rất nhẹ, chỉ khi người dùng cho phép chuyển động */
+/* Quầng đèn "thở", đèn đung đưa khẽ, sao nhấp nháy và chuyển động riêng cho 3 chú gà */
 @keyframes halo-breathe {
   0%,
   100% {
@@ -232,18 +232,153 @@
   }
   50% {
     opacity: 1;
-    transform: scale(1.035);
+    transform: scale(1.045);
   }
 }
 
-@keyframes chick-bob {
+@keyframes lamp-sway {
   0%,
   100% {
-    transform: translateY(0);
+    transform: rotate(-0.75deg);
   }
   50% {
-    transform: translateY(-2px);
+    transform: rotate(0.75deg);
   }
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes chick-peck-pivot {
+  0%,
+  20%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  28% {
+    transform: rotate(28deg) translate(4px, 11px);
+  }
+  33% {
+    transform: rotate(13deg) translate(2px, 4px);
+  }
+  39% {
+    transform: rotate(30deg) translate(5px, 12px);
+  }
+  52% {
+    transform: rotate(-3deg) translateY(-1px);
+  }
+  64% {
+    transform: rotate(0deg) translateY(0);
+  }
+}
+
+@keyframes chick-peck-wing {
+  0%,
+  24%,
+  46%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-10deg);
+  }
+  36% {
+    transform: rotate(-3deg);
+  }
+  41% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes chick-alert-body {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.024);
+  }
+}
+
+@keyframes chick-alert-head {
+  0%,
+  26%,
+  100% {
+    transform: rotate(0deg);
+  }
+  36%,
+  52% {
+    transform: rotate(-7deg);
+  }
+  64%,
+  74% {
+    transform: rotate(4deg);
+  }
+  84% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes chick-alert-wing {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  65% {
+    transform: rotate(-12deg);
+  }
+  69% {
+    transform: rotate(-2deg);
+  }
+  73% {
+    transform: rotate(-9deg);
+  }
+  78% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes chick-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(0);
+  }
+  95.5% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes chick-sleep-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.038, 0.962);
+  }
+}
+
+@keyframes chick-sleep-head {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-4deg) translateY(1.8px);
+  }
+}
+
+.scene-lamp {
+  transform-origin: 450px 0px;
 }
 
 .scene-halo {
@@ -256,27 +391,103 @@
   transform-origin: bottom center;
 }
 
+.chick-peck-pivot {
+  transform-origin: 0px 36px;
+}
+
+.chick-peck-wing {
+  transform-origin: -14px 12px;
+}
+
+.chick-alert-body {
+  transform-origin: 0px 44px;
+}
+
+.chick-alert-head {
+  transform-origin: 2px -8px;
+}
+
+.chick-alert-wing {
+  transform-origin: -14px 10px;
+}
+
+.chick-blink-lid {
+  transform-origin: 13.5px -28.5px;
+  transform: scaleY(0);
+}
+
+.chick-sleep-breathe {
+  transform-origin: 0px 23px;
+}
+
+.chick-sleep-head {
+  transform-origin: -8px -4px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .scene-halo {
-    animation: halo-breathe 9s ease-in-out infinite;
+  .scene-lamp {
+    animation: lamp-sway 9.5s ease-in-out infinite;
   }
-  .scene-chick {
-    animation: chick-bob 5.5s ease-in-out infinite;
+  .scene-halo {
+    animation: halo-breathe 7.5s ease-in-out infinite;
+  }
+  .scene-star {
+    animation: star-twinkle 4.8s ease-in-out infinite;
   }
   .scene-dust {
-    animation: dust-drift 18s ease-in-out infinite;
+    animation: dust-drift 16s ease-in-out infinite;
+  }
+  .chick-peck-pivot {
+    animation: chick-peck-pivot 6.4s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+  }
+  .chick-peck-wing {
+    animation: chick-peck-wing 6.4s ease-in-out infinite;
+  }
+  .chick-alert-body {
+    animation: chick-alert-body 3.8s ease-in-out infinite;
+  }
+  .chick-alert-head {
+    animation: chick-alert-head 7.6s ease-in-out infinite;
+  }
+  .chick-alert-wing {
+    animation: chick-alert-wing 7.6s ease-in-out infinite;
+  }
+  .chick-blink-lid {
+    animation: chick-blink 4.6s ease-in-out infinite;
+  }
+  .chick-sleep-breathe {
+    animation: chick-sleep-breathe 4.4s ease-in-out infinite;
+  }
+  .chick-sleep-head {
+    animation: chick-sleep-head 4.4s ease-in-out infinite;
   }
   @keyframes dust-drift {
     0%,
     100% {
       transform: translateY(0);
-      opacity: 0.75;
+      opacity: 0.72;
     }
     50% {
-      transform: translateY(-9px);
+      transform: translateY(-10px);
       opacity: 1;
     }
   }
+}
+
+.scene--paused .scene-lamp,
+.scene--paused .scene-halo,
+.scene--paused .scene-star,
+.scene--paused .scene-dust,
+.scene--paused .ember,
+.scene--paused .chick-peck-pivot,
+.scene--paused .chick-peck-wing,
+.scene--paused .chick-alert-body,
+.scene--paused .chick-alert-head,
+.scene--paused .chick-alert-wing,
+.scene--paused .chick-blink-lid,
+.scene--paused .chick-sleep-breathe,
+.scene--paused .chick-sleep-head {
+  animation-play-state: paused !important;
 }
 
 /* Mở bảng đăng nhập: cảnh lùi nhẹ (chỉ transform), panel trượt vào (300ms theo chuẩn).
@@ -328,9 +539,19 @@
   }
   .login-scene,
   .login-panel,
+  .scene-lamp,
   .scene-halo,
+  .scene-star,
   .scene-chick,
-  .scene-dust {
+  .scene-dust,
+  .chick-peck-pivot,
+  .chick-peck-wing,
+  .chick-alert-body,
+  .chick-alert-head,
+  .chick-alert-wing,
+  .chick-blink-lid,
+  .chick-sleep-breathe,
+  .chick-sleep-head {
     animation: none;
     transition: none;
   }
@@ -504,14 +725,6 @@
   }
 }
 
-/* Dừng tàn lửa khi panel mở/tab ẩn — giữ nguyên vị trí, không giật */
-.scene--paused .ember,
-.scene--paused .scene-halo,
-.scene--paused .scene-chick,
-.scene--paused .scene-dust {
-  animation-play-state: paused;
-}
-
 /* Công tắc Giảm chuyển động của người dùng thắng mọi animation một lần */
 :root[data-motion="reduce"]
   :is(
@@ -521,13 +734,20 @@
     .cine-rows > tr,
     .cine-draw,
     .cine-area,
-    .login-enter,
-    .app-enter,
-    .scene-curtain,
     .ember,
+    .scene-lamp,
     .scene-halo,
+    .scene-star,
     .scene-chick,
-    .scene-dust
+    .scene-dust,
+    .chick-peck-pivot,
+    .chick-peck-wing,
+    .chick-alert-body,
+    .chick-alert-head,
+    .chick-alert-wing,
+    .chick-blink-lid,
+    .chick-sleep-breathe,
+    .chick-sleep-head
   ) {
   animation: none !important;
 }
