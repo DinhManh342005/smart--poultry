@@ -23,6 +23,7 @@ import { TEMP_LEVEL_LABELS, type TempLevel } from "../lib/temperature";
 import { buildSmoothPath, pickLabelIndices, seriesSpanHours, takeWindow } from "../lib/chart";
 import { useReveal } from "../lib/useReveal";
 import { useInViewOnce } from "../lib/useInViewOnce";
+import { usePathDraw } from "../lib/usePathDraw";
 import {
   formatMetricNumber,
   metricDecimals,
@@ -668,6 +669,13 @@ function TempChart({
   const linePath = buildSmoothPath(coords);
   const lastCoord = coords[coords.length - 1]!;
   const areaPath = `${linePath} L ${lastCoord.x} ${baseline} L ${coords[0]!.x} ${baseline} Z`;
+  const { pathRef, dotRef, areaRef } = usePathDraw({
+    pathD: linePath,
+    endPoint: lastCoord,
+    animate,
+    duration: 900,
+    delay: 100,
+  });
   const gridValues = [minTemp, threshold, maxTemp].filter(
     (value, index, list) => list.indexOf(value) === index,
   );
@@ -734,20 +742,20 @@ function TempChart({
           ),
         )}
 
-        <path d={areaPath} className="cine-area" fill={`url(#${areaGradId})`} />
+        <path ref={areaRef} d={areaPath} fill={`url(#${areaGradId})`} />
         <path
+          ref={pathRef}
           d={linePath}
-          pathLength={1}
-          className="cine-draw"
-          data-animate={animate}
           fill="none"
           stroke="var(--primary)"
           strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx={lastCoord.x} cy={lastCoord.y} r={6} fill="var(--primary)" opacity={0.18} />
-        <circle cx={lastCoord.x} cy={lastCoord.y} r={3} fill="var(--primary)" />
+        <g ref={dotRef} transform={`translate(${lastCoord.x.toFixed(2)} ${lastCoord.y.toFixed(2)})`}>
+          <circle cx={0} cy={0} r={6.5} fill="var(--primary)" opacity={0.22} />
+          <circle cx={0} cy={0} r={3.25} fill="var(--primary)" />
+        </g>
 
         {labelIndices.map((index) => (
           <text

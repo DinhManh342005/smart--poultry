@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { SensorReading } from "../api/types";
 import { buildSmoothPath } from "../lib/chart";
+import { usePathDraw } from "../lib/usePathDraw";
 
 function sparklineCoords(
   series: SensorReading[],
@@ -16,8 +17,8 @@ function sparklineCoords(
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const padX = 3;
-  const padY = 4;
+  const padX = 4;
+  const padY = 5;
   const innerW = Math.max(1, width - padX * 2);
   const innerH = Math.max(1, height - padY * 2);
 
@@ -42,15 +43,26 @@ export function Sparkline({
 }) {
   const gradId = useId();
   const coords = sparklineCoords(series, width, height);
-  if (coords.length < 2) {
+  const valid = coords.length >= 2;
+  const linePath = valid ? buildSmoothPath(coords) : "";
+  const first = coords[0] ?? { x: 0, y: 0 };
+  const last = coords[coords.length - 1] ?? { x: 0, y: 0 };
+  const baseline = height - 2;
+  const areaPath = valid
+    ? `${linePath} L ${last.x.toFixed(2)} ${baseline} L ${first.x.toFixed(2)} ${baseline} Z`
+    : "";
+
+  const { pathRef, dotRef, areaRef } = usePathDraw({
+    pathD: linePath,
+    endPoint: last,
+    animate: valid,
+    duration: 750,
+    delay: 90,
+  });
+
+  if (!valid) {
     return <span className="text-xs text-muted-foreground">—</span>;
   }
-
-  const linePath = buildSmoothPath(coords);
-  const first = coords[0]!;
-  const last = coords[coords.length - 1]!;
-  const baseline = height - 2;
-  const areaPath = `${linePath} L ${last.x.toFixed(2)} ${baseline} L ${first.x.toFixed(2)} ${baseline} Z`;
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label={label}>
@@ -60,19 +72,20 @@ export function Sparkline({
           <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={areaPath} className="cine-area" fill={`url(#${gradId})`} />
+      <path ref={areaRef} d={areaPath} fill={`url(#${gradId})`} />
       <path
+        ref={pathRef}
         d={linePath}
-        pathLength={1}
-        className="cine-draw"
-        data-animate="true"
         fill="none"
         stroke="var(--color-primary)"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={last.x} cy={last.y} r="2.25" fill="var(--color-primary)" />
+      <g ref={dotRef} transform={`translate(${last.x.toFixed(2)} ${last.y.toFixed(2)})`}>
+        <circle cx={0} cy={0} r="4.25" fill="var(--color-primary)" opacity="0.22" />
+        <circle cx={0} cy={0} r="2.25" fill="var(--color-primary)" />
+      </g>
     </svg>
   );
 }
