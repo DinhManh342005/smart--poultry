@@ -4,14 +4,13 @@ import {
   Accessibility,
   BellRing,
   Bird,
+  ChevronLeft,
   Cpu,
   FileText,
   LayoutDashboard,
   LogOut,
   MapPinned,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -139,46 +138,49 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Sidebar (desktop) */}
       <aside
         className={cn(
-          "hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden",
+          "relative hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen",
           collapsed ? "w-[68px]" : "w-60",
-          !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
       >
-        <div
-          className={cn(
-            "flex border-b border-border",
-            collapsed ? "flex-col items-center gap-2 px-2 py-3" : "items-center gap-2.5 p-3.5",
-          )}
+        <button
+          type="button"
+          onClick={handleToggleSidebar}
+          aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+          aria-expanded={!collapsed}
+          onMouseEnter={
+            collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+          }
+          onMouseLeave={collapsed ? hideTip : undefined}
+          onFocus={
+            collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+          }
+          onBlur={collapsed ? hideTip : undefined}
+          className="absolute -right-3 top-4 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
-          <Logo className="h-9 w-9 shrink-0" />
-          {!collapsed ? (
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-bold text-foreground">Đức Hoà</div>
-              <div className="truncate text-xs text-muted-foreground">Trang trại gà thịt</div>
-            </div>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={handleToggleSidebar}
-            aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-            aria-expanded={!collapsed}
-            onMouseEnter={
-              collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
-            }
-            onMouseLeave={collapsed ? hideTip : undefined}
-            onFocus={
-              collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
-            }
-            onBlur={collapsed ? hideTip : undefined}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden />
+          <ChevronLeft
+            className={cn(
+              "h-3.5 w-3.5",
+              !reduced && "transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              collapsed && "rotate-180",
             )}
-          </Button>
+            aria-hidden
+          />
+        </button>
+
+        <div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border pl-[15px] pr-3">
+          <Logo className="h-9 w-9 shrink-0" />
+          <div
+            aria-hidden={collapsed || undefined}
+            className={cn(
+              "overflow-hidden whitespace-nowrap leading-tight",
+              !reduced && "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[160px] opacity-100",
+            )}
+          >
+            <div className="truncate text-sm font-bold text-foreground">Đức Hoà</div>
+            <div className="truncate text-xs text-muted-foreground">Trang trại gà thịt</div>
+          </div>
         </div>
 
         <SidebarNav
@@ -190,35 +192,43 @@ export function Layout({ children }: { children: ReactNode }) {
           onHideTip={hideTip}
         />
 
-        <div className={cn("border-t border-border", collapsed ? "p-2" : "p-3")}>
-          {!collapsed && user ? (
-            <div className="mb-2 px-2 text-xs">
+        <div className="overflow-hidden border-t border-border px-2.5 py-3">
+          {user ? (
+            <div
+              aria-hidden={collapsed || undefined}
+              className={cn(
+                "overflow-hidden whitespace-nowrap px-2 text-xs",
+                !reduced && "transition-[max-height,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed ? "mb-0 max-h-0 opacity-0" : "mb-2 max-h-12 opacity-100",
+              )}
+            >
               <div className="truncate font-semibold text-foreground">{user.username}</div>
               <div className="truncate text-muted-foreground">
                 {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
               </div>
             </div>
           ) : null}
-          {collapsed ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="mx-auto flex h-9 w-9 text-muted-foreground hover:text-foreground"
-              onClick={handleLogout}
-              aria-label="Đăng xuất"
-              onMouseEnter={(event) => showTip("Đăng xuất", event.currentTarget)}
-              onMouseLeave={hideTip}
-              onFocus={(event) => showTip("Đăng xuất", event.currentTarget)}
-              onBlur={hideTip}
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label={collapsed ? "Đăng xuất" : undefined}
+            onMouseEnter={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+            onMouseLeave={collapsed ? hideTip : undefined}
+            onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+            onBlur={collapsed ? hideTip : undefined}
+            className="flex h-9 w-full items-center rounded-md px-[15px] text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+            <span
+              className={cn(
+                "overflow-hidden whitespace-nowrap",
+                !reduced && "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[120px] opacity-100",
+              )}
             >
-              <LogOut className="h-4 w-4" aria-hidden />
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={handleLogout}>
-              <LogOut className="h-4 w-4" aria-hidden />
               Đăng xuất
-            </Button>
-          )}
+            </span>
+          </button>
         </div>
       </aside>
 
