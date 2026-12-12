@@ -25,6 +25,7 @@ import { useAuth } from "../auth/AuthContext";
 import { flockEventTone, flockStageTone, flockStatusTone } from "../components/badges";
 import { FlockCarePanel } from "../components/FlockCarePanel";
 import { CountUpValue, Reveal } from "../components/MotionPrimitives";
+import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -394,34 +395,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Chi tiết đàn gà">
-        {[
+      <SlidingTabs
+        ariaLabel="Chi tiết đàn gà"
+        value={tab}
+        onChange={setTab}
+        items={[
           { value: "daily" as const, label: `Nhật ký hằng ngày (${shownRecords.length})`, icon: CalendarDays },
           { value: "events" as const, label: `Sự kiện đàn (${shownEvents.length})`, icon: ClipboardList },
           { value: "care" as const, label: "Chăm sóc", icon: HeartPulse },
-        ].map((option) => {
-          const Icon = option.icon;
-          const selected = tab === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setTab(option.value)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                selected
-                  ? "border-primary/40 bg-primary/15 text-primary-text"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5" aria-hidden />
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
+        ]}
+      />
 
       {tab === "care" ? (
         <div key="tab-care" className="cine-panel">

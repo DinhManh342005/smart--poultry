@@ -33,6 +33,7 @@ import {
 import { useMotionPreference } from "../lib/motion";
 import { Badge } from "../components/ui/badge";
 import { CountUpValue } from "../components/MotionPrimitives";
+import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
@@ -595,58 +596,30 @@ function TempChartCard({ model }: { model: DashboardModel }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Chọn chuồng để xem biểu đồ">
-            {model.seriesSets.map((set) => {
-              const active = selected?.houseId === set.houseId;
-              return (
-                <button
-                  key={set.houseId}
-                  type="button"
-                  onClick={() => setSelectedId(set.houseId)}
-                  aria-pressed={active}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200",
-                    active
-                      ? "border-primary/50 bg-primary/15 text-primary-text"
-                      : "border-border text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  {set.houseCode}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            className="flex items-center gap-1 rounded-full border border-border p-0.5"
+          <SlidingTabs
             role="group"
-            aria-label="Khoảng thời gian hiển thị"
-          >
-            {[
-              { value: 0, label: "Tất cả" },
-              { value: 12, label: "12 giờ" },
-              { value: 6, label: "6 giờ" },
-            ].map((option) => {
-              const disabled = option.value > spanHours && option.value !== 0;
-              const active = hours === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setHours(option.value)}
-                  aria-pressed={active}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
-                    active
-                      ? "bg-primary/15 text-primary-text"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+            ariaLabel="Chọn chuồng để xem biểu đồ"
+            size="sm"
+            value={selected?.houseId ?? ""}
+            onChange={setSelectedId}
+            items={model.seriesSets.map((set) => ({
+              value: set.houseId,
+              label: set.houseCode,
+            }))}
+          />
+          <SlidingTabs
+            role="group"
+            ariaLabel="Khoảng thời gian hiển thị"
+            size="sm"
+            framed
+            value={String(hours)}
+            onChange={(next) => setHours(Number(next))}
+            items={[
+              { value: "0", label: "Tất cả" },
+              { value: "12", label: "12 giờ", disabled: 12 > spanHours },
+              { value: "6", label: "6 giờ", disabled: 6 > spanHours },
+            ]}
+          />
         </div>
       </CardHeader>
       <CardContent>

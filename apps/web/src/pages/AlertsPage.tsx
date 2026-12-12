@@ -6,6 +6,7 @@ import type { Alert, AlertSeverity, AlertStatus, House, PageResponse } from "../
 import { api } from "../api/client";
 import { alertSeverityTone, alertStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
+import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
@@ -157,24 +158,13 @@ export function AlertsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo trạng thái">
-          {STATUS_FILTERS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={status === option.value}
-              onClick={() => setStatus(option.value)}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
-                status === option.value
-                  ? "border-primary/60 bg-primary/15 text-primary-text"
-                  : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <SlidingTabs
+          role="group"
+          ariaLabel="Lọc theo trạng thái"
+          value={status}
+          onChange={setStatus}
+          items={STATUS_FILTERS}
+        />
         <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           <span className="sr-only">Mức độ</span>
           <select

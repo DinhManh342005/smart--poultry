@@ -26,6 +26,7 @@ import { useMotionPreference } from "../lib/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
+import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 
 interface NavItem {
   path: string;
@@ -108,6 +109,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const activeNavPath =
+    NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.disabled && isActive(item.path, route))?.path ?? "";
+  const [desktopNavRef, desktopIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
+  const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
 
   const handleLogout = () => {
     logout();
@@ -126,9 +131,15 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
+        <nav ref={desktopNavRef} className="relative flex-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
+          <span
+            ref={desktopIndicatorRef}
+            aria-hidden
+            style={{ opacity: 0 }}
+            className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-primary/15 before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-0.5 before:rounded-full before:bg-primary"
+          />
           {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="mb-4">
+            <div key={group.label} className="relative z-10 mb-4">
               <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {group.label}
               </div>
@@ -160,10 +171,10 @@ export function Layout({ children }: { children: ReactNode }) {
                         href={`#${item.path}`}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200",
+                          "relative z-10 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200",
                           active
-                            ? "bg-primary/15 text-primary-text"
-                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                            ? "text-primary-text"
+                            : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                         )}
                       >
                         <Icon className="h-4 w-4" aria-hidden />
@@ -243,9 +254,16 @@ export function Layout({ children }: { children: ReactNode }) {
 
         {/* mobile nav */}
         <nav
-          className="flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
+          ref={mobileNavRef}
+          className="relative flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
           aria-label="Điều hướng trên điện thoại"
         >
+          <span
+            ref={mobileIndicatorRef}
+            aria-hidden
+            style={{ opacity: 0 }}
+            className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-primary/15"
+          />
           {NAV_GROUPS.flatMap((group) => group.items)
             .filter((item) => !item.disabled)
             .map((item) => {
@@ -257,8 +275,8 @@ export function Layout({ children }: { children: ReactNode }) {
                   href={`#${item.path}`}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium",
-                    active ? "bg-primary/15 text-primary-text" : "text-muted-foreground",
+                    "relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150",
+                    active ? "text-primary-text" : "text-muted-foreground",
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden />

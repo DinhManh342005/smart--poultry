@@ -42,6 +42,7 @@ import type {
 } from "../api/types";
 import { careResultTone, careScheduleStatusTone } from "./badges";
 import { CountUpValue } from "./MotionPrimitives";
+import { SlidingTabs } from "./SlidingTabs";
 import { StatusBadge } from "./StatusBadge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -396,35 +397,18 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Nhóm chăm sóc đàn">
-        {[
+      <SlidingTabs
+        ariaLabel="Nhóm chăm sóc đàn"
+        shape="rounded"
+        value={section}
+        onChange={setSection}
+        items={[
           { value: "feed" as const, label: `Thức ăn (${shownFeeds.length})`, icon: Wheat },
           { value: "water" as const, label: `Nước uống (${shownWaters.length})`, icon: Droplets },
           { value: "schedule" as const, label: `Lịch chăm sóc (${shownSchedules.length})`, icon: CalendarCheck },
           { value: "vaccination" as const, label: `Tiêm phòng (${shownVaccinations.length})`, icon: Syringe },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = section === item.value;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSection(item.value)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                active
-                  ? "border-primary/40 bg-primary/15 text-primary-text"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5" aria-hidden />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+        ]}
+      />
 
       {section === "feed" ? (
         <section key="care-feed" className="cine-panel space-y-3" aria-label="Ghi nhận thức ăn">

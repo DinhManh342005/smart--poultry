@@ -33,6 +33,7 @@ import type {
 } from "../api/types";
 import { Sparkline } from "../components/Sparkline";
 import { CountUpValue } from "../components/MotionPrimitives";
+import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
@@ -243,33 +244,16 @@ export function ReportsPage() {
         </Button>
       </div>
 
-      <div className="flex gap-1.5" role="tablist" aria-label="Loại báo cáo">
-        {[
+      <SlidingTabs
+        ariaLabel="Loại báo cáo"
+        value={tab}
+        onChange={setTab}
+        items={[
           { value: "environment" as const, label: "Môi trường chuồng", icon: BarChart3 },
           { value: "flock" as const, label: "Hiệu suất đàn", icon: Bird },
           { value: "control" as const, label: "Lịch sử điều khiển", icon: SlidersHorizontal },
-        ].map((option) => {
-          const Icon = option.icon;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={tab === option.value}
-              onClick={() => setTab(option.value)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
-                tab === option.value
-                  ? "border-primary/60 bg-primary/15 text-primary-text"
-                  : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
+        ]}
+      />
 
       {error ? (
         <div
@@ -300,24 +284,16 @@ export function ReportsPage() {
                 ))}
               </select>
             </label>
-            <div className="flex gap-1.5" role="group" aria-label="Khoảng thời gian">
-              {RANGES.map((range) => (
-                <button
-                  key={range.hours}
-                  type="button"
-                  aria-pressed={hours === range.hours}
-                  onClick={() => setHours(range.hours)}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
-                    hours === range.hours
-                      ? "border-primary/60 bg-primary/15 text-primary-text"
-                      : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-                  )}
-                >
-                  {range.label}
-                </button>
-              ))}
-            </div>
+            <SlidingTabs
+              role="group"
+              ariaLabel="Khoảng thời gian"
+              value={String(hours)}
+              onChange={(next) => setHours(Number(next))}
+              items={RANGES.map((range) => ({
+                value: String(range.hours),
+                label: range.label,
+              }))}
+            />
           </div>
 
           {loading ? (
