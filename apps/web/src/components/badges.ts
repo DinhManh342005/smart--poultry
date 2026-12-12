@@ -1,6 +1,8 @@
 import type {
   AlertSeverity,
   AlertStatus,
+  CareResult,
+  CareScheduleStatus,
   CommandStatus,
   DeviceStatus,
   FarmStatus,
@@ -86,6 +88,20 @@ const FLOCK_EVENT_TONES: Record<FlockEventType, BadgeTone> = {
   OTHER: "secondary",
 };
 
+const CARE_SCHEDULE_STATUS_TONES: Record<CareScheduleStatus, BadgeTone> = {
+  PENDING: "attention",
+  IN_PROGRESS: "cold",
+  COMPLETED: "normal",
+  SKIPPED: "secondary",
+  OVERDUE: "critical",
+};
+
+const CARE_RESULT_TONES: Record<CareResult, BadgeTone> = {
+  SUCCESS: "normal",
+  PARTIAL: "attention",
+  FAILED: "critical",
+};
+
 export const deviceStatusTone = (status: DeviceStatus): BadgeTone => DEVICE_STATUS_TONES[status];
 
 export const commandStatusTone = (status: CommandStatus): BadgeTone => COMMAND_STATUS_TONES[status];
@@ -97,3 +113,5 @@ export const alertStatusTone = (status: AlertStatus): BadgeTone => ALERT_STATUS_
 export const flockStatusTone = (status: FlockStatus): BadgeTone => FLOCK_STATUS_TONES[status];
 export const flockStageTone = (stage: FlockStage): BadgeTone => FLOCK_STAGE_TONES[stage];
 export const flockEventTone = (type: FlockEventType): BadgeTone => FLOCK_EVENT_TONES[type];
+export const careScheduleStatusTone = (status: CareScheduleStatus): BadgeTone => CARE_SCHEDULE_STATUS_TONES[status];
+export const careResultTone = (result: CareResult): BadgeTone => CARE_RESULT_TONES[result];

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, CheckCircle2, ClipboardList, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardList, HeartPulse, Plus, RefreshCw } from "lucide-react";
 import { api } from "../api/client";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
 import {
@@ -23,6 +23,7 @@ import {
 import type { Flock, FlockDailyRecord, FlockEvent, FlockEventType, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockEventTone, flockStageTone, flockStatusTone } from "../components/badges";
+import { FlockCarePanel } from "../components/FlockCarePanel";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -30,7 +31,7 @@ import { Spinner } from "../components/ui/spinner";
 import { formatDate, formatDateOnly, formatNumber } from "../lib/format";
 import { cn } from "../lib/utils";
 
-type FlockDetailTab = "daily" | "events";
+type FlockDetailTab = "daily" | "events" | "care";
 
 const EVENT_TYPES: FlockEventType[] = [
   "MORTALITY",
@@ -392,6 +393,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         {[
           { value: "daily" as const, label: `Nhật ký hằng ngày (${shownRecords.length})`, icon: CalendarDays },
           { value: "events" as const, label: `Sự kiện đàn (${shownEvents.length})`, icon: ClipboardList },
+          { value: "care" as const, label: "Chăm sóc", icon: HeartPulse },
         ].map((option) => {
           const Icon = option.icon;
           const selected = tab === option.value;
@@ -416,7 +418,14 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         })}
       </div>
 
-      {tab === "daily" ? (
+      {tab === "care" ? (
+        <FlockCarePanel
+          flockId={shownFlock.id}
+          isDemo={isDemo}
+          canRecord={canRecord}
+          flockActive={shownFlock.status === "ACTIVE"}
+        />
+      ) : tab === "daily" ? (
         <section className="space-y-3" aria-label="Nhật ký hằng ngày">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Nhật ký hằng ngày</h3>

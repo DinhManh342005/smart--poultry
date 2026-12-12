@@ -2,6 +2,10 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertType,
+  CareFrequency,
+  CareResult,
+  CareScheduleStatus,
+  CareType,
   CommandSourceMode,
   CommandStatus,
   CommandType,
@@ -9,6 +13,7 @@ import type {
   DeviceStatus,
   DeviceType,
   FarmStatus,
+  FeedStage,
   FlockEventType,
   FlockSourceType,
   FlockStage,
@@ -18,6 +23,8 @@ import type {
   ReadingQuality,
   RoleCode,
   SensorMetric,
+  VaccinationRoute,
+  VaccineType,
 } from "./types";
 
 export const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
@@ -171,4 +178,56 @@ export const FLOCK_SOURCE_LABELS: Record<FlockSourceType, string> = {
   REAL_OBSERVATION: "Quan sát thực tế",
   SIMULATED: "Mô phỏng",
   IMPORTED: "Nhập từ tệp",
+};
+
+export const CARE_TYPE_LABELS: Record<CareType, string> = {
+  FEEDING: "Cho ăn",
+  WATERING: "Cấp nước",
+  CLEANING: "Vệ sinh chuồng",
+  DISINFECTION: "Sát trùng",
+  VACCINATION: "Tiêm vắc-xin",
+  INSPECTION: "Kiểm tra đàn",
+  WEIGHING: "Cân mẫu",
+  OTHER: "Khác",
+};
+
+export const CARE_FREQUENCY_LABELS: Record<CareFrequency, string> = {
+  ONCE: "Một lần",
+  DAILY: "Hằng ngày",
+  WEEKLY: "Hằng tuần",
+  CUSTOM: "Tuỳ chỉnh",
+};
+
+export const CARE_SCHEDULE_STATUS_LABELS: Record<CareScheduleStatus, string> = {
+  PENDING: "Chờ thực hiện",
+  IN_PROGRESS: "Đang thực hiện",
+  COMPLETED: "Đã hoàn thành",
+  SKIPPED: "Đã bỏ qua",
+  OVERDUE: "Quá hạn",
+};
+
+export const CARE_RESULT_LABELS: Record<CareResult, string> = {
+  SUCCESS: "Đạt yêu cầu",
+  PARTIAL: "Hoàn thành một phần",
+  FAILED: "Chưa đạt",
+};
+
+export const FEED_STAGE_LABELS: Record<FeedStage, string> = {
+  STARTER: "Cám úm",
+  GROWER: "Cám sinh trưởng",
+  FINISHER: "Cám vỗ béo",
+  BREEDER: "Cám giống",
+};
+
+export const VACCINE_TYPE_LABELS: Record<VaccineType, string> = {
+  LIVE: "Sống nhược độc",
+  INACTIVATED: "Vô hoạt",
+  RECOMBINANT: "Tái tổ hợp",
+};
+
+export const VACCINATION_ROUTE_LABELS: Record<VaccinationRoute, string> = {
+  DRINKING_WATER: "Pha nước uống",
+  SPRAY: "Phun sương",
+  INJECTION: "Tiêm",
+  EYE_DROP: "Nhỏ mắt / mũi",
 };

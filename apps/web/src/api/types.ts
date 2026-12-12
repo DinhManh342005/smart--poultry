@@ -295,6 +295,149 @@ export interface CreateFlockEventInput {
   sourceType?: FlockSourceType;
 }
 
+export type CareFrequency = "ONCE" | "DAILY" | "WEEKLY" | "CUSTOM";
+export type CareResult = "SUCCESS" | "PARTIAL" | "FAILED";
+export type CareScheduleStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED" | "OVERDUE";
+export type CareSourceType = "MANUAL_ENTRY" | "REAL_OBSERVATION" | "SIMULATED" | "IOT_MEASURED" | "IMPORTED";
+export type CareType =
+  | "FEEDING"
+  | "WATERING"
+  | "CLEANING"
+  | "DISINFECTION"
+  | "VACCINATION"
+  | "INSPECTION"
+  | "WEIGHING"
+  | "OTHER";
+export type FeedStage = "STARTER" | "GROWER" | "FINISHER" | "BREEDER";
+export type VaccinationRoute = "DRINKING_WATER" | "SPRAY" | "INJECTION" | "EYE_DROP";
+export type VaccineType = "LIVE" | "INACTIVATED" | "RECOMBINANT";
+
+export interface FeedType {
+  id: string;
+  code?: string;
+  name: string;
+  description?: string;
+  unit?: string;
+  proteinPercent?: string | number;
+  energyKcalKg?: string | number;
+  stage?: FeedStage;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface FeedRecord {
+  id: string;
+  flockId: string;
+  feedTypeId?: string;
+  feedTypeName?: string;
+  recordDate: string;
+  amount: string | number;
+  unit?: string;
+  sourceType?: CareSourceType;
+  notes?: string;
+  recordedBy?: string;
+  createdAt?: string;
+}
+
+export interface CreateFeedRecordInput {
+  recordDate: string;
+  amount: number;
+  unit?: string;
+  feedTypeId?: string;
+  sourceType?: CareSourceType;
+  notes?: string;
+}
+
+export interface WaterRecord {
+  id: string;
+  flockId: string;
+  recordDate: string;
+  amount: string | number;
+  unit?: string;
+  sourceType?: CareSourceType;
+  notes?: string;
+  recordedBy?: string;
+  createdAt?: string;
+}
+
+export interface CreateWaterRecordInput {
+  recordDate: string;
+  amount: number;
+  unit?: string;
+  sourceType?: CareSourceType;
+  notes?: string;
+}
+
+export interface CareSchedule {
+  id: string;
+  flockId: string;
+  title: string;
+  type: CareType;
+  scheduledAt: string;
+  frequency?: CareFrequency;
+  assignee?: string;
+  description?: string;
+  status: CareScheduleStatus;
+  sourceType?: CareSourceType;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateCareScheduleInput {
+  title: string;
+  type: CareType;
+  scheduledAt: string;
+  frequency?: CareFrequency;
+  assignee?: string;
+  description?: string;
+  sourceType?: CareSourceType;
+}
+
+export interface CareRecord {
+  id: string;
+  scheduleId?: string;
+  flockId: string;
+  completedAt: string;
+  result: CareResult;
+  note?: string;
+  performedBy?: string;
+  createdAt?: string;
+}
+
+export interface CreateCareRecordInput {
+  completedAt: string;
+  result: CareResult;
+  note?: string;
+}
+
+export interface Vaccination {
+  id: string;
+  flockId: string;
+  vaccineName: string;
+  vaccineType?: VaccineType;
+  manufacturer?: string;
+  batchNumber?: string;
+  administeredAt: string;
+  dosage?: string;
+  route?: VaccinationRoute;
+  administeredBy?: string;
+  notes?: string;
+  sourceType?: CareSourceType;
+  createdAt?: string;
+}
+
+export interface CreateVaccinationInput {
+  vaccineName: string;
+  vaccineType?: VaccineType;
+  manufacturer?: string;
+  batchNumber?: string;
+  administeredAt: string;
+  dosage?: string;
+  route?: VaccinationRoute;
+  notes?: string;
+  sourceType?: CareSourceType;
+}
+
 export interface EnvironmentMetricSummary {
   metric: SensorMetric;
   unit?: string;
