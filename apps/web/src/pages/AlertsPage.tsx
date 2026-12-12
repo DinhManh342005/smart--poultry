@@ -140,8 +140,8 @@ export function AlertsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="reveal-block flex flex-wrap items-end justify-between gap-3">
+    <div className="cine-page space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Cảnh báo</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -156,7 +156,7 @@ export function AlertsPage() {
         </Button>
       </div>
 
-      <div className="reveal-block flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo trạng thái">
           {STATUS_FILTERS.map((option) => (
             <button
@@ -221,9 +221,15 @@ export function AlertsPage() {
           </p>
         </div>
       ) : (
-        <ul className="reveal-block divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+        <ul
+          key={`alerts-${status}-${severity}`}
+          className="cine-stagger divide-y divide-border overflow-hidden rounded-md border border-border bg-card"
+        >
           {alerts.map((alert) => (
-            <li key={alert.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start">
+            <li
+              key={alert.id}
+              className="flex flex-col gap-2 p-4 transition-colors duration-150 hover:bg-secondary/30 sm:flex-row sm:items-start"
+            >
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span
                   className={cn(

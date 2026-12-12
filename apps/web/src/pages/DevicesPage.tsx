@@ -142,7 +142,7 @@ export function DevicesPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Thiết bị</h1>
@@ -210,7 +210,7 @@ export function DevicesPage() {
       </Card>
 
       {showForm ? (
-        <Card className="p-4">
+        <Card className="cine-panel p-4">
           <form
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             onSubmit={(event) => void handleRegister(event)}
@@ -294,7 +294,7 @@ export function DevicesPage() {
             : "Không có thiết bị khớp bộ lọc. Thử bỏ lọc trạng thái/chuồng."}
         </Card>
       ) : (
-        <>
+        <div key={`devices-${status}-${houseId}`}>
           <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
@@ -307,7 +307,7 @@ export function DevicesPage() {
                   <th className="px-4 py-3">Hoạt động cuối</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="cine-rows divide-y divide-border">
                 {visible.map((device) => (
                   <tr key={device.id} className="transition-colors duration-150 hover:bg-secondary/40">
                     <td className="px-4 py-3">
@@ -331,9 +331,9 @@ export function DevicesPage() {
             </table>
           </div>
 
-          <div className="space-y-2 md:hidden">
+          <div className="cine-stagger space-y-2 md:hidden">
             {visible.map((device) => (
-              <Card key={device.id} className="p-3">
+              <Card key={device.id} className="cine-interactive p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-mono text-sm font-semibold">{device.deviceCode}</p>
@@ -349,7 +349,7 @@ export function DevicesPage() {
               </Card>
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

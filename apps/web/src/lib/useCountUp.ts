@@ -32,7 +32,7 @@ function motionReduced(): boolean {
   );
 }
 
-const DURATION = 450;
+const DURATION = 850;
 
 /**
  * Tiến độ 0..1 chạy một lần khi `active`; tắt chuyển động thì trả thẳng giá trị đích.
@@ -52,7 +52,7 @@ export function useCountUp(target: number | null, active: boolean): number | nul
     let frame = 0;
     const tick = (now: number) => {
       const next = Math.min(1, (now - start) / DURATION);
-      setProgress(1 - Math.pow(1 - next, 3));
+      setProgress(1 - Math.pow(1 - next, 4));
       if (next < 1) {
         frame = requestAnimationFrame(tick);
       } else {

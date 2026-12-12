@@ -32,6 +32,7 @@ import type {
   HouseEnvironmentReport,
 } from "../api/types";
 import { Sparkline } from "../components/Sparkline";
+import { CountUpValue } from "../components/MotionPrimitives";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
@@ -226,8 +227,8 @@ export function ReportsPage() {
   const shownEnvironment = isDemo ? demoEnvironment : environment;
 
   return (
-    <div className="space-y-4">
-      <div className="reveal-block flex flex-wrap items-end justify-between gap-3">
+    <div className="cine-page space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Báo cáo</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -283,7 +284,7 @@ export function ReportsPage() {
       ) : null}
 
       {tab === "environment" ? (
-        <div className="space-y-4">
+        <div key={`env-${houseId}-${hours}`} className="cine-panel space-y-4">
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Chuồng
@@ -347,7 +348,7 @@ export function ReportsPage() {
                     <th className="hidden px-4 py-3 sm:table-cell">Xu hướng</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="cine-rows divide-y divide-border">
                   {shownEnvironment.metrics.map((metric) => {
                     const unit = metric.unit ?? METRIC_UNITS[metric.metric];
                     return (
@@ -382,7 +383,7 @@ export function ReportsPage() {
           ) : null}
         </div>
       ) : tab === "control" ? (
-        <div className="space-y-4">
+        <div key={`ctrl-${controlHouseId}`} className="cine-panel space-y-4">
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Chuồng
@@ -433,7 +434,7 @@ export function ReportsPage() {
                       <th className="hidden px-4 py-3 md:table-cell">Ghi chú</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="cine-rows divide-y divide-border">
                     {controlHistory.commands.content.map((command) => (
                       <tr key={command.commandId} className="transition-colors duration-150 hover:bg-secondary/40">
                         <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(command.issuedAt)}</td>
@@ -465,9 +466,9 @@ export function ReportsPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="space-y-2 sm:hidden">
+              <div className="cine-stagger space-y-2 sm:hidden">
                 {controlHistory.commands.content.map((command) => (
-                  <div key={command.commandId} className="rounded-md border border-border bg-card p-3">
+                  <div key={command.commandId} className="cine-interactive rounded-md border border-border bg-card p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
@@ -504,9 +505,9 @@ export function ReportsPage() {
                     Chưa có quyết định tự động nào. Quyết định từ ngưỡng hoặc AI sẽ hiện ở đây kèm lệnh đã thực thi.
                   </p>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="cine-stagger grid gap-3 sm:grid-cols-2">
                     {controlHistory.decisions.map((decision) => (
-                      <div key={decision.id} className="rounded-md border border-border bg-card p-4">
+                      <div key={decision.id} className="cine-interactive rounded-md border border-border bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">
                             {CONTROL_TRIGGER_LABELS[decision.triggerType]}
@@ -533,7 +534,7 @@ export function ReportsPage() {
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div key={`flock-${flockId}`} className="cine-panel space-y-4">
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Đàn
@@ -566,7 +567,7 @@ export function ReportsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-md border border-border bg-card p-4">
+              <div className="cine-sheen rounded-md border border-border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-foreground">{flockReport.flock.code}</p>
@@ -581,30 +582,58 @@ export function ReportsPage() {
                   </span>
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  {
-                    label: "Tỷ lệ sống",
-                    value: formatNumber(flockReport.summary.survivalRatePercent, "%"),
-                  },
-                  {
-                    label: "Tổng thức ăn",
-                    value: formatNumber(flockReport.summary.totalFeedKg, "kg"),
-                  },
-                  {
-                    label: "Tổng nước uống",
-                    value: formatNumber(flockReport.summary.totalWaterL, "L"),
-                  },
-                  {
-                    label: "Chết / loại",
-                    value: `${flockReport.summary.totalMortalityCount} / ${flockReport.summary.totalCulledCount}`,
-                  },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-md border border-border bg-card p-4">
-                    <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
-                    <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{item.value}</p>
-                  </div>
-                ))}
+              <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Tỷ lệ sống</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                    <CountUpValue
+                      key={`surv-${flockReport.flock.id}`}
+                      value={
+                        flockReport.summary.survivalRatePercent !== undefined
+                          ? Number(flockReport.summary.survivalRatePercent)
+                          : null
+                      }
+                      decimals={1}
+                      unit="%"
+                    />
+                  </p>
+                </div>
+                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Tổng thức ăn</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                    <CountUpValue
+                      key={`feed-${flockReport.flock.id}`}
+                      value={
+                        flockReport.summary.totalFeedKg !== undefined
+                          ? Number(flockReport.summary.totalFeedKg)
+                          : null
+                      }
+                      decimals={1}
+                      unit="kg"
+                    />
+                  </p>
+                </div>
+                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Tổng nước uống</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                    <CountUpValue
+                      key={`water-${flockReport.flock.id}`}
+                      value={
+                        flockReport.summary.totalWaterL !== undefined
+                          ? Number(flockReport.summary.totalWaterL)
+                          : null
+                      }
+                      decimals={1}
+                      unit="L"
+                    />
+                  </p>
+                </div>
+                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Chết / loại</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                    {flockReport.summary.totalMortalityCount} / {flockReport.summary.totalCulledCount}
+                  </p>
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Nguồn: /reports/flocks · tổng hợp từ nhật ký đàn,

@@ -7,7 +7,7 @@ import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS } from "../api/labels";
 import type { Flock, FlockStatus, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockStageTone, flockStatusTone } from "../components/badges";
-import { CountUpValue, Reveal } from "../components/MotionPrimitives";
+import { CountUpValue } from "../components/MotionPrimitives";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -355,7 +355,7 @@ export function FlocksPage() {
             : "Không có đàn khớp bộ lọc. Thử bỏ lọc trạng thái hoặc chuồng."}
         </Card>
       ) : (
-        <Reveal>
+        <div key={`flocks-${status}-${houseId}`}>
           <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
@@ -369,11 +369,11 @@ export function FlocksPage() {
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="cine-rows divide-y divide-border">
                 {visible.map((flock) => {
                   const rate = survivalRatePercent(flock);
                   return (
-                    <tr key={flock.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                    <tr key={flock.id} className="group transition-colors duration-150 hover:bg-secondary/40">
                       <td className="px-4 py-3">
                         <a
                           href={`#/flocks/${flock.id}`}
@@ -418,7 +418,10 @@ export function FlocksPage() {
                           className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
                         >
                           Chi tiết
-                          <ArrowRight className="size-3.5" aria-hidden />
+                          <ArrowRight
+                            className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                            aria-hidden
+                          />
                         </a>
                       </td>
                     </tr>
@@ -462,7 +465,7 @@ export function FlocksPage() {
               );
             })}
           </div>
-        </Reveal>
+        </div>
       )}
     </div>
   );
