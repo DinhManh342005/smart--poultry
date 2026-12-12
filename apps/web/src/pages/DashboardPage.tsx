@@ -65,6 +65,12 @@ export function DashboardPage() {
   }
   return (
     <div className="cine-page space-y-4 motion-safe-fade">
+      <div>
+        <h1 className="text-[22px] font-bold tracking-tight text-foreground">Bảng điều khiển</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Theo dõi nhiệt độ, độ ẩm, NH₃ và tình trạng đàn theo thời gian thực.
+        </p>
+      </div>
       {source === "demo" ? <DemoBanner /> : null}
       <SummaryBar model={model} refreshing={refreshing} onRefresh={refresh} />
       <AlertStrip alerts={model.alerts} houses={model.houses} />

@@ -5,6 +5,7 @@ import {
   BellRing,
   Bird,
   ChevronLeft,
+  ChevronRight,
   Cpu,
   FileText,
   LayoutDashboard,
@@ -71,35 +72,35 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function pageTitle(route: string): string {
+function pageBreadcrumb(route: string): { group?: string; title: string } {
   if (route === "/" || route === "") {
-    return "Bảng điều khiển";
+    return { group: "Giám sát", title: "Bảng điều khiển" };
   }
   if (route.startsWith("/farms")) {
-    return "Trang trại";
+    return { group: "Giám sát", title: "Trang trại" };
   }
   if (route.startsWith("/houses")) {
-    return "Chuồng trại";
+    return { group: "Giám sát", title: "Chuồng trại" };
   }
   if (route.startsWith("/flocks")) {
-    return "Đàn gà";
+    return { group: "Vận hành", title: "Đàn gà" };
   }
   if (route.startsWith("/control")) {
-    return "Điều khiển";
+    return { group: "Vận hành", title: "Điều khiển" };
   }
   if (route.startsWith("/devices")) {
-    return "Thiết bị";
+    return { group: "Vận hành", title: "Thiết bị" };
   }
   if (route.startsWith("/alerts")) {
-    return "Cảnh báo";
+    return { group: "Vận hành", title: "Cảnh báo" };
   }
   if (route.startsWith("/ai")) {
-    return "AI Insights";
+    return { group: "Phân tích", title: "AI Insights" };
   }
   if (route.startsWith("/reports")) {
-    return "Báo cáo";
+    return { group: "Phân tích", title: "Báo cáo" };
   }
-  return "Smart Poultry";
+  return { title: "Smart Poultry" };
 }
 
 function isActive(path: string, route: string): boolean {
@@ -132,6 +133,7 @@ export function Layout({ children }: { children: ReactNode }) {
       (item) => !item.disabled && isActive(item.path, route),
     )?.path ?? "";
   const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
+  const crumb = pageBreadcrumb(route);
 
   const handleLogout = () => {
     logout();
@@ -143,7 +145,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Sidebar (desktop) */}
       <aside
         className={cn(
-          "relative hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen",
+          "app-shell-sidebar relative hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen",
           collapsed ? "w-[68px]" : "w-60",
           !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
@@ -203,46 +205,50 @@ export function Layout({ children }: { children: ReactNode }) {
         />
 
         <div className="overflow-hidden border-t border-border px-2.5 py-3">
-          {user ? (
-            <div
-              aria-hidden={collapsed || undefined}
-              className={cn(
-                "overflow-hidden whitespace-nowrap px-2 text-xs",
-                !reduced &&
-                  "transition-[max-height,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                collapsed ? "mb-0 max-h-0 opacity-0" : "mb-2 max-h-12 opacity-100",
-              )}
-            >
-              <div className="truncate font-semibold text-foreground">{user.username}</div>
-              <div className="truncate text-muted-foreground">
-                {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+          <div className="overflow-hidden rounded-md border border-border/50 bg-background/70 p-1.5 dark:bg-secondary/35">
+            {user ? (
+              <div
+                aria-hidden={collapsed || undefined}
+                className={cn(
+                  "overflow-hidden whitespace-nowrap px-2 text-xs",
+                  !reduced &&
+                    "transition-[max-height,opacity,margin,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  collapsed
+                    ? "mb-0 max-h-0 border-b-0 pb-0 opacity-0"
+                    : "mb-1.5 max-h-14 border-b border-border/40 pb-2 pt-0.5 opacity-100",
+                )}
+              >
+                <div className="truncate font-semibold text-foreground">{user.username}</div>
+                <div className="truncate text-muted-foreground">
+                  {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+                </div>
               </div>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label={collapsed ? "Đăng xuất" : undefined}
-            onMouseEnter={
-              collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined
-            }
-            onMouseLeave={collapsed ? hideTip : undefined}
-            onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
-            onBlur={collapsed ? hideTip : undefined}
-            className="flex h-9 w-full items-center rounded-md px-[15px] text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          >
-            <LogOut className="h-4 w-4 shrink-0" aria-hidden />
-            <span
-              className={cn(
-                "overflow-hidden whitespace-nowrap",
-                !reduced &&
-                  "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[120px] opacity-100",
-              )}
+            ) : null}
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label={collapsed ? "Đăng xuất" : undefined}
+              onMouseEnter={
+                collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined
+              }
+              onMouseLeave={collapsed ? hideTip : undefined}
+              onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+              onBlur={collapsed ? hideTip : undefined}
+              className="flex h-9 w-full items-center rounded-md px-[9px] text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
-              Đăng xuất
-            </span>
-          </button>
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+              <span
+                className={cn(
+                  "overflow-hidden whitespace-nowrap",
+                  !reduced &&
+                    "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[120px] opacity-100",
+                )}
+              >
+                Đăng xuất
+              </span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -258,22 +264,28 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
+        <header className="app-shell-topbar flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
           {/* brand (mobile only) */}
           <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
             <Logo className="h-8 w-8" />
             <span className="text-sm font-bold">Đức Hoà</span>
           </span>
 
-          {route === "/" || route === "" ? (
-            <h1 className="truncate whitespace-nowrap text-[22px] font-bold tracking-tight text-foreground">
-              {pageTitle(route)}
-            </h1>
-          ) : (
-            <span className="truncate whitespace-nowrap text-sm font-semibold text-muted-foreground">
-              {pageTitle(route)}
-            </span>
-          )}
+          <nav
+            aria-label="Vị trí trang hiện tại"
+            className="flex min-w-0 items-center gap-1.5 truncate text-sm"
+          >
+            {crumb.group ? (
+              <>
+                <span className="hidden text-muted-foreground sm:inline">{crumb.group}</span>
+                <ChevronRight
+                  className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/60 sm:inline"
+                  aria-hidden
+                />
+              </>
+            ) : null}
+            <span className="truncate font-semibold text-foreground">{crumb.title}</span>
+          </nav>
 
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden items-center gap-1.5 rounded-full bg-normal/15 px-2 py-0.5 text-xs font-medium text-normal sm:inline-flex">
@@ -333,7 +345,7 @@ export function Layout({ children }: { children: ReactNode }) {
             })}
         </nav>
 
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="app-shell-main flex-1 p-4 md:p-6">{children}</main>
       </div>
 
       <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
