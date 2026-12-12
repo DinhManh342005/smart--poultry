@@ -26,6 +26,7 @@ import { useMotionPreference } from "../lib/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
+import { SidebarNav } from "./SidebarNav";
 import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 
 interface NavItem {
@@ -111,7 +112,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const activeNavPath =
     NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.disabled && isActive(item.path, route))?.path ?? "";
-  const [desktopNavRef, desktopIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
   const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
 
   const handleLogout = () => {
@@ -131,67 +131,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav ref={desktopNavRef} className="relative flex-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
-          <span
-            ref={desktopIndicatorRef}
-            aria-hidden
-            style={{ opacity: 0 }}
-            className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-primary/15 before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-0.5 before:rounded-full before:bg-primary"
-          />
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="relative z-10 mb-4">
-              <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {group.label}
-              </div>
-              <ul className="ml-2 space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item.path, route);
-                  if (item.disabled) {
-                    return (
-                      <li key={item.path}>
-                        <span
-                          className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground/60"
-                          aria-disabled="true"
-                        >
-                          <Icon className="h-4 w-4" aria-hidden />
-                          <span className="flex-1">{item.label}</span>
-                          {item.badge ? (
-                            <span className="rounded-full bg-attention/15 px-1.5 py-0.5 text-[11px] font-semibold text-attention">
-                              {item.badge}
-                            </span>
-                          ) : null}
-                        </span>
-                      </li>
-                    );
-                  }
-                  return (
-                    <li key={item.path}>
-                      <a
-                        href={`#${item.path}`}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "relative z-10 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200",
-                          active
-                            ? "text-primary-text"
-                            : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
-                        )}
-                      >
-                        <Icon className="h-4 w-4" aria-hidden />
-                        <span className="flex-1">{item.label}</span>
-                        {item.badge ? (
-                          <span className="rounded-full bg-attention/15 px-1.5 py-0.5 text-[11px] font-semibold text-attention">
-                            {item.badge}
-                          </span>
-                        ) : null}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
+        <SidebarNav groups={NAV_GROUPS} route={route} isActive={isActive} />
 
         <div className="border-t border-border p-3">
           {user ? (
