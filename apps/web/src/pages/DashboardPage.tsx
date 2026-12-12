@@ -32,6 +32,7 @@ import {
 } from "../lib/useCountUp";
 import { useMotionPreference } from "../lib/motion";
 import { Badge } from "../components/ui/badge";
+import { CountUpValue } from "../components/MotionPrimitives";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
@@ -66,15 +67,15 @@ export function DashboardPage() {
       {source === "demo" ? <DemoBanner /> : null}
       <SummaryBar model={model} refreshing={refreshing} onRefresh={refresh} />
       <AlertStrip alerts={model.alerts} houses={model.houses} />
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Reveal className="min-w-0">
+      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] xl:items-stretch">
+        <Reveal className="h-full min-w-0">
           <FarmMap houses={model.houses} />
         </Reveal>
-        <div className="grid content-start gap-4">
+        <div className="flex h-full flex-col gap-4">
           <Reveal>
             <RiskCard model={model} />
           </Reveal>
-          <Reveal>
+          <Reveal className="flex flex-1 flex-col">
             <AiJobsCard model={model} />
           </Reveal>
         </div>
@@ -223,12 +224,12 @@ function AlertStrip({ alerts, houses }: { alerts: AlertItem[]; houses: HouseStat
 
 function FarmMap({ houses }: { houses: HouseStatus[] }) {
   return (
-    <Card className="cine-sheen">
+    <Card className="cine-sheen flex h-full flex-col">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Sơ đồ trang trại</CardTitle>
         <span className="text-xs text-muted-foreground">Màu = mức nhiệt độ hiện tại</span>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col justify-between">
         <div className="cine-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
           {houses.map((house) => (
             <HouseCard key={house.id} house={house} />
@@ -341,44 +342,128 @@ function Legend() {
   );
 }
 
+function RiskGauge({
+  score,
+  strokeColor,
+  toneClass,
+  animate,
+}: {
+  score: number;
+  strokeColor: string;
+  toneClass: string;
+  animate: boolean;
+}) {
+  const clamped = Math.min(100, Math.max(0, score));
+  const cx = 70;
+  const cy = 68;
+  const r = 52;
+  const startX = cx - r;
+  const trackPath = `M ${startX} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
+  const ratio = clamped / 100;
+  const theta = Math.PI * (1 - ratio);
+  const endX = cx + r * Math.cos(theta);
+  const endY = cy - r * Math.sin(theta);
+  const activePath =
+    clamped > 0 ? `M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX.toFixed(2)} ${endY.toFixed(2)}` : "";
+
+  const { pathRef, dotRef } = usePathDraw({
+    pathD: activePath,
+    endPoint: { x: endX, y: endY },
+    animate: animate && clamped > 0,
+    duration: 850,
+    delay: 80,
+  });
+
+  return (
+    <div className="relative h-[82px] w-[140px] shrink-0">
+      <svg
+        viewBox="0 0 140 82"
+        className="block h-full w-full overflow-visible"
+        role="img"
+        aria-label={`Chỉ số rủi ro ${clamped} trên 100`}
+      >
+        <path
+          d={trackPath}
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth={7.5}
+          strokeLinecap="round"
+        />
+        {clamped > 0 ? (
+          <>
+            <path
+              ref={pathRef}
+              d={activePath}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={7.5}
+              strokeLinecap="round"
+            />
+            <g ref={dotRef} transform={`translate(${endX.toFixed(2)} ${endY.toFixed(2)})`}>
+              <circle cx={0} cy={0} r={7} fill={strokeColor} opacity={0.22} />
+              <circle cx={0} cy={0} r={3.5} fill={strokeColor} />
+            </g>
+          </>
+        ) : null}
+      </svg>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0.5 flex flex-col items-center leading-none">
+        <span className={cn("font-mono text-3xl font-semibold tabular", toneClass)}>
+          <CountUpValue value={clamped} />
+        </span>
+        <span className="mt-1 text-[11px] font-medium text-muted-foreground">/ 100</span>
+      </div>
+    </div>
+  );
+}
+
 function RiskCard({ model }: { model: DashboardModel }) {
+  const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.35);
   const { score, label, note, factors } = model.risk;
   const tone = score >= 75 ? "text-critical" : score >= 45 ? "text-attention" : "text-normal";
+  const strokeColor =
+    score >= 75 ? "var(--critical)" : score >= 45 ? "var(--attention)" : "var(--normal)";
+
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>Mức rủi ro</CardTitle>
-        <Badge variant={score >= 75 ? "critical" : score >= 45 ? "attention" : "normal"}>
-          {label}
-        </Badge>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-baseline gap-2">
-          <span className={cn("font-mono text-4xl font-semibold tabular", tone)}>{score}</span>
-          <span className="text-xs text-muted-foreground">/ 100</span>
-        </div>
-        <ul className="space-y-1 text-sm text-foreground/90">
-          {factors.map((factor) => (
-            <li key={factor} className="flex items-start gap-2">
-              <span
-                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground"
-                aria-hidden
-              />
-              {factor}
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-border/60 pt-2 text-xs leading-relaxed text-muted-foreground">
-          {note}
-        </p>
-      </CardContent>
-    </Card>
+    <div ref={gaugeRef}>
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <CardTitle>Mức rủi ro</CardTitle>
+          <Badge variant={score >= 75 ? "critical" : score >= 45 ? "attention" : "normal"}>
+            {label}
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
+            <RiskGauge
+              score={score}
+              strokeColor={strokeColor}
+              toneClass={tone}
+              animate={gaugeInView}
+            />
+            <ul className="min-w-0 flex-1 space-y-1.5 text-sm text-foreground/90">
+              {factors.map((factor) => (
+                <li key={factor} className="flex items-start gap-2">
+                  <span
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground"
+                    aria-hidden
+                  />
+                  <span>{factor}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="border-t border-border/60 pt-2 text-xs leading-relaxed text-muted-foreground">
+            {note}
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 function AiJobsCard({ model }: { model: DashboardModel }) {
   return (
-    <Card>
+    <Card className="flex h-full flex-1 flex-col">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Phân tích AI</CardTitle>
         <Badge variant="default">
@@ -386,9 +471,9 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
           AI
         </Badge>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="flex flex-1 flex-col justify-between gap-3">
         {model.aiJobs.length === 0 ? (
-          <div className="py-2 text-sm text-muted-foreground">
+          <div className="py-1 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Chưa có lượt phân tích nào</p>
             <p className="mt-1 text-xs leading-relaxed">
               Job phân tích ảnh/camera của AI service sẽ xuất hiện ở đây kèm mô hình và trạng thái.
@@ -410,6 +495,16 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
             ))}
           </ul>
         )}
+        <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+          <span>Trạng thái hàng đợi: sẵn sàng</span>
+          <a
+            href="#/reports"
+            className="inline-flex items-center gap-0.5 font-semibold text-primary-text underline-offset-4 hover:underline"
+          >
+            Xem báo cáo
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        </div>
       </CardContent>
     </Card>
   );
