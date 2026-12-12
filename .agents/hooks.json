@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/guard.sh",
+            "command": "\"C:/Program Files/Git/bin/bash.exe\" ./hooks/guard.sh",
             "timeout": 10
           }
         ]
