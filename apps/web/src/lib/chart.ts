@@ -41,26 +41,72 @@ export function takeWindow(
 }
 
 /**
- * Đường cong Catmull-Rom → Bézier (căng 1 = mượt chuẩn).
- * Đi qua đúng từng điểm, không cần thư viện.
+ * Đường cong Monotone Cubic Hermite (Fritsch–Carlson, tương đương D3 curveMonotoneX).
+ * Mượt, đi qua đúng mọi điểm đo và không bao giờ vọt lố (overshoot) qua đỉnh/đáy thật.
  */
-export function buildSmoothPath(points: Array<{ x: number; y: number }>, tension = 1): string {
-  if (points.length === 0) return "";
+export function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
+  const n = points.length;
+  if (n === 0) return "";
   const first = points[0]!;
-  if (points.length === 1) return `M ${first.x} ${first.y}`;
+  if (n === 1) return `M ${first.x} ${first.y}`;
+  if (n === 2) {
+    const second = points[1]!;
+    return `M ${first.x} ${first.y} L ${second.x} ${second.y}`;
+  }
+
+  const dx = new Array<number>(n - 1);
+  const slopes = new Array<number>(n - 1);
+  for (let i = 0; i < n - 1; i += 1) {
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const stepX = p2.x - p1.x;
+    dx[i] = stepX;
+    slopes[i] = stepX === 0 ? 0 : (p2.y - p1.y) / stepX;
+  }
+
+  const tangents = new Array<number>(n).fill(0);
+  tangents[0] = slopes[0]!;
+  tangents[n - 1] = slopes[n - 2]!;
+
+  for (let i = 1; i < n - 1; i += 1) {
+    const s0 = slopes[i - 1]!;
+    const s1 = slopes[i]!;
+    if (s0 * s1 <= 0) {
+      tangents[i] = 0;
+    } else {
+      const h0 = dx[i - 1]!;
+      const h1 = dx[i]!;
+      const denom = (2 * h1 + h0) / s0 + (h1 + 2 * h0) / s1;
+      tangents[i] = denom === 0 ? 0 : (3 * (h0 + h1)) / denom;
+    }
+  }
+
+  for (let i = 0; i < n - 1; i += 1) {
+    const s = slopes[i]!;
+    if (s === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+      continue;
+    }
+    const a = tangents[i]! / s;
+    const b = tangents[i + 1]! / s;
+    const hypot = Math.hypot(a, b);
+    if (hypot > 3) {
+      const scale = 3 / hypot;
+      tangents[i] = scale * a * s;
+      tangents[i + 1] = scale * b * s;
+    }
+  }
 
   let path = `M ${first.x} ${first.y}`;
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const p0 = points[index - 1] ?? points[index]!;
-    const p1 = points[index]!;
-    const p2 = points[index + 1]!;
-    const p3 = points[index + 2] ?? p2;
-
-    const c1x = p1.x + ((p2.x - p0.x) / 6) * tension;
-    const c1y = p1.y + ((p2.y - p0.y) / 6) * tension;
-    const c2x = p2.x - ((p3.x - p1.x) / 6) * tension;
-    const c2y = p2.y - ((p3.y - p1.y) / 6) * tension;
-
+  for (let i = 0; i < n - 1; i += 1) {
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const h = (p2.x - p1.x) / 3;
+    const c1x = p1.x + h;
+    const c1y = p1.y + tangents[i]! * h;
+    const c2x = p2.x - h;
+    const c2y = p2.y - tangents[i + 1]! * h;
     path += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
   }
   return path;

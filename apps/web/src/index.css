@@ -431,10 +431,10 @@
   }
 
   .cine-draw[data-animate="true"] {
-    animation: cine-draw 500ms 100ms cubic-bezier(0.2, 0, 0, 1) forwards;
+    animation: cine-draw 750ms 100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .cine-area {
-    animation: cine-fade 300ms 480ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: cine-fade 360ms 420ms cubic-bezier(0.2, 0, 0, 1) both;
   }
 
   @keyframes cine-up {
@@ -475,7 +475,7 @@
       opacity: 0;
     }
     to {
-      opacity: 0.08;
+      opacity: 1;
     }
   }
 }

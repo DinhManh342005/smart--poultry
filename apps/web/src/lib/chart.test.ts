@@ -62,6 +62,22 @@ describe("buildSmoothPath", () => {
     expect(path.match(/C/g)).toHaveLength(2);
     expect(path).not.toContain("NaN");
   });
+
+  it("không vọt lố (overshoot) ở đoạn phẳng sau đoạn dốc", () => {
+    const path = buildSmoothPath([
+      { x: 0, y: 30 },
+      { x: 20, y: 10 },
+      { x: 40, y: 10 },
+      { x: 60, y: 10 },
+    ]);
+    const controlYs = [...path.matchAll(/C [\d.-]+ ([\d.-]+), [\d.-]+ ([\d.-]+),/g)].flatMap((match) => [
+      Number(match[1]),
+      Number(match[2]),
+    ]);
+    expect(controlYs.length).toBeGreaterThan(0);
+    expect(Math.min(...controlYs)).toBeGreaterThanOrEqual(10);
+    expect(Math.max(...controlYs)).toBeLessThanOrEqual(30);
+  });
 });
 
 describe("pickLabelIndices", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
@@ -614,6 +614,7 @@ function TempChart({
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(560);
+  const areaGradId = useId();
   const { points, stepHours, spanHours } = takeWindow(series, hours);
   const threshold = 27;
 
@@ -665,7 +666,8 @@ function TempChart({
 
   const coords = points.map((point, index) => ({ x: x(index), y: y(point.temp) }));
   const linePath = buildSmoothPath(coords);
-  const areaPath = `${linePath} L ${coords[coords.length - 1]!.x} ${baseline} L ${coords[0]!.x} ${baseline} Z`;
+  const lastCoord = coords[coords.length - 1]!;
+  const areaPath = `${linePath} L ${lastCoord.x} ${baseline} L ${coords[0]!.x} ${baseline} Z`;
   const gridValues = [minTemp, threshold, maxTemp].filter(
     (value, index, list) => list.indexOf(value) === index,
   );
@@ -686,6 +688,13 @@ function TempChart({
         role="img"
         aria-label={`Biểu đồ nhiệt độ ${hours} giờ, từ ${formatVn(rawMin)} đến ${formatVn(rawMax)} độ C`}
       >
+        <defs>
+          <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.22" />
+            <stop offset="85%" stopColor="var(--primary)" stopOpacity="0.03" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {gridValues.map((temp) => (
           <g key={temp}>
             <line
@@ -725,12 +734,7 @@ function TempChart({
           ),
         )}
 
-        <path
-          d={areaPath}
-          className="cine-area"
-          fill="var(--primary)"
-          opacity={0.08}
-        />
+        <path d={areaPath} className="cine-area" fill={`url(#${areaGradId})`} />
         <path
           d={linePath}
           pathLength={1}
@@ -738,19 +742,12 @@ function TempChart({
           data-animate={animate}
           fill="none"
           stroke="var(--primary)"
-          strokeWidth={2}
+          strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {coords.map((point, index) => (
-          <circle
-            key={`dot-${points[index]!.time}-${index}`}
-            cx={point.x}
-            cy={point.y}
-            r={2.5}
-            fill="var(--primary)"
-          />
-        ))}
+        <circle cx={lastCoord.x} cy={lastCoord.y} r={6} fill="var(--primary)" opacity={0.18} />
+        <circle cx={lastCoord.x} cy={lastCoord.y} r={3} fill="var(--primary)" />
 
         {labelIndices.map((index) => (
           <text
