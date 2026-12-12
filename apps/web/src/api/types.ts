@@ -206,8 +206,18 @@ export interface AlertQuery {
   size?: number;
 }
 
-export type FlockStatus = "ACTIVE" | "COMPLETED" | "CANCELLED";
+export type FlockStatus = "ACTIVE" | "COMPLETED" | "CULLED" | "DISEASE_OUTBREAK";
 export type FlockStage = "BROODING" | "GROWING" | "FINISHING";
+export type FlockSourceType = "MANUAL_ENTRY" | "REAL_OBSERVATION" | "SIMULATED" | "IMPORTED";
+export type FlockEventType =
+  | "MORTALITY"
+  | "CULLING"
+  | "VACCINATION"
+  | "TREATMENT"
+  | "MOVEMENT"
+  | "TRANSFER_OUT"
+  | "ADDITION"
+  | "OTHER";
 
 export interface Flock {
   id: string;
@@ -220,11 +230,69 @@ export interface Flock {
   ageInDays: number;
   developmentStage: FlockStage;
   status: FlockStatus;
-  sourceType?: string;
+  sourceType?: FlockSourceType;
   notes?: string;
   completedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CreateFlockInput {
+  houseId: string;
+  code: string;
+  breedType?: string;
+  startDate: string;
+  initialCount: number;
+  sourceType?: FlockSourceType;
+  notes?: string;
+}
+
+export interface FlockDailyRecord {
+  id: string;
+  flockId: string;
+  recordDate: string;
+  ageInDays: number;
+  currentCount: number;
+  averageWeight?: string | number;
+  feedAmount?: string | number;
+  waterAmount?: string | number;
+  mortalityCount: number;
+  cullCount: number;
+  sourceType?: FlockSourceType;
+  notes?: string;
+  createdAt?: string;
+}
+
+export interface CreateFlockDailyRecordInput {
+  recordDate: string;
+  currentCount?: number;
+  averageWeight?: number;
+  feedAmount?: number;
+  waterAmount?: number;
+  mortalityCount?: number;
+  cullCount?: number;
+  sourceType?: FlockSourceType;
+  notes?: string;
+}
+
+export interface FlockEvent {
+  id: string;
+  flockId: string;
+  eventType: FlockEventType;
+  quantity: number;
+  occurredAt: string;
+  reason?: string;
+  sourceType?: FlockSourceType;
+  performedBy?: string;
+  createdAt?: string;
+}
+
+export interface CreateFlockEventInput {
+  eventType: FlockEventType;
+  quantity: number;
+  occurredAt: string;
+  reason?: string;
+  sourceType?: FlockSourceType;
 }
 
 export interface EnvironmentMetricSummary {

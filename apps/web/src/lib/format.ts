@@ -9,6 +9,24 @@ export function formatDate(iso?: string): string {
   return date.toLocaleString("vi-VN");
 }
 
+export function formatDateOnly(iso?: string): string {
+  if (!iso) {
+    return "—";
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    return new Date(year, month - 1, day).toLocaleDateString("vi-VN");
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleDateString("vi-VN");
+}
+
 export function formatRelative(iso?: string): string {
   if (!iso) {
     return "—";
@@ -31,13 +49,13 @@ export function formatRelative(iso?: string): string {
   return formatDate(iso);
 }
 
-export function formatNumber(value?: string, unit?: string, digits = 1): string {
+export function formatNumber(value?: string | number, unit?: string, digits = 1): string {
   if (value === undefined || value === null || value === "") {
     return "—";
   }
-  const numeric = Number(value);
+  const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric)) {
-    return value;
+    return String(value);
   }
   const text = numeric.toLocaleString("vi-VN", { maximumFractionDigits: digits });
   return unit ? `${text} ${unit}` : text;

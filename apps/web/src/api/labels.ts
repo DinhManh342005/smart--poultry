@@ -9,6 +9,10 @@ import type {
   DeviceStatus,
   DeviceType,
   FarmStatus,
+  FlockEventType,
+  FlockSourceType,
+  FlockStage,
+  FlockStatus,
   HouseOrientation,
   HouseStatus,
   ReadingQuality,
@@ -136,4 +140,35 @@ export const CONTROL_TRIGGER_LABELS: Record<ControlTriggerType, string> = {
   RISK_EVALUATION: "Đánh giá rủi ro",
   SCHEDULE: "Theo lịch",
   MANUAL: "Thủ công",
+};
+
+export const FLOCK_STATUS_LABELS: Record<FlockStatus, string> = {
+  ACTIVE: "Đang nuôi",
+  COMPLETED: "Đã xuất chuồng",
+  CULLED: "Đã loại thải",
+  DISEASE_OUTBREAK: "Cảnh báo dịch bệnh",
+};
+
+export const FLOCK_STAGE_LABELS: Record<FlockStage, string> = {
+  BROODING: "Úm",
+  GROWING: "Sinh trưởng",
+  FINISHING: "Vỗ béo",
+};
+
+export const FLOCK_EVENT_TYPE_LABELS: Record<FlockEventType, string> = {
+  MORTALITY: "Gà chết",
+  CULLING: "Loại thải",
+  VACCINATION: "Tiêm vắc-xin",
+  TREATMENT: "Điều trị",
+  MOVEMENT: "Chuyển chuồng",
+  TRANSFER_OUT: "Xuất bớt",
+  ADDITION: "Nhập bổ sung",
+  OTHER: "Sự kiện khác",
+};
+
+export const FLOCK_SOURCE_LABELS: Record<FlockSourceType, string> = {
+  MANUAL_ENTRY: "Nhập tay",
+  REAL_OBSERVATION: "Quan sát thực tế",
+  SIMULATED: "Mô phỏng",
+  IMPORTED: "Nhập từ tệp",
 };

@@ -5,6 +5,8 @@ import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { FarmsPage } from "./pages/FarmsPage";
+import { FlockDetailPage } from "./pages/FlockDetailPage";
+import { FlocksPage } from "./pages/FlocksPage";
 import { HouseDetailPage } from "./pages/HouseDetailPage";
 import { HousesPage } from "./pages/HousesPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -52,6 +54,22 @@ function Router() {
     return (
       <Layout>
         <HousesPage farmId={query.get("farmId")} />
+      </Layout>
+    );
+  }
+
+  if (first === "flocks") {
+    const flockId = segments[1];
+    if (flockId) {
+      return (
+        <Layout>
+          <FlockDetailPage flockId={flockId} />
+        </Layout>
+      );
+    }
+    return (
+      <Layout>
+        <FlocksPage />
       </Layout>
     );
   }

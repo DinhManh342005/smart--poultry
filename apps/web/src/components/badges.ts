@@ -4,6 +4,9 @@ import type {
   CommandStatus,
   DeviceStatus,
   FarmStatus,
+  FlockEventType,
+  FlockStage,
+  FlockStatus,
   HouseStatus,
   ReadingQuality,
 } from "../api/types";
@@ -59,6 +62,30 @@ const ALERT_STATUS_TONES: Record<AlertStatus, BadgeTone> = {
   DISMISSED: "secondary",
 };
 
+const FLOCK_STATUS_TONES: Record<FlockStatus, BadgeTone> = {
+  ACTIVE: "normal",
+  COMPLETED: "secondary",
+  CULLED: "attention",
+  DISEASE_OUTBREAK: "critical",
+};
+
+const FLOCK_STAGE_TONES: Record<FlockStage, BadgeTone> = {
+  BROODING: "attention",
+  GROWING: "cold",
+  FINISHING: "normal",
+};
+
+const FLOCK_EVENT_TONES: Record<FlockEventType, BadgeTone> = {
+  MORTALITY: "critical",
+  CULLING: "attention",
+  VACCINATION: "normal",
+  TREATMENT: "cold",
+  MOVEMENT: "secondary",
+  TRANSFER_OUT: "secondary",
+  ADDITION: "normal",
+  OTHER: "secondary",
+};
+
 export const deviceStatusTone = (status: DeviceStatus): BadgeTone => DEVICE_STATUS_TONES[status];
 
 export const commandStatusTone = (status: CommandStatus): BadgeTone => COMMAND_STATUS_TONES[status];
@@ -67,3 +94,6 @@ export const houseStatusTone = (status: HouseStatus): BadgeTone => HOUSE_STATUS_
 export const qualityTone = (quality: ReadingQuality): BadgeTone => QUALITY_TONES[quality];
 export const alertSeverityTone = (severity: AlertSeverity): BadgeTone => ALERT_SEVERITY_TONES[severity];
 export const alertStatusTone = (status: AlertStatus): BadgeTone => ALERT_STATUS_TONES[status];
+export const flockStatusTone = (status: FlockStatus): BadgeTone => FLOCK_STATUS_TONES[status];
+export const flockStageTone = (stage: FlockStage): BadgeTone => FLOCK_STAGE_TONES[stage];
+export const flockEventTone = (type: FlockEventType): BadgeTone => FLOCK_EVENT_TONES[type];
