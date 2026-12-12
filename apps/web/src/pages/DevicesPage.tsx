@@ -145,7 +145,7 @@ export function DevicesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Thiết bị</h2>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Thiết bị</h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."

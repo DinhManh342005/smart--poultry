@@ -30,7 +30,6 @@ import { COMMAND_SOURCE_LABELS, CONTROL_TRIGGER_LABELS } from "../api/labels";
 import type { ControlDecision, ControlMode, ControlPolicy, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { controlModeTone } from "../components/badges";
-import { Reveal } from "../components/MotionPrimitives";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -247,7 +246,7 @@ export function ControlPage() {
     <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Điều khiển chuồng trại</h2>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Điều khiển chuồng trại</h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu (mô phỏng) — chế độ chỉ đọc khi không kết nối backend."
@@ -347,7 +346,7 @@ export function ControlPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
-                <h3 className="text-base font-semibold text-foreground">Chế độ điều khiển</h3>
+                <h2 className="text-base font-semibold text-foreground">Chế độ điều khiển</h2>
               </div>
               {canManage && shownMode ? (
                 <Button
@@ -433,11 +432,10 @@ export function ControlPage() {
             ) : null}
           </section>
 
-          <Reveal>
-            <section className="space-y-3" aria-label="Đề xuất điều khiển">
-              <h3 className="text-base font-semibold text-foreground">
-                Đề xuất & quyết định điều khiển ({shownRecommendations.length})
-              </h3>
+          <section className="space-y-3" aria-label="Đề xuất điều khiển">
+            <h2 className="text-base font-semibold text-foreground">
+              Đề xuất & quyết định điều khiển ({shownRecommendations.length})
+            </h2>
               {shownRecommendations.length === 0 ? (
                 <Card className="p-8 text-center text-sm text-muted-foreground">
                   Chưa có đề xuất điều khiển nào cho chuồng này. Khi AI hoặc quy tắc cảnh báo phát hiện rủi ro, đề xuất sẽ
@@ -502,14 +500,12 @@ export function ControlPage() {
                 })}
                 </div>
               )}
-            </section>
-          </Reveal>
+          </section>
 
-          <Reveal>
-            <section className="space-y-3" aria-label="Chính sách và giới hạn an toàn">
-              <h3 className="text-base font-semibold text-foreground">
-                Chính sách điều khiển & giới hạn an toàn ({shownPolicies.length})
-              </h3>
+          <section className="space-y-3" aria-label="Chính sách và giới hạn an toàn">
+            <h2 className="text-base font-semibold text-foreground">
+              Chính sách điều khiển & giới hạn an toàn ({shownPolicies.length})
+            </h2>
               {shownPolicies.length === 0 ? (
                 <Card className="p-8 text-center text-sm text-muted-foreground">
                   Chưa có chính sách điều khiển cho chuồng này. Thiết lập chính sách kèm giới hạn an toàn cứng trước khi
@@ -537,36 +533,42 @@ export function ControlPage() {
                         </span>
                       </div>
 
-                      <div className="mt-3 grid gap-3 md:grid-cols-2">
-                        <div className="rounded-md border border-border bg-secondary/30 p-3">
-                          <div className="text-xs font-semibold text-muted-foreground">Cấu hình vận hành</div>
+                      <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-2">
+                        <div>
+                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Cấu hình vận hành
+                          </div>
                           {configEntries.length === 0 ? (
                             <p className="mt-2 text-xs text-muted-foreground">Không có tham số.</p>
                           ) : (
-                            <dl className="mt-2 space-y-1 text-xs">
+                            <dl className="mt-2 divide-y divide-border/50 text-xs">
                               {configEntries.map(([key, value]) => (
-                                <div key={key} className="flex items-center justify-between gap-2">
+                                <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
                                   <dt className="font-mono text-muted-foreground">{key}</dt>
-                                  <dd className="font-semibold text-foreground tabular">{formatParamValue(value)}</dd>
+                                  <dd className="text-right font-mono font-semibold text-foreground tabular">
+                                    {formatParamValue(value)}
+                                  </dd>
                                 </div>
                               ))}
                             </dl>
                           )}
                         </div>
 
-                        <div className="rounded-md border border-attention/30 bg-attention/5 p-3">
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                            <ShieldCheck className="size-4 text-attention" aria-hidden />
-                            Giới hạn an toàn cứng (tách riêng ngưỡng vận hành)
+                        <div className="border-t border-border pt-4 md:border-l-2 md:border-t-0 md:border-l-attention/60 md:pl-4 md:pt-0">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground">
+                            <ShieldCheck className="size-4 shrink-0 text-attention" aria-hidden />
+                            Giới hạn an toàn cứng
                           </div>
                           {safetyEntries.length === 0 ? (
                             <p className="mt-2 text-xs text-muted-foreground">Chưa khai báo giới hạn an toàn.</p>
                           ) : (
-                            <dl className="mt-2 space-y-1 text-xs">
+                            <dl className="mt-2 divide-y divide-border/50 text-xs">
                               {safetyEntries.map(([key, value]) => (
-                                <div key={key} className="flex items-center justify-between gap-2">
+                                <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
                                   <dt className="font-mono text-muted-foreground">{key}</dt>
-                                  <dd className="font-semibold text-foreground tabular">{formatParamValue(value)}</dd>
+                                  <dd className="text-right font-mono font-semibold text-foreground tabular">
+                                    {formatParamValue(value)}
+                                  </dd>
                                 </div>
                               ))}
                             </dl>
@@ -578,8 +580,7 @@ export function ControlPage() {
                 })}
                 </div>
               )}
-            </section>
-          </Reveal>
+          </section>
         </>
       )}
     </div>

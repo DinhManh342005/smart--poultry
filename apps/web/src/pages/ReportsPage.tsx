@@ -229,7 +229,7 @@ export function ReportsPage() {
     <div className="space-y-4">
       <div className="reveal-block flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Báo cáo</h2>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Báo cáo</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."
@@ -259,7 +259,7 @@ export function ReportsPage() {
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
                 tab === option.value
-                  ? "border-primary/60 bg-primary/15 text-primary"
+                  ? "border-primary/60 bg-primary/15 text-primary-text"
                   : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
               )}
             >
@@ -309,7 +309,7 @@ export function ReportsPage() {
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
                     hours === range.hours
-                      ? "border-primary/60 bg-primary/15 text-primary"
+                      ? "border-primary/60 bg-primary/15 text-primary-text"
                       : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                   )}
                 >
@@ -576,7 +576,7 @@ export function ReportsPage() {
                       {STAGE_LABELS[flockReport.flock.developmentStage]}
                     </p>
                   </div>
-                  <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-text">
                     {flockReport.flock.currentCount.toLocaleString("vi-VN")} con
                   </span>
                 </div>

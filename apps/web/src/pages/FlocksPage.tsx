@@ -165,7 +165,7 @@ export function FlocksPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Đàn gà</h2>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Đàn gà</h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend."

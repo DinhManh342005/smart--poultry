@@ -102,9 +102,9 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       </a>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-foreground">
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
           {house ? `${house.name} (${house.code})` : "Chuồng trại"}
-        </h2>
+        </h1>
         {house ? (
           <StatusBadge tone={houseStatusTone(house.status)}>
             {HOUSE_STATUS_LABELS[house.status]}

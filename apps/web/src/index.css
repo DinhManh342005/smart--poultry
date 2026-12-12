@@ -28,10 +28,10 @@
   /* tô mềm bên trong icon nút sáng/tối (đổi sang 1 nếu muốn bản đặc) */
   --icon-fill-opacity: 0.2;
 
-  /* ngữ nghĩa nhiệt độ */
+  /* ngữ nghĩa nhiệt độ (đủ tương phản AA ≥ 4.5:1 trên nền tint sáng) */
   --normal: #0a5c36;
   --attention: #6b4512;
-  --critical: #d64545;
+  --critical: #b42323;
   --cold: #0f6288;
 
   /* brand (logo) — tile/lamp/frame đổi theo theme; màu chính cố định */

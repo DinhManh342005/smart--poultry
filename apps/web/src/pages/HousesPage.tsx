@@ -51,7 +51,7 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-foreground">Chuồng trại</h2>
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Chuồng trại</h1>
         <select
           aria-label="Lọc theo trang trại"
           value={filterFarmId}

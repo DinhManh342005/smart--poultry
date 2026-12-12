@@ -143,7 +143,7 @@ export function AlertsPage() {
     <div className="space-y-4">
       <div className="reveal-block flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Cảnh báo</h2>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Cảnh báo</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."
@@ -167,7 +167,7 @@ export function AlertsPage() {
               className={cn(
                 "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
                 status === option.value
-                  ? "border-primary/60 bg-primary/15 text-primary"
+                  ? "border-primary/60 bg-primary/15 text-primary-text"
                   : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
               )}
             >

@@ -76,7 +76,7 @@ export function FarmsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-foreground">Trang trại</h2>
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Trang trại</h1>
         {canWrite ? (
           <Button variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Đóng" : "Thêm trang trại"}

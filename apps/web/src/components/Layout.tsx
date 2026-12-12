@@ -207,9 +207,15 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="text-sm font-bold">Đức Hoà</span>
           </span>
 
-          <h1 className="truncate whitespace-nowrap text-xl font-bold tracking-tight text-foreground">
-            {pageTitle(route)}
-          </h1>
+          {route === "/" || route === "" ? (
+            <h1 className="truncate whitespace-nowrap text-[22px] font-bold tracking-tight text-foreground">
+              {pageTitle(route)}
+            </h1>
+          ) : (
+            <span className="truncate whitespace-nowrap text-sm font-semibold text-muted-foreground">
+              {pageTitle(route)}
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden items-center gap-1.5 rounded-full bg-normal/15 px-2 py-0.5 text-xs font-medium text-normal sm:inline-flex">

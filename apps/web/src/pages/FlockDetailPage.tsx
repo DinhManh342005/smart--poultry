@@ -315,7 +315,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-mono text-lg font-bold text-foreground">{shownFlock.code}</h2>
+            <h1 className="font-mono text-[22px] font-bold leading-tight tracking-tight text-foreground">
+              {shownFlock.code}
+            </h1>
             <StatusBadge tone={flockStatusTone(shownFlock.status)}>
               {FLOCK_STATUS_LABELS[shownFlock.status]}
             </StatusBadge>
