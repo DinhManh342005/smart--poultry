@@ -34,7 +34,11 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
 
   if (first === "houses") {
     const houseId = segments[1];
-    return houseId ? <HouseDetailPage houseId={houseId} /> : <HousesPage farmId={query.get("farmId")} />;
+    return houseId ? (
+      <HouseDetailPage houseId={houseId} />
+    ) : (
+      <HousesPage farmId={query.get("farmId")} />
+    );
   }
 
   if (first === "flocks") {
@@ -87,7 +91,9 @@ function Router() {
   return (
     <div className={enteringApp ? "app-enter" : undefined}>
       <Layout>{renderAuthenticatedPage(segments, query)}</Layout>
-      {enteringApp ? <div aria-hidden="true" className="scene-curtain pointer-events-none fixed inset-0 z-50" /> : null}
+      {enteringApp ? (
+        <div aria-hidden="true" className="scene-curtain pointer-events-none fixed inset-0 z-50" />
+      ) : null}
     </div>
   );
 }

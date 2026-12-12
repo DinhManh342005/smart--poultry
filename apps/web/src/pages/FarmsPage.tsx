@@ -13,7 +13,8 @@ import { Spinner } from "../components/ui/spinner";
 export function FarmsPage() {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
-  const canWrite = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+  const canWrite =
+    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
   const [farms, setFarms] = useState<Farm[]>(isDemo ? DEMO_FARMS : []);
   const [loading, setLoading] = useState(!isDemo);
@@ -80,9 +81,13 @@ export function FarmsPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Trang trại</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Trang trại
+          </h1>
           {isDemo ? (
-            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.
+            </p>
           ) : null}
         </div>
         {canWrite ? (
@@ -93,7 +98,10 @@ export function FarmsPage() {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}

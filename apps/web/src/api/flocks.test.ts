@@ -77,7 +77,8 @@ describe("flocks api", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
         urls.push({ url, ...(init?.method ? { method: init.method } : {}) });
         return Promise.resolve(jsonResponse({ success: true, data: { id: "ok" } }));
       }),

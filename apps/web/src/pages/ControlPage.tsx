@@ -27,7 +27,13 @@ import {
 } from "../api/control";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
 import { COMMAND_SOURCE_LABELS, CONTROL_TRIGGER_LABELS } from "../api/labels";
-import type { ControlDecision, ControlMode, ControlPolicy, House, PageResponse } from "../api/types";
+import type {
+  ControlDecision,
+  ControlMode,
+  ControlPolicy,
+  House,
+  PageResponse,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { controlModeTone } from "../components/badges";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
@@ -75,12 +81,17 @@ function formatParamValue(value: unknown): string {
 export function ControlPage() {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
-  const canManage = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+  const canManage =
+    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
   const [houses, setHouses] = useState<House[]>([]);
   const [houseId, setHouseId] = useState(isDemo ? "h-a" : "");
-  const [mode, setMode] = useState<ControlMode | null>(isDemo ? (DEMO_CONTROL_MODES["h-a"] ?? null) : null);
-  const [policies, setPolicies] = useState<ControlPolicy[]>(isDemo ? (DEMO_CONTROL_POLICIES["h-a"] ?? []) : []);
+  const [mode, setMode] = useState<ControlMode | null>(
+    isDemo ? (DEMO_CONTROL_MODES["h-a"] ?? null) : null,
+  );
+  const [policies, setPolicies] = useState<ControlPolicy[]>(
+    isDemo ? (DEMO_CONTROL_POLICIES["h-a"] ?? []) : [],
+  );
   const [recommendations, setRecommendations] = useState<ControlDecision[]>(
     isDemo ? (DEMO_RECOMMENDATIONS["h-a"] ?? []) : [],
   );
@@ -158,7 +169,9 @@ export function ControlPage() {
     return houses.map((house) => ({ id: house.id, name: house.name }));
   }, [houses, isDemo]);
 
-  const shownMode = isDemo ? (DEMO_CONTROL_MODES[houseId] ?? DEMO_CONTROL_MODES["h-a"] ?? null) : mode;
+  const shownMode = isDemo
+    ? (DEMO_CONTROL_MODES[houseId] ?? DEMO_CONTROL_MODES["h-a"] ?? null)
+    : mode;
   const shownPolicies = useMemo(
     () => (isDemo ? (DEMO_CONTROL_POLICIES[houseId] ?? []) : policies),
     [isDemo, houseId, policies],
@@ -196,7 +209,8 @@ export function ControlPage() {
     if (!houseId || !canManage || !shownMode) {
       return;
     }
-    const safeMode: "MANUAL" | "AI_ASSISTED" = shownMode.mode === "AI_ASSISTED" ? "AI_ASSISTED" : "MANUAL";
+    const safeMode: "MANUAL" | "AI_ASSISTED" =
+      shownMode.mode === "AI_ASSISTED" ? "AI_ASSISTED" : "MANUAL";
     setUpdatingMode(true);
     setError(null);
     setNotice(null);
@@ -207,7 +221,11 @@ export function ControlPage() {
         enabled: !shownMode.enabled,
       });
       setMode(updated);
-      setNotice(updated.enabled ? "Đã bật thực thi lệnh điều khiển." : "Đã tạm dừng thực thi lệnh điều khiển.");
+      setNotice(
+        updated.enabled
+          ? "Đã bật thực thi lệnh điều khiển."
+          : "Đã tạm dừng thực thi lệnh điều khiển.",
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không cập nhật được trạng thái thực thi");
     } finally {
@@ -246,7 +264,9 @@ export function ControlPage() {
     <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Điều khiển chuồng trại</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Điều khiển chuồng trại
+          </h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu (mô phỏng) — chế độ chỉ đọc khi không kết nối backend."
@@ -281,21 +301,27 @@ export function ControlPage() {
         <div className="space-y-0.5">
           <p className="font-semibold">Rào chắn an toàn đang bật (DEC-015)</p>
           <p className="text-xs text-muted-foreground">
-            Chế độ Tự động (AUTOMATIC) bị khoá cho tới khi chính sách trạng thái an toàn khi mất kết nối (safe state)
-            được phê duyệt. AI không bao giờ điều khiển trực tiếp thiết bị; mọi đề xuất được duyệt đều qua kiểm tra an
-            toàn và độ tươi dữ liệu cảm biến ở backend.
+            Chế độ Tự động (AUTOMATIC) bị khoá cho tới khi chính sách trạng thái an toàn khi mất kết
+            nối (safe state) được phê duyệt. AI không bao giờ điều khiển trực tiếp thiết bị; mọi đề
+            xuất được duyệt đều qua kiểm tra an toàn và độ tươi dữ liệu cảm biến ở backend.
           </p>
         </div>
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
 
       {notice ? (
-        <div role="status" className="rounded-md border border-normal/40 bg-normal/10 px-3 py-2 text-sm text-normal">
+        <div
+          role="status"
+          className="rounded-md border border-normal/40 bg-normal/10 px-3 py-2 text-sm text-normal"
+        >
           {notice}
         </div>
       ) : null}
@@ -323,7 +349,9 @@ export function ControlPage() {
         {shownMode ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>Hiện tại:</span>
-            <StatusBadge tone={controlModeTone(shownMode.mode)}>{COMMAND_SOURCE_LABELS[shownMode.mode]}</StatusBadge>
+            <StatusBadge tone={controlModeTone(shownMode.mode)}>
+              {COMMAND_SOURCE_LABELS[shownMode.mode]}
+            </StatusBadge>
             <StatusBadge tone={shownMode.enabled ? "normal" : "critical"}>
               {shownMode.enabled ? "Đang cho phép thực thi" : "Đang tạm dừng"}
             </StatusBadge>
@@ -414,8 +442,8 @@ export function ControlPage() {
                     <StatusBadge tone="attention">Khoá · DEC-015</StatusBadge>
                   </div>
                   <p className="mt-1.5 text-xs text-muted-foreground">
-                    Bị vô hiệu hoá cho đến khi hoàn thiện và phê duyệt chính sách trạng thái an toàn (safe state) khi
-                    mất kết nối.
+                    Bị vô hiệu hoá cho đến khi hoàn thiện và phê duyệt chính sách trạng thái an toàn
+                    (safe state) khi mất kết nối.
                   </p>
                 </div>
                 <Button size="sm" variant="outline" disabled aria-disabled="true">
@@ -427,7 +455,8 @@ export function ControlPage() {
 
             {shownMode?.changedAt ? (
               <p className="text-xs text-muted-foreground">
-                Cập nhật chế độ gần nhất: {formatRelative(shownMode.changedAt)} ({formatDate(shownMode.changedAt)})
+                Cập nhật chế độ gần nhất: {formatRelative(shownMode.changedAt)} (
+                {formatDate(shownMode.changedAt)})
               </p>
             ) : null}
           </section>
@@ -436,29 +465,35 @@ export function ControlPage() {
             <h2 className="text-base font-semibold text-foreground">
               Đề xuất & quyết định điều khiển ({shownRecommendations.length})
             </h2>
-              {shownRecommendations.length === 0 ? (
-                <Card className="p-8 text-center text-sm text-muted-foreground">
-                  Chưa có đề xuất điều khiển nào cho chuồng này. Khi AI hoặc quy tắc cảnh báo phát hiện rủi ro, đề xuất sẽ
-                  hiện tại đây để quản lý duyệt.
-                </Card>
-              ) : (
-                <div key={`recs-${houseId}`} className="cine-stagger space-y-2">
-                  {shownRecommendations.map((rec) => {
-                    const status = recommendationStatus(rec.decision);
-                    const summary = recommendationSummary(rec.decision);
-                    const isPending = status === "PENDING_APPROVAL";
-                    const targetType =
-                      typeof rec.decision?.targetType === "string" ? rec.decision.targetType : undefined;
-                    return (
-                      <Card key={rec.id} className="cine-interactive p-4">
+            {shownRecommendations.length === 0 ? (
+              <Card className="p-8 text-center text-sm text-muted-foreground">
+                Chưa có đề xuất điều khiển nào cho chuồng này. Khi AI hoặc quy tắc cảnh báo phát
+                hiện rủi ro, đề xuất sẽ hiện tại đây để quản lý duyệt.
+              </Card>
+            ) : (
+              <div key={`recs-${houseId}`} className="cine-stagger space-y-2">
+                {shownRecommendations.map((rec) => {
+                  const status = recommendationStatus(rec.decision);
+                  const summary = recommendationSummary(rec.decision);
+                  const isPending = status === "PENDING_APPROVAL";
+                  const targetType =
+                    typeof rec.decision?.targetType === "string"
+                      ? rec.decision.targetType
+                      : undefined;
+                  return (
+                    <Card key={rec.id} className="cine-interactive p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge tone={REC_STATUS_TONES[status]}>{REC_STATUS_LABELS[status]}</StatusBadge>
+                            <StatusBadge tone={REC_STATUS_TONES[status]}>
+                              {REC_STATUS_LABELS[status]}
+                            </StatusBadge>
                             <StatusBadge tone={controlModeTone(rec.mode)}>
                               {COMMAND_SOURCE_LABELS[rec.mode]}
                             </StatusBadge>
-                            <StatusBadge tone="secondary">{CONTROL_TRIGGER_LABELS[rec.triggerType]}</StatusBadge>
+                            <StatusBadge tone="secondary">
+                              {CONTROL_TRIGGER_LABELS[rec.triggerType]}
+                            </StatusBadge>
                             {targetType === "STAFF" ? (
                               <StatusBadge tone="cold">Thao tác nhân viên</StatusBadge>
                             ) : null}
@@ -466,8 +501,12 @@ export function ControlPage() {
                           <p className="text-sm font-medium text-foreground">{summary}</p>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular">
                             <span>Thời điểm: {formatDate(rec.createdAt)}</span>
-                            <span>{rec.executed ? "Đã phát lệnh thiết bị" : "Chưa phát lệnh thiết bị"}</span>
-                            {rec.commandId ? <span className="font-mono">Lệnh: {rec.commandId}</span> : null}
+                            <span>
+                              {rec.executed ? "Đã phát lệnh thiết bị" : "Chưa phát lệnh thiết bị"}
+                            </span>
+                            {rec.commandId ? (
+                              <span className="font-mono">Lệnh: {rec.commandId}</span>
+                            ) : null}
                           </div>
                         </div>
 
@@ -498,26 +537,26 @@ export function ControlPage() {
                     </Card>
                   );
                 })}
-                </div>
-              )}
+              </div>
+            )}
           </section>
 
           <section className="space-y-3" aria-label="Chính sách và giới hạn an toàn">
             <h2 className="text-base font-semibold text-foreground">
               Chính sách điều khiển & giới hạn an toàn ({shownPolicies.length})
             </h2>
-              {shownPolicies.length === 0 ? (
-                <Card className="p-8 text-center text-sm text-muted-foreground">
-                  Chưa có chính sách điều khiển cho chuồng này. Thiết lập chính sách kèm giới hạn an toàn cứng trước khi
-                  sử dụng chế độ AI hỗ trợ.
-                </Card>
-              ) : (
-                <div key={`pols-${houseId}`} className="cine-stagger space-y-3">
-                  {shownPolicies.map((policy) => {
-                    const configEntries = Object.entries(policy.config ?? {});
-                    const safetyEntries = Object.entries(policy.safetyBounds ?? {});
-                    return (
-                      <Card key={policy.id} className="cine-interactive p-4">
+            {shownPolicies.length === 0 ? (
+              <Card className="p-8 text-center text-sm text-muted-foreground">
+                Chưa có chính sách điều khiển cho chuồng này. Thiết lập chính sách kèm giới hạn an
+                toàn cứng trước khi sử dụng chế độ AI hỗ trợ.
+              </Card>
+            ) : (
+              <div key={`pols-${houseId}`} className="cine-stagger space-y-3">
+                {shownPolicies.map((policy) => {
+                  const configEntries = Object.entries(policy.config ?? {});
+                  const safetyEntries = Object.entries(policy.safetyBounds ?? {});
+                  return (
+                    <Card key={policy.id} className="cine-interactive p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-foreground">{policy.name}</span>
@@ -543,7 +582,10 @@ export function ControlPage() {
                           ) : (
                             <dl className="mt-2 divide-y divide-border/50 text-xs">
                               {configEntries.map(([key, value]) => (
-                                <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
+                                <div
+                                  key={key}
+                                  className="flex items-baseline justify-between gap-4 py-1.5"
+                                >
                                   <dt className="font-mono text-muted-foreground">{key}</dt>
                                   <dd className="text-right font-mono font-semibold text-foreground tabular">
                                     {formatParamValue(value)}
@@ -560,11 +602,16 @@ export function ControlPage() {
                             Giới hạn an toàn cứng
                           </div>
                           {safetyEntries.length === 0 ? (
-                            <p className="mt-2 text-xs text-muted-foreground">Chưa khai báo giới hạn an toàn.</p>
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              Chưa khai báo giới hạn an toàn.
+                            </p>
                           ) : (
                             <dl className="mt-2 divide-y divide-border/50 text-xs">
                               {safetyEntries.map(([key, value]) => (
-                                <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
+                                <div
+                                  key={key}
+                                  className="flex items-baseline justify-between gap-4 py-1.5"
+                                >
                                   <dt className="font-mono text-muted-foreground">{key}</dt>
                                   <dd className="text-right font-mono font-semibold text-foreground tabular">
                                     {formatParamValue(value)}
@@ -578,8 +625,8 @@ export function ControlPage() {
                     </Card>
                   );
                 })}
-                </div>
-              )}
+              </div>
+            )}
           </section>
         </>
       )}

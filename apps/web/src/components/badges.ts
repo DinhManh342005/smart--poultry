@@ -115,11 +115,13 @@ export const commandStatusTone = (status: CommandStatus): BadgeTone => COMMAND_S
 export const farmStatusTone = (status: FarmStatus): BadgeTone => FARM_STATUS_TONES[status];
 export const houseStatusTone = (status: HouseStatus): BadgeTone => HOUSE_STATUS_TONES[status];
 export const qualityTone = (quality: ReadingQuality): BadgeTone => QUALITY_TONES[quality];
-export const alertSeverityTone = (severity: AlertSeverity): BadgeTone => ALERT_SEVERITY_TONES[severity];
+export const alertSeverityTone = (severity: AlertSeverity): BadgeTone =>
+  ALERT_SEVERITY_TONES[severity];
 export const alertStatusTone = (status: AlertStatus): BadgeTone => ALERT_STATUS_TONES[status];
 export const flockStatusTone = (status: FlockStatus): BadgeTone => FLOCK_STATUS_TONES[status];
 export const flockStageTone = (stage: FlockStage): BadgeTone => FLOCK_STAGE_TONES[stage];
 export const flockEventTone = (type: FlockEventType): BadgeTone => FLOCK_EVENT_TONES[type];
-export const careScheduleStatusTone = (status: CareScheduleStatus): BadgeTone => CARE_SCHEDULE_STATUS_TONES[status];
+export const careScheduleStatusTone = (status: CareScheduleStatus): BadgeTone =>
+  CARE_SCHEDULE_STATUS_TONES[status];
 export const careResultTone = (result: CareResult): BadgeTone => CARE_RESULT_TONES[result];
 export const controlModeTone = (mode: ControlModeType): BadgeTone => CONTROL_MODE_TONES[mode];

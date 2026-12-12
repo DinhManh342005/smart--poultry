@@ -17,7 +17,8 @@ describe("ai insights api", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
         calls.push({
           url,
           ...(init?.method ? { method: init.method } : {}),

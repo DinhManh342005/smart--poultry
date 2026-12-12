@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { buildDemoHouseDetail } from "../api/farms";
 import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
-import {
-  HOUSE_STATUS_LABELS,
-  METRIC_LABELS,
-  METRIC_UNITS,
-  QUALITY_LABELS,
-} from "../api/labels";
-import type { HouseEnvironmentReport, HouseOverview, HouseThreshold, LatestHouseSensors } from "../api/types";
+import { HOUSE_STATUS_LABELS, METRIC_LABELS, METRIC_UNITS, QUALITY_LABELS } from "../api/labels";
+import type {
+  HouseEnvironmentReport,
+  HouseOverview,
+  HouseThreshold,
+  LatestHouseSensors,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { houseStatusTone, qualityTone } from "../components/badges";
 import { CountUpValue } from "../components/MotionPrimitives";
@@ -28,7 +28,10 @@ function formatRange(min?: string, max?: string): string {
 export function HouseDetailPage({ houseId }: { houseId: string }) {
   const { token } = useAuth();
   const isDemo = token === "demo";
-  const demoDetail = useMemo(() => (isDemo ? buildDemoHouseDetail(houseId) : null), [isDemo, houseId]);
+  const demoDetail = useMemo(
+    () => (isDemo ? buildDemoHouseDetail(houseId) : null),
+    [isDemo, houseId],
+  );
 
   const [overview, setOverview] = useState<HouseOverview | null>(null);
   const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
@@ -76,7 +79,9 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
   const shownOverview = demoDetail ? demoDetail.overview : overview;
   const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
   const shownLatest = demoDetail ? demoDetail.latest : latest;
-  const shownEnvironment = demoDetail ? { ...DEMO_ENVIRONMENT, house: demoDetail.overview.house } : environment;
+  const shownEnvironment = demoDetail
+    ? { ...DEMO_ENVIRONMENT, house: demoDetail.overview.house }
+    : environment;
 
   if (loading) {
     return (
@@ -96,7 +101,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
         >
           ← Quay lại danh sách chuồng
         </a>
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       </div>
@@ -120,7 +128,9 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
             {house ? `${house.name} (${house.code})` : "Chuồng trại"}
           </h1>
           {isDemo ? (
-            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.
+            </p>
           ) : null}
         </div>
         {house ? (
@@ -166,14 +176,18 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-muted-foreground">{sensor.deviceCode ?? "—"}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {sensor.deviceCode ?? "—"}
+                </span>
                 {sensor.qualityStatus ? (
                   <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
                     {QUALITY_LABELS[sensor.qualityStatus]}
                   </StatusBadge>
                 ) : null}
               </div>
-              <div className="mt-1 text-xs text-muted-foreground">{formatDate(sensor.measuredAt)}</div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {formatDate(sensor.measuredAt)}
+              </div>
             </Card>
           ))}
         </div>
@@ -201,14 +215,23 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
             </thead>
             <tbody className="cine-rows divide-y divide-border">
               {shownThresholds.map((threshold) => (
-                <tr key={threshold.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                <tr
+                  key={threshold.id}
+                  className="transition-colors duration-150 hover:bg-secondary/40"
+                >
                   <td className="px-4 py-3">
                     {METRIC_LABELS[threshold.metric]}
                     {threshold.unit ? ` (${threshold.unit})` : ""}
                   </td>
-                  <td className="px-4 py-3 tabular">{formatRange(threshold.minNormal, threshold.maxNormal)}</td>
-                  <td className="px-4 py-3 tabular">{formatRange(threshold.minAttention, threshold.maxAttention)}</td>
-                  <td className="px-4 py-3 tabular">{formatRange(threshold.minCritical, threshold.maxCritical)}</td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minNormal, threshold.maxNormal)}
+                  </td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minAttention, threshold.maxAttention)}
+                  </td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minCritical, threshold.maxCritical)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -218,7 +241,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-base font-semibold text-foreground">Xu hướng 24 giờ</h3>
-        <a href="#/reports" className="text-sm text-primary-text underline-offset-4 hover:underline">
+        <a
+          href="#/reports"
+          className="text-sm text-primary-text underline-offset-4 hover:underline"
+        >
           Báo cáo chi tiết →
         </a>
       </div>
@@ -244,7 +270,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
                     {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
                   </div>
                 </div>
-                <Sparkline series={metric.series} label={`Xu hướng ${METRIC_LABELS[metric.metric] ?? metric.metric} 24 giờ`} />
+                <Sparkline
+                  series={metric.series}
+                  label={`Xu hướng ${METRIC_LABELS[metric.metric] ?? metric.metric} 24 giờ`}
+                />
               </div>
             </Card>
           ))}

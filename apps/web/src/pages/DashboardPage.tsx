@@ -820,7 +820,10 @@ function TempChart({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <g ref={dotRef} transform={`translate(${lastCoord.x.toFixed(2)} ${lastCoord.y.toFixed(2)})`}>
+        <g
+          ref={dotRef}
+          transform={`translate(${lastCoord.x.toFixed(2)} ${lastCoord.y.toFixed(2)})`}
+        >
           <circle cx={0} cy={0} r={6.5} fill="var(--primary)" opacity={0.22} />
           <circle cx={0} cy={0} r={3.25} fill="var(--primary)" />
         </g>

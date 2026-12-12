@@ -236,7 +236,10 @@ export function fetchWaterRecords(flockId: string): Promise<WaterRecord[]> {
   return api.get<WaterRecord[]>(`/flocks/${flockId}/water-records`);
 }
 
-export function addWaterRecord(flockId: string, input: CreateWaterRecordInput): Promise<WaterRecord> {
+export function addWaterRecord(
+  flockId: string,
+  input: CreateWaterRecordInput,
+): Promise<WaterRecord> {
   return api.post<WaterRecord>(`/flocks/${flockId}/water-records`, input);
 }
 
@@ -244,11 +247,17 @@ export function fetchCareSchedules(flockId: string): Promise<CareSchedule[]> {
   return api.get<CareSchedule[]>(`/flocks/${flockId}/care-schedules`);
 }
 
-export function createCareSchedule(flockId: string, input: CreateCareScheduleInput): Promise<CareSchedule> {
+export function createCareSchedule(
+  flockId: string,
+  input: CreateCareScheduleInput,
+): Promise<CareSchedule> {
   return api.post<CareSchedule>(`/flocks/${flockId}/care-schedules`, input);
 }
 
-export function completeCareSchedule(scheduleId: string, input: CreateCareRecordInput): Promise<CareRecord> {
+export function completeCareSchedule(
+  scheduleId: string,
+  input: CreateCareRecordInput,
+): Promise<CareRecord> {
   return api.post<CareRecord>(`/care-schedules/${scheduleId}/records`, input);
 }
 
@@ -260,6 +269,9 @@ export function fetchVaccinations(flockId: string): Promise<Vaccination[]> {
   return api.get<Vaccination[]>(`/flocks/${flockId}/vaccinations`);
 }
 
-export function addVaccination(flockId: string, input: CreateVaccinationInput): Promise<Vaccination> {
+export function addVaccination(
+  flockId: string,
+  input: CreateVaccinationInput,
+): Promise<Vaccination> {
   return api.post<Vaccination>(`/flocks/${flockId}/vaccinations`, input);
 }

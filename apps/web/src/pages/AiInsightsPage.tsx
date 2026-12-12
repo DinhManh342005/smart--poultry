@@ -149,7 +149,9 @@ export function AiInsightsPage() {
     return houses.map((house) => ({ id: house.id, name: house.name }));
   }, [houses, isDemo]);
 
-  const shownRisk = isDemo ? (DEMO_RISK_EVALUATIONS[houseId] ?? DEMO_RISK_EVALUATIONS["h-a"] ?? null) : riskResult;
+  const shownRisk = isDemo
+    ? (DEMO_RISK_EVALUATIONS[houseId] ?? DEMO_RISK_EVALUATIONS["h-a"] ?? null)
+    : riskResult;
   const shownForecast = useMemo(
     () => (isDemo ? buildDemoForecast(houseId || "h-b", metric, horizonMinutes) : forecastResult),
     [isDemo, houseId, metric, horizonMinutes, forecastResult],
@@ -187,7 +189,9 @@ export function AiInsightsPage() {
     <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">AI Insights</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            AI Insights
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem kết quả mô phỏng (SIMULATED) — không gọi AI Service thật."
@@ -218,18 +222,24 @@ export function AiInsightsPage() {
         <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y</span>
+            <span className="font-semibold">
+              Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y
+            </span>
             <StatusBadge tone="attention">NOT_A_DIAGNOSIS</StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
-            AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết bị. Mọi đề xuất cần
-            được quản lý duyệt tại trang Điều khiển và đi qua kiểm tra an toàn ở backend.
+            AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết
+            bị. Mọi đề xuất cần được quản lý duyệt tại trang Điều khiển và đi qua kiểm tra an toàn ở
+            backend.
           </p>
         </div>
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
@@ -282,11 +292,16 @@ export function AiInsightsPage() {
       </div>
 
       {tab === "risk" ? (
-        <section key={`risk-${houseId}`} className="cine-panel space-y-4" aria-label="Đánh giá rủi ro chuồng">
+        <section
+          key={`risk-${houseId}`}
+          className="cine-panel space-y-4"
+          aria-label="Đánh giá rủi ro chuồng"
+        >
           {!shownRisk ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Chưa có kết quả đánh giá rủi ro cho chuồng này. Chọn chuồng và bấm <strong>Chạy phân tích</strong> để gọi
-              AI Service tổng hợp từ cảm biến, dự báo và giai đoạn đàn.
+              Chưa có kết quả đánh giá rủi ro cho chuồng này. Chọn chuồng và bấm{" "}
+              <strong>Chạy phân tích</strong> để gọi AI Service tổng hợp từ cảm biến, dự báo và giai
+              đoạn đàn.
             </Card>
           ) : (
             <>
@@ -299,15 +314,21 @@ export function AiInsightsPage() {
                       </StatusBadge>
                       {shownRisk.flockStage ? (
                         <StatusBadge tone="cold">
-                          {FLOCK_STAGE_LABELS[shownRisk.flockStage as FlockStage] ?? shownRisk.flockStage}
-                          {shownRisk.flockAgeDays !== undefined ? ` · ${shownRisk.flockAgeDays} ngày` : ""}
+                          {FLOCK_STAGE_LABELS[shownRisk.flockStage as FlockStage] ??
+                            shownRisk.flockStage}
+                          {shownRisk.flockAgeDays !== undefined
+                            ? ` · ${shownRisk.flockAgeDays} ngày`
+                            : ""}
                         </StatusBadge>
                       ) : null}
                       {isDemo ? <StatusBadge tone="secondary">Mô phỏng</StatusBadge> : null}
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground tabular">
-                      Mô hình: <span className="font-mono text-foreground">{shownRisk.modelName ?? "—"}</span> (
-                      <span className="font-mono">{shownRisk.modelVersion ?? "—"}</span>)
+                      Mô hình:{" "}
+                      <span className="font-mono text-foreground">
+                        {shownRisk.modelName ?? "—"}
+                      </span>{" "}
+                      (<span className="font-mono">{shownRisk.modelVersion ?? "—"}</span>)
                       {shownRisk.ruleVersion ? ` · Luật ${shownRisk.ruleVersion}` : ""} · Tạo lúc{" "}
                       {formatDate(shownRisk.generatedAt)}
                     </p>
@@ -320,13 +341,20 @@ export function AiInsightsPage() {
                       Bằng chứng quan sát ({shownRisk.evidence.length})
                     </h2>
                     {shownRisk.evidence.length === 0 ? (
-                      <p className="mt-2 text-xs text-muted-foreground">Không ghi nhận bằng chứng bất thường.</p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Không ghi nhận bằng chứng bất thường.
+                      </p>
                     ) : (
                       <ul className="mt-2 space-y-2 text-sm text-foreground">
                         {shownRisk.evidence.map((item, idx) => (
                           <li key={idx} className="flex items-start gap-2">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-                            <span>{readText(item, ["summary", "message", "description", "detail"])}</span>
+                            <span
+                              className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                              aria-hidden
+                            />
+                            <span>
+                              {readText(item, ["summary", "message", "description", "detail"])}
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -337,17 +365,25 @@ export function AiInsightsPage() {
                     <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Yếu tố đóng góp
                     </h2>
-                    {shownRisk.contributingFactors && Object.keys(shownRisk.contributingFactors).length > 0 ? (
+                    {shownRisk.contributingFactors &&
+                    Object.keys(shownRisk.contributingFactors).length > 0 ? (
                       <dl className="mt-2 divide-y divide-border/50 text-xs">
                         {Object.entries(shownRisk.contributingFactors).map(([key, value]) => (
-                          <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
+                          <div
+                            key={key}
+                            className="flex items-baseline justify-between gap-4 py-1.5"
+                          >
                             <dt className="font-mono text-muted-foreground">{key}</dt>
-                            <dd className="text-right font-semibold text-foreground">{formatEntryValue(value)}</dd>
+                            <dd className="text-right font-semibold text-foreground">
+                              {formatEntryValue(value)}
+                            </dd>
                           </div>
                         ))}
                       </dl>
                     ) : (
-                      <p className="mt-2 text-xs text-muted-foreground">Chưa có yếu tố phân tách chi tiết.</p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Chưa có yếu tố phân tách chi tiết.
+                      </p>
                     )}
                   </div>
                 </div>
@@ -375,11 +411,15 @@ export function AiInsightsPage() {
                       <Card key={idx} className="cine-interactive p-4">
                         <div className="flex flex-wrap items-center gap-2">
                           {typeof rec.actionCode === "string" ? (
-                            <span className="font-mono text-xs font-semibold text-primary-text">{rec.actionCode}</span>
+                            <span className="font-mono text-xs font-semibold text-primary-text">
+                              {rec.actionCode}
+                            </span>
                           ) : null}
                           {typeof rec.targetType === "string" ? (
                             <StatusBadge tone={rec.targetType === "DEVICE" ? "attention" : "cold"}>
-                              {rec.targetType === "DEVICE" ? "Cần duyệt lệnh thiết bị" : "Thao tác nhân viên"}
+                              {rec.targetType === "DEVICE"
+                                ? "Cần duyệt lệnh thiết bị"
+                                : "Thao tác nhân viên"}
                             </StatusBadge>
                           ) : null}
                         </div>
@@ -397,7 +437,11 @@ export function AiInsightsPage() {
       ) : null}
 
       {tab === "forecast" ? (
-        <section key={`fc-${houseId}-${metric}-${horizonMinutes}`} className="cine-panel space-y-4" aria-label="Dự báo môi trường">
+        <section
+          key={`fc-${houseId}-${metric}-${horizonMinutes}`}
+          className="cine-panel space-y-4"
+          aria-label="Dự báo môi trường"
+        >
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
             <span className="text-xs font-semibold text-muted-foreground">Chân trời dự báo</span>
             <SlidingTabs
@@ -413,15 +457,16 @@ export function AiInsightsPage() {
 
           {!shownForecast ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Chọn chuồng, chỉ số và chân trời dự báo rồi bấm <strong>Chạy phân tích</strong> để dự báo xu hướng môi
-              trường ngắn hạn.
+              Chọn chuồng, chỉ số và chân trời dự báo rồi bấm <strong>Chạy phân tích</strong> để dự
+              báo xu hướng môi trường ngắn hạn.
             </Card>
           ) : (
             <>
               <div className="cine-stagger grid gap-3 sm:grid-cols-3">
                 <Card className="cine-interactive p-4">
                   <div className="text-xs font-semibold text-muted-foreground">
-                    Dự báo {METRIC_LABELS[shownForecast.metric]} (+{shownForecast.horizonMinutes} phút)
+                    Dự báo {METRIC_LABELS[shownForecast.metric]} (+{shownForecast.horizonMinutes}{" "}
+                    phút)
                   </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
                     <CountUpValue
@@ -437,7 +482,9 @@ export function AiInsightsPage() {
                 </Card>
 
                 <Card className="cine-interactive p-4">
-                  <div className="text-xs font-semibold text-muted-foreground">Khoảng bất định (±)</div>
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Khoảng bất định (±)
+                  </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
                     {shownForecast.uncertainty !== undefined
                       ? `± ${formatNumber(shownForecast.uncertainty, METRIC_UNITS[shownForecast.metric], 1)}`
@@ -449,7 +496,9 @@ export function AiInsightsPage() {
                 </Card>
 
                 <Card className="cine-interactive flex flex-col justify-between p-4">
-                  <div className="text-xs font-semibold text-muted-foreground">Đường dự báo ngắn hạn</div>
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Đường dự báo ngắn hạn
+                  </div>
                   <div className="mt-2">
                     <Sparkline
                       series={forecastSeries}
@@ -462,7 +511,8 @@ export function AiInsightsPage() {
                 </Card>
               </div>
 
-              {shownForecast.baselineComparison && Object.keys(shownForecast.baselineComparison).length > 0 ? (
+              {shownForecast.baselineComparison &&
+              Object.keys(shownForecast.baselineComparison).length > 0 ? (
                 <Card className="p-4">
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     So sánh với giá trị hiện tại & phiên bản mô hình
@@ -478,7 +528,8 @@ export function AiInsightsPage() {
                     ))}
                   </dl>
                   <p className="mt-3 text-xs text-muted-foreground tabular">
-                    Phiên bản: <span className="font-mono">{shownForecast.modelVersion ?? "—"}</span> · Tạo lúc{" "}
+                    Phiên bản:{" "}
+                    <span className="font-mono">{shownForecast.modelVersion ?? "—"}</span> · Tạo lúc{" "}
                     {formatDate(shownForecast.generatedAt)}
                   </p>
                 </Card>
@@ -489,11 +540,15 @@ export function AiInsightsPage() {
       ) : null}
 
       {tab === "anomaly" ? (
-        <section key={`anom-${houseId}-${metric}`} className="cine-panel space-y-4" aria-label="Phát hiện bất thường">
+        <section
+          key={`anom-${houseId}-${metric}`}
+          className="cine-panel space-y-4"
+          aria-label="Phát hiện bất thường"
+        >
           {!shownAnomaly ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Chọn chuồng và chỉ số cần kiểm tra rồi bấm <strong>Chạy phân tích</strong> để quét bất thường chuỗi thời
-              gian.
+              Chọn chuồng và chỉ số cần kiểm tra rồi bấm <strong>Chạy phân tích</strong> để quét bất
+              thường chuỗi thời gian.
             </Card>
           ) : (
             <>
@@ -512,14 +567,21 @@ export function AiInsightsPage() {
                   </div>
                 </Card>
                 <Card className="cine-interactive p-4">
-                  <div className="text-xs font-semibold text-muted-foreground">Số cờ bất thường</div>
-                  <div className="mt-1 text-2xl font-bold text-foreground tabular">{shownAnomaly.flags.length}</div>
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Số cờ bất thường
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-foreground tabular">
+                    {shownAnomaly.flags.length}
+                  </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Phương pháp: <span className="font-mono">{shownAnomaly.baselineMethod ?? "—"}</span>
+                    Phương pháp:{" "}
+                    <span className="font-mono">{shownAnomaly.baselineMethod ?? "—"}</span>
                   </div>
                 </Card>
                 <Card className="cine-interactive p-4">
-                  <div className="text-xs font-semibold text-muted-foreground">Thông tin mô hình</div>
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Thông tin mô hình
+                  </div>
                   <div className="mt-1 truncate font-mono text-sm font-semibold text-foreground">
                     {shownAnomaly.modelName ?? "—"}
                   </div>
@@ -570,10 +632,13 @@ export function AiInsightsPage() {
       <Card className="flex items-start gap-3 border-dashed p-4 text-sm text-muted-foreground">
         <CameraOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
         <div>
-          <p className="font-semibold text-foreground">Phân tích hình ảnh camera & bệnh phân gà (Tạm khoá · DEC-004)</p>
+          <p className="font-semibold text-foreground">
+            Phân tích hình ảnh camera & bệnh phân gà (Tạm khoá · DEC-004)
+          </p>
           <p className="mt-0.5 text-xs">
-            Luồng đẩy ảnh/video từ camera chuồng qua AI Service đang chờ phê duyệt kiến trúc truyền tải media (DEC-004).
-            Khi mở khoá, các job phân tích hình ảnh và cảnh báo sớm bệnh sẽ xuất hiện trực tiếp tại đây.
+            Luồng đẩy ảnh/video từ camera chuồng qua AI Service đang chờ phê duyệt kiến trúc truyền
+            tải media (DEC-004). Khi mở khoá, các job phân tích hình ảnh và cảnh báo sớm bệnh sẽ
+            xuất hiện trực tiếp tại đây.
           </p>
         </div>
       </Card>

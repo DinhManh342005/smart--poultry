@@ -305,7 +305,13 @@ export function LoginPage({ onEnterApp }: { onEnterApp?: () => void }) {
               <span className="h-px flex-1 bg-border" />
             </div>
 
-            <Button type="button" variant="outline" className="w-full" disabled={loading || exiting} onClick={enterDemo}>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loading || exiting}
+              onClick={enterDemo}
+            >
               Xem bản demo (không cần backend)
             </Button>
           </form>

@@ -18,10 +18,8 @@ export interface SidebarNavGroup {
 
 const SAME_GROUP_TRANSITION =
   "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
-const CROSS_ENTER_TRANSITION =
-  "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
-const CROSS_EXIT_TRANSITION =
-  "transform 150ms cubic-bezier(0.4, 0, 1, 1), opacity 140ms ease";
+const CROSS_ENTER_TRANSITION = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+const CROSS_EXIT_TRANSITION = "transform 150ms cubic-bezier(0.4, 0, 1, 1), opacity 140ms ease";
 
 function osReducedMotion(): boolean {
   return (
@@ -150,7 +148,10 @@ export function SidebarNav({
   const smooth = !userReduced;
 
   return (
-    <nav className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-2.5 py-3" aria-label="Điều hướng chính">
+    <nav
+      className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-2.5 py-3"
+      aria-label="Điều hướng chính"
+    >
       {groups.map((group, groupIndex) => (
         <section
           key={group.label}
@@ -161,13 +162,17 @@ export function SidebarNav({
             aria-hidden={collapsed || undefined}
             className={cn(
               "overflow-hidden whitespace-nowrap px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
-              smooth && "transition-[max-height,opacity,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              smooth &&
+                "transition-[max-height,opacity,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
               collapsed ? "max-h-0 pb-0 pt-0 opacity-0" : "max-h-6 pb-1.5 pt-0.5 opacity-100",
             )}
           >
             {group.label}
           </div>
-          <ul ref={setListNode(groupIndex)} className="relative space-y-0.5 overflow-hidden rounded-md">
+          <ul
+            ref={setListNode(groupIndex)}
+            className="relative space-y-0.5 overflow-hidden rounded-md"
+          >
             <span
               ref={setIndicatorNode(groupIndex)}
               aria-hidden
@@ -179,7 +184,8 @@ export function SidebarNav({
               const active = isActive(item.path, route);
               const labelClass = cn(
                 "overflow-hidden whitespace-nowrap",
-                smooth && "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                smooth &&
+                  "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[150px] flex-1 opacity-100",
               );
 
@@ -215,11 +221,15 @@ export function SidebarNav({
                     aria-current={active ? "page" : undefined}
                     aria-label={collapsed ? item.label : undefined}
                     onMouseEnter={
-                      collapsed && onShowTip ? (event) => onShowTip(item.label, event.currentTarget) : undefined
+                      collapsed && onShowTip
+                        ? (event) => onShowTip(item.label, event.currentTarget)
+                        : undefined
                     }
                     onMouseLeave={collapsed ? onHideTip : undefined}
                     onFocus={
-                      collapsed && onShowTip ? (event) => onShowTip(item.label, event.currentTarget) : undefined
+                      collapsed && onShowTip
+                        ? (event) => onShowTip(item.label, event.currentTarget)
+                        : undefined
                     }
                     onBlur={collapsed ? onHideTip : undefined}
                     className={cn(

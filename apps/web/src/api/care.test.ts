@@ -21,7 +21,10 @@ afterEach(() => {
 
 describe("care api", () => {
   it("cộng tổng lượng thức ăn/nước an toàn với cả string và number", () => {
-    expect(sumAmounts([{ amount: "72.5" }, { amount: 68 }, { amount: "invalid" }])).toBeCloseTo(140.5, 2);
+    expect(sumAmounts([{ amount: "72.5" }, { amount: 68 }, { amount: "invalid" }])).toBeCloseTo(
+      140.5,
+      2,
+    );
     expect(sumAmounts([])).toBe(0);
   });
 
@@ -30,7 +33,8 @@ describe("care api", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
         calls.push(`${init?.method ?? "GET"} ${url}`);
         return Promise.resolve(jsonResponse({ success: true, data: [] }));
       }),

@@ -67,7 +67,10 @@ export function buildDemoHouseDetail(houseId: string): {
   latest: LatestHouseSensors;
 } {
   const house = DEMO_HOUSES.find((item) => item.id === houseId) ?? DEMO_HOUSES[0]!;
-  const readingsByHouse: Record<string, { temp: string; hum: string; nh3: string; alerts: number; flocks: number }> = {
+  const readingsByHouse: Record<
+    string,
+    { temp: string; hum: string; nh3: string; alerts: number; flocks: number }
+  > = {
     "h-a": { temp: "25.4", hum: "62", nh3: "8", alerts: 0, flocks: 1 },
     "h-b": { temp: "29.8", hum: "78", nh3: "21", alerts: 1, flocks: 1 },
     "h-c": { temp: "27.9", hum: "70", nh3: "14", alerts: 0, flocks: 1 },

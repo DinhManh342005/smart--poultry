@@ -147,7 +147,8 @@ export const DEMO_RECOMMENDATIONS: Record<string, ControlDecision[]> = {
   ],
 };
 
-export type RecommendationStatus = "PENDING_APPROVAL" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
+export type RecommendationStatus =
+  "PENDING_APPROVAL" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
 
 export function recommendationStatus(decision?: Record<string, unknown>): RecommendationStatus {
   const raw = typeof decision?.status === "string" ? decision.status.toUpperCase() : "";
@@ -180,7 +181,9 @@ export function updateControlMode(
 ): Promise<ControlMode> {
   if (input.mode === "AUTOMATIC") {
     return Promise.reject(
-      new Error("Chế độ Tự động (AUTOMATIC) bị khoá cho đến khi chốt chính sách safe state (DEC-015)."),
+      new Error(
+        "Chế độ Tự động (AUTOMATIC) bị khoá cho đến khi chốt chính sách safe state (DEC-015).",
+      ),
     );
   }
   return api.put<ControlMode>(`/houses/${houseId}/control-mode`, input);

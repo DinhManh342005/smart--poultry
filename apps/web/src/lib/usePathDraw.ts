@@ -98,7 +98,10 @@ export function usePathDraw({
 
     const startPoint = path.getPointAtLength(0);
     if (dot) {
-      dot.setAttribute("transform", `translate(${startPoint.x.toFixed(2)} ${startPoint.y.toFixed(2)})`);
+      dot.setAttribute(
+        "transform",
+        `translate(${startPoint.x.toFixed(2)} ${startPoint.y.toFixed(2)})`,
+      );
       dot.style.opacity = "0";
     }
 

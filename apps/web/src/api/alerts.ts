@@ -18,7 +18,8 @@ export const DEMO_ALERTS: Alert[] = [
     severity: "CRITICAL",
     houseId: "h-d",
     title: "Cảm biến NH₃ mất kết nối",
-    description: "Thiết bị IOT-D-TH không gửi dữ liệu 42 phút. Kiểm tra nguồn và sóng tại chuồng D.",
+    description:
+      "Thiết bị IOT-D-TH không gửi dữ liệu 42 phút. Kiểm tra nguồn và sóng tại chuồng D.",
     status: "OPEN",
     createdAt: new Date(Date.now() - 42 * 60_000).toISOString(),
   },

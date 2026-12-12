@@ -15,7 +15,8 @@ export type DeviceType =
   | "ACTUATOR_VENT";
 export type DeviceProtocol = "HTTP" | "MQTT" | "MODBUS" | "ONEWIRE";
 export type DeviceStatus = "ONLINE" | "OFFLINE" | "STALE" | "ERROR" | "MAINTENANCE";
-export type SensorMetric = "TEMPERATURE" | "HUMIDITY" | "AIR_QUALITY" | "CO2" | "NH3" | "LIGHT_INTENSITY";
+export type SensorMetric =
+  "TEMPERATURE" | "HUMIDITY" | "AIR_QUALITY" | "CO2" | "NH3" | "LIGHT_INTENSITY";
 export type ReadingQuality = "GOOD" | "UNCERTAIN" | "BAD" | "STALE";
 export type TelemetrySourceType = "SIMULATED" | "REAL_OBSERVATION" | "IOT_MEASURED";
 export type ThresholdMetric = SensorMetric;
@@ -298,7 +299,8 @@ export interface CreateFlockEventInput {
 export type CareFrequency = "ONCE" | "DAILY" | "WEEKLY" | "CUSTOM";
 export type CareResult = "SUCCESS" | "PARTIAL" | "FAILED";
 export type CareScheduleStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED" | "OVERDUE";
-export type CareSourceType = "MANUAL_ENTRY" | "REAL_OBSERVATION" | "SIMULATED" | "IOT_MEASURED" | "IMPORTED";
+export type CareSourceType =
+  "MANUAL_ENTRY" | "REAL_OBSERVATION" | "SIMULATED" | "IOT_MEASURED" | "IMPORTED";
 export type CareType =
   | "FEEDING"
   | "WATERING"
@@ -481,12 +483,7 @@ export type CommandStatus = "PENDING" | "SENT" | "ACKNOWLEDGED" | "FAILED" | "TI
 export type CommandSourceMode = "MANUAL" | "AI_ASSISTED" | "AUTOMATIC";
 export type ControlModeType = CommandSourceMode;
 export type ControlTriggerType =
-  | "THRESHOLD"
-  | "ANOMALY"
-  | "FORECAST"
-  | "RISK_EVALUATION"
-  | "SCHEDULE"
-  | "MANUAL";
+  "THRESHOLD" | "ANOMALY" | "FORECAST" | "RISK_EVALUATION" | "SCHEDULE" | "MANUAL";
 
 export interface DeviceCommandDetail {
   commandId: string;

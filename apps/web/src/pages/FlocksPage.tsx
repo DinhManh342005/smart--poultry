@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, Bird, Plus, RefreshCw } from "lucide-react";
 import { api } from "../api/client";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
-import { createFlock, DEMO_FLOCK_LIST, fetchFlocks, filterFlocks, survivalRatePercent } from "../api/flocks";
+import {
+  createFlock,
+  DEMO_FLOCK_LIST,
+  fetchFlocks,
+  filterFlocks,
+  survivalRatePercent,
+} from "../api/flocks";
 import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS } from "../api/labels";
 import type { Flock, FlockStatus, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -31,7 +37,8 @@ function todayDateString(): string {
 export function FlocksPage() {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
-  const canWrite = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+  const canWrite =
+    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
   const [flocks, setFlocks] = useState<Flock[]>(isDemo ? DEMO_FLOCK_LIST : []);
   const [houses, setHouses] = useState<House[]>([]);
@@ -115,7 +122,10 @@ export function FlocksPage() {
     return houses.find((house) => house.id === id)?.name ?? id;
   };
 
-  const visible = useMemo(() => filterFlocks(flocks, { status, houseId }), [flocks, status, houseId]);
+  const visible = useMemo(
+    () => filterFlocks(flocks, { status, houseId }),
+    [flocks, status, houseId],
+  );
 
   const summary = useMemo(() => {
     const active = flocks.filter((flock) => flock.status === "ACTIVE");
@@ -165,7 +175,9 @@ export function FlocksPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Đàn gà</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Đàn gà
+          </h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend."
@@ -192,7 +204,10 @@ export function FlocksPage() {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
@@ -236,7 +251,11 @@ export function FlocksPage() {
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           <span className="mb-1 block">Chuồng</span>
-          <select className={inputClass} value={houseId} onChange={(event) => setHouseId(event.target.value)}>
+          <select
+            className={inputClass}
+            value={houseId}
+            onChange={(event) => setHouseId(event.target.value)}
+          >
             <option value="">Tất cả</option>
             {houseOptions.map((option) => (
               <option key={option.id} value={option.id}>
@@ -261,14 +280,19 @@ export function FlocksPage() {
 
       {showForm ? (
         <Card className="cine-panel p-4">
-          <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => void handleCreate(event)}>
+          <form
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            onSubmit={(event) => void handleCreate(event)}
+          >
             <label className="text-xs font-semibold text-muted-foreground">
               <span className="mb-1 block">Chuồng *</span>
               <select
                 required
                 className={cn(inputClass, "w-full")}
                 value={form.houseId}
-                onChange={(event) => setForm((current) => ({ ...current, houseId: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, houseId: event.target.value }))
+                }
               >
                 <option value="">Chọn chuồng</option>
                 {houseOptions.map((option) => (
@@ -285,7 +309,9 @@ export function FlocksPage() {
                 maxLength={50}
                 className={cn(inputClass, "w-full font-mono")}
                 value={form.code}
-                onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, code: event.target.value }))
+                }
                 placeholder="DAN-A-202612"
               />
             </label>
@@ -295,7 +321,9 @@ export function FlocksPage() {
                 maxLength={100}
                 className={cn(inputClass, "w-full")}
                 value={form.breedType}
-                onChange={(event) => setForm((current) => ({ ...current, breedType: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, breedType: event.target.value }))
+                }
                 placeholder="Ross 308 / Cobb 500"
               />
             </label>
@@ -306,7 +334,9 @@ export function FlocksPage() {
                 type="date"
                 className={cn(inputClass, "w-full")}
                 value={form.startDate}
-                onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, startDate: event.target.value }))
+                }
               />
             </label>
             <label className="text-xs font-semibold text-muted-foreground">
@@ -318,7 +348,9 @@ export function FlocksPage() {
                 step={1}
                 className={cn(inputClass, "w-full tabular")}
                 value={form.initialCount}
-                onChange={(event) => setForm((current) => ({ ...current, initialCount: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, initialCount: event.target.value }))
+                }
               />
             </label>
             <label className="text-xs font-semibold text-muted-foreground">
@@ -327,7 +359,9 @@ export function FlocksPage() {
                 maxLength={2000}
                 className={cn(inputClass, "w-full")}
                 value={form.notes}
-                onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, notes: event.target.value }))
+                }
                 placeholder="Nguồn giống, đợt nhập…"
               />
             </label>
@@ -373,7 +407,10 @@ export function FlocksPage() {
                 {visible.map((flock) => {
                   const rate = survivalRatePercent(flock);
                   return (
-                    <tr key={flock.id} className="group transition-colors duration-150 hover:bg-secondary/40">
+                    <tr
+                      key={flock.id}
+                      className="group transition-colors duration-150 hover:bg-secondary/40"
+                    >
                       <td className="px-4 py-3">
                         <a
                           href={`#/flocks/${flock.id}`}
@@ -445,7 +482,8 @@ export function FlocksPage() {
                         {flock.code}
                       </a>
                       <p className="text-xs text-muted-foreground">
-                        {houseName(flock.houseId)} · {flock.breedType ?? "Chưa rõ giống"} · {flock.ageInDays} ngày
+                        {houseName(flock.houseId)} · {flock.breedType ?? "Chưa rõ giống"} ·{" "}
+                        {flock.ageInDays} ngày
                       </p>
                     </div>
                     <StatusBadge tone={flockStatusTone(flock.status)}>
@@ -454,7 +492,8 @@ export function FlocksPage() {
                   </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular">
                     <span>
-                      {formatNumber(flock.currentCount, undefined, 0)} / {formatNumber(flock.initialCount, "con", 0)}
+                      {formatNumber(flock.currentCount, undefined, 0)} /{" "}
+                      {formatNumber(flock.initialCount, "con", 0)}
                       {rate !== null ? ` (${formatNumber(rate, "%", 1)})` : ""}
                     </span>
                     <StatusBadge tone={flockStageTone(flock.developmentStage)}>

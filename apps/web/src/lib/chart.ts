@@ -19,7 +19,7 @@ export function seriesSpanHours(series: ChartPoint[]): { stepHours: number; span
   }
   const deltas: number[] = [];
   for (let index = 1; index < minutes.length; index += 1) {
-    const delta = ((minutes[index]! - minutes[index - 1]!) + 1440) % 1440;
+    const delta = (minutes[index]! - minutes[index - 1]! + 1440) % 1440;
     deltas.push(delta === 0 ? 60 : delta);
   }
   deltas.sort((a, b) => a - b);

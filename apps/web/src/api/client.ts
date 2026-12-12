@@ -32,7 +32,10 @@ function buildHeaders(extra?: HeadersInit): Headers {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers: buildHeaders(init.headers) });
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: buildHeaders(init.headers),
+  });
 
   let body: ApiResponse<T> | null = null;
   try {

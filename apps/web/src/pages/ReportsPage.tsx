@@ -185,7 +185,9 @@ export function ReportsPage() {
       .then(([report, devices]) => {
         if (!cancelled) {
           setControlHistory(report);
-          setDeviceNames(Object.fromEntries(devices.map((device) => [device.id, device.deviceCode])));
+          setDeviceNames(
+            Object.fromEntries(devices.map((device) => [device.id, device.deviceCode])),
+          );
           setError(null);
         }
       })
@@ -205,7 +207,10 @@ export function ReportsPage() {
   }, [isDemo, tab, controlHouseId, reloadKey]);
 
   const demoEnvironment = useMemo(
-    () => (isDemo && environment ? { ...environment, house: { ...environment.house, id: houseId || environment.house.id } } : null),
+    () =>
+      isDemo && environment
+        ? { ...environment, house: { ...environment.house, id: houseId || environment.house.id } }
+        : null,
     [isDemo, environment, houseId],
   );
 
@@ -231,7 +236,9 @@ export function ReportsPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Báo cáo</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Báo cáo
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."
@@ -328,12 +335,19 @@ export function ReportsPage() {
                   {shownEnvironment.metrics.map((metric) => {
                     const unit = metric.unit ?? METRIC_UNITS[metric.metric];
                     return (
-                      <tr key={metric.metric} className="transition-colors duration-150 hover:bg-secondary/40">
+                      <tr
+                        key={metric.metric}
+                        className="transition-colors duration-150 hover:bg-secondary/40"
+                      >
                         <td className="px-4 py-3 font-semibold text-foreground">
                           {METRIC_LABELS[metric.metric] ?? metric.metric}
                         </td>
-                        <td className="px-4 py-3 font-mono text-sm">{formatNumber(metric.latestValue, unit)}</td>
-                        <td className="px-4 py-3 font-mono text-sm">{formatNumber(metric.avgValue, unit)}</td>
+                        <td className="px-4 py-3 font-mono text-sm">
+                          {formatNumber(metric.latestValue, unit)}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-sm">
+                          {formatNumber(metric.avgValue, unit)}
+                        </td>
                         <td className="px-4 py-3 font-mono text-sm text-muted-foreground">
                           {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
                         </td>
@@ -354,7 +368,8 @@ export function ReportsPage() {
           {shownEnvironment ? (
             <p className="text-xs text-muted-foreground">
               Nguồn: /reports/houses/…/environment ·{" "}
-              {shownEnvironment.metrics.reduce((sum, metric) => sum + metric.sampleCount, 0)} mẫu đo.
+              {shownEnvironment.metrics.reduce((sum, metric) => sum + metric.sampleCount, 0)} mẫu
+              đo.
             </p>
           ) : null}
         </div>
@@ -378,7 +393,8 @@ export function ReportsPage() {
             </label>
             {controlHistory ? (
               <span className="text-xs text-muted-foreground">
-                {controlHistory.commands.totalElements} lệnh · {controlHistory.decisions.length} quyết định tự động
+                {controlHistory.commands.totalElements} lệnh · {controlHistory.decisions.length}{" "}
+                quyết định tự động
               </span>
             ) : null}
           </div>
@@ -391,9 +407,12 @@ export function ReportsPage() {
           ) : !controlHistory || controlHistory.commands.content.length === 0 ? (
             <div className="rounded-md border border-border bg-card p-8 text-center">
               <SlidersHorizontal className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
-              <p className="mt-3 text-sm font-semibold text-foreground">Chưa có lệnh điều khiển nào</p>
+              <p className="mt-3 text-sm font-semibold text-foreground">
+                Chưa có lệnh điều khiển nào
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Lệnh bật/tắt quạt, đèn, máy bơm sẽ xuất hiện ở đây kèm trạng thái xác nhận của thiết bị.
+                Lệnh bật/tắt quạt, đèn, máy bơm sẽ xuất hiện ở đây kèm trạng thái xác nhận của thiết
+                bị.
               </p>
             </div>
           ) : (
@@ -412,8 +431,13 @@ export function ReportsPage() {
                   </thead>
                   <tbody className="cine-rows divide-y divide-border">
                     {controlHistory.commands.content.map((command) => (
-                      <tr key={command.commandId} className="transition-colors duration-150 hover:bg-secondary/40">
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(command.issuedAt)}</td>
+                      <tr
+                        key={command.commandId}
+                        className="transition-colors duration-150 hover:bg-secondary/40"
+                      >
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {formatDate(command.issuedAt)}
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs">
                           {deviceNames[command.deviceId] ?? `${command.deviceId.slice(0, 8)}…`}
                         </td>
@@ -435,7 +459,9 @@ export function ReportsPage() {
                         </td>
                         <td className="hidden px-4 py-3 text-xs text-muted-foreground md:table-cell">
                           {command.failureReason ??
-                            (command.acknowledgedAt ? `Xác nhận ${formatDate(command.acknowledgedAt)}` : "—")}
+                            (command.acknowledgedAt
+                              ? `Xác nhận ${formatDate(command.acknowledgedAt)}`
+                              : "—")}
                         </td>
                       </tr>
                     ))}
@@ -444,7 +470,10 @@ export function ReportsPage() {
               </div>
               <div className="cine-stagger space-y-2 sm:hidden">
                 {controlHistory.commands.content.map((command) => (
-                  <div key={command.commandId} className="cine-interactive rounded-md border border-border bg-card p-3">
+                  <div
+                    key={command.commandId}
+                    className="cine-interactive rounded-md border border-border bg-card p-3"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
@@ -459,9 +488,12 @@ export function ReportsPage() {
                       </StatusBadge>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {stateSummary(command.desiredState)} · {COMMAND_SOURCE_LABELS[command.sourceMode]}
+                      {stateSummary(command.desiredState)} ·{" "}
+                      {COMMAND_SOURCE_LABELS[command.sourceMode]}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(command.issuedAt)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {formatDate(command.issuedAt)}
+                    </p>
                     {command.failureReason ? (
                       <p className="mt-1 text-xs text-critical">{command.failureReason}</p>
                     ) : null}
@@ -478,12 +510,16 @@ export function ReportsPage() {
                 </h3>
                 {controlHistory.decisions.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Chưa có quyết định tự động nào. Quyết định từ ngưỡng hoặc AI sẽ hiện ở đây kèm lệnh đã thực thi.
+                    Chưa có quyết định tự động nào. Quyết định từ ngưỡng hoặc AI sẽ hiện ở đây kèm
+                    lệnh đã thực thi.
                   </p>
                 ) : (
                   <div className="cine-stagger grid gap-3 sm:grid-cols-2">
                     {controlHistory.decisions.map((decision) => (
-                      <div key={decision.id} className="cine-interactive rounded-md border border-border bg-card p-4">
+                      <div
+                        key={decision.id}
+                        className="cine-interactive rounded-md border border-border bg-card p-4"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">
                             {CONTROL_TRIGGER_LABELS[decision.triggerType]}
@@ -497,8 +533,9 @@ export function ReportsPage() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {isDemo
-                            ? DEMO_HOUSE_NAMES[decision.houseId] ?? decision.houseId
-                            : houseOptions.find((house) => house.id === decision.houseId)?.name ?? decision.houseId}
+                            ? (DEMO_HOUSE_NAMES[decision.houseId] ?? decision.houseId)
+                            : (houseOptions.find((house) => house.id === decision.houseId)?.name ??
+                              decision.houseId)}
                           {decision.commandId ? ` · lệnh ${decision.commandId.slice(0, 8)}…` : ""}
                         </p>
                       </div>
@@ -607,13 +644,13 @@ export function ReportsPage() {
                 <div className="cine-interactive rounded-md border border-border bg-card p-4">
                   <p className="text-xs font-medium text-muted-foreground">Chết / loại</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                    {flockReport.summary.totalMortalityCount} / {flockReport.summary.totalCulledCount}
+                    {flockReport.summary.totalMortalityCount} /{" "}
+                    {flockReport.summary.totalCulledCount}
                   </p>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Nguồn: /reports/flocks · tổng hợp từ nhật ký đàn,
-                thức ăn, nước uống và sự kiện.
+                Nguồn: /reports/flocks · tổng hợp từ nhật ký đàn, thức ăn, nước uống và sự kiện.
               </p>
             </div>
           )}

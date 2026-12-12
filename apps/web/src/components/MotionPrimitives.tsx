@@ -33,7 +33,8 @@ export function CountUpValue({
     return <span className={cn("tabular", className)}>—</span>;
   }
 
-  const display = counted === null ? formatMetricNumber(value, decimals) : formatMetricNumber(counted, decimals);
+  const display =
+    counted === null ? formatMetricNumber(value, decimals) : formatMetricNumber(counted, decimals);
 
   return (
     <span ref={ref} className={cn("tabular", className)}>

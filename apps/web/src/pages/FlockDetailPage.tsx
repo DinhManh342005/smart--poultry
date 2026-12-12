@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, CheckCircle2, ClipboardList, HeartPulse, Plus, RefreshCw } from "lucide-react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  HeartPulse,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
 import { api } from "../api/client";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
 import {
@@ -20,7 +27,14 @@ import {
   FLOCK_STAGE_LABELS,
   FLOCK_STATUS_LABELS,
 } from "../api/labels";
-import type { Flock, FlockDailyRecord, FlockEvent, FlockEventType, House, PageResponse } from "../api/types";
+import type {
+  Flock,
+  FlockDailyRecord,
+  FlockEvent,
+  FlockEventType,
+  House,
+  PageResponse,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockEventTone, flockStageTone, flockStatusTone } from "../components/badges";
 import { FlockCarePanel } from "../components/FlockCarePanel";
@@ -66,9 +80,12 @@ function nowDatetimeLocal(): string {
 export function FlockDetailPage({ flockId }: { flockId: string }) {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
-  const canManage = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+  const canManage =
+    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
   const canRecord =
-    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER" || role === "STAFF") ?? false);
+    !isDemo &&
+    (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER" || role === "STAFF") ??
+      false);
 
   const demoFlock = useMemo(
     () => DEMO_FLOCK_LIST.find((item) => item.id === flockId) ?? DEMO_FLOCK_LIST[0] ?? null,
@@ -124,7 +141,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
       fetchFlock(flockId),
       fetchDailyRecords(flockId),
       fetchFlockEvents(flockId),
-      api.get<PageResponse<House>>("/houses?page=0&size=100").catch(() => ({ content: [] as House[] })),
+      api
+        .get<PageResponse<House>>("/houses?page=0&size=100")
+        .catch(() => ({ content: [] as House[] })),
     ])
       .then(([flockData, records, eventList, housePage]) => {
         if (!cancelled) {
@@ -272,11 +291,17 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   if (!shownFlock) {
     return (
       <div className="space-y-4">
-        <a href="#/flocks" className="inline-block text-sm text-primary-text underline-offset-4 hover:underline">
+        <a
+          href="#/flocks"
+          className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
+        >
           ← Quay lại danh sách đàn
         </a>
         {error ? (
-          <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+          <div
+            role="alert"
+            className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+          >
             {error}
           </div>
         ) : (
@@ -293,7 +318,10 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   return (
     <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <a href="#/flocks" className="inline-block text-sm text-primary-text underline-offset-4 hover:underline">
+        <a
+          href="#/flocks"
+          className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
+        >
           ← Quay lại danh sách đàn
         </a>
         <Button
@@ -308,7 +336,10 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
@@ -326,7 +357,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
               {FLOCK_STAGE_LABELS[shownFlock.developmentStage]}
             </StatusBadge>
             {shownFlock.sourceType ? (
-              <StatusBadge tone="secondary">{FLOCK_SOURCE_LABELS[shownFlock.sourceType]}</StatusBadge>
+              <StatusBadge tone="secondary">
+                {FLOCK_SOURCE_LABELS[shownFlock.sourceType]}
+              </StatusBadge>
             ) : null}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -339,11 +372,18 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         {canManage && shownFlock.status === "ACTIVE" ? (
           confirmComplete ? (
             <div className="cine-panel flex flex-wrap items-center gap-2 rounded-md border border-attention/40 bg-attention/10 px-3 py-2 text-xs">
-              <span className="font-medium text-foreground">Xác nhận xuất chuồng hoàn tất đàn này?</span>
+              <span className="font-medium text-foreground">
+                Xác nhận xuất chuồng hoàn tất đàn này?
+              </span>
               <Button size="sm" onClick={() => void handleComplete()} disabled={completing}>
                 {completing ? "Đang xử lý…" : "Xác nhận"}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmComplete(false)} disabled={completing}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setConfirmComplete(false)}
+                disabled={completing}
+              >
                 Huỷ
               </Button>
             </div>
@@ -381,12 +421,15 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
             <CountUpValue key={`${shownFlock.id}-rate`} value={rate} decimals={1} unit="%" />
           </div>
           <div className="mt-1 text-xs text-muted-foreground tabular">
-            Hao hụt: {formatNumber(Math.max(0, shownFlock.initialCount - shownFlock.currentCount), "con", 0)}
+            Hao hụt:{" "}
+            {formatNumber(Math.max(0, shownFlock.initialCount - shownFlock.currentCount), "con", 0)}
           </div>
         </Card>
         <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Ngày nhập chuồng</div>
-          <div className="mt-1 text-2xl font-bold text-foreground tabular">{formatDateOnly(shownFlock.startDate)}</div>
+          <div className="mt-1 text-2xl font-bold text-foreground tabular">
+            {formatDateOnly(shownFlock.startDate)}
+          </div>
           <div className="mt-1 truncate text-xs text-muted-foreground">
             {shownFlock.completedAt
               ? `Xuất chuồng: ${formatDateOnly(shownFlock.completedAt)}`
@@ -400,8 +443,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "daily" as const, label: `Nhật ký hằng ngày (${shownRecords.length})`, icon: CalendarDays },
-          { value: "events" as const, label: `Sự kiện đàn (${shownEvents.length})`, icon: ClipboardList },
+          {
+            value: "daily" as const,
+            label: `Nhật ký hằng ngày (${shownRecords.length})`,
+            icon: CalendarDays,
+          },
+          {
+            value: "events" as const,
+            label: `Sự kiện đàn (${shownEvents.length})`,
+            icon: ClipboardList,
+          },
           { value: "care" as const, label: "Chăm sóc", icon: HeartPulse },
         ]}
       />
@@ -420,7 +471,11 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Nhật ký hằng ngày</h3>
             {canRecord && shownFlock.status === "ACTIVE" ? (
-              <Button size="sm" onClick={() => setShowDailyForm((open) => !open)} aria-expanded={showDailyForm}>
+              <Button
+                size="sm"
+                onClick={() => setShowDailyForm((open) => !open)}
+                aria-expanded={showDailyForm}
+              >
                 <Plus className="size-4" aria-hidden />
                 Ghi nhật ký
               </Button>
@@ -440,7 +495,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     type="date"
                     className={cn(inputClass, "w-full")}
                     value={dailyForm.recordDate}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, recordDate: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, recordDate: event.target.value }))
+                    }
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-foreground">
@@ -451,7 +508,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step="0.1"
                     className={cn(inputClass, "w-full tabular")}
                     value={dailyForm.averageWeight}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, averageWeight: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, averageWeight: event.target.value }))
+                    }
                     placeholder="350"
                   />
                 </label>
@@ -463,7 +522,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step="0.1"
                     className={cn(inputClass, "w-full tabular")}
                     value={dailyForm.feedAmount}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, feedAmount: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, feedAmount: event.target.value }))
+                    }
                     placeholder="75"
                   />
                 </label>
@@ -475,7 +536,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step="0.1"
                     className={cn(inputClass, "w-full tabular")}
                     value={dailyForm.waterAmount}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, waterAmount: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, waterAmount: event.target.value }))
+                    }
                     placeholder="150"
                   />
                 </label>
@@ -487,7 +550,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step={1}
                     className={cn(inputClass, "w-full tabular")}
                     value={dailyForm.mortalityCount}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, mortalityCount: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, mortalityCount: event.target.value }))
+                    }
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-foreground">
@@ -498,7 +563,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step={1}
                     className={cn(inputClass, "w-full tabular")}
                     value={dailyForm.cullCount}
-                    onChange={(event) => setDailyForm((c) => ({ ...c, cullCount: event.target.value }))}
+                    onChange={(event) =>
+                      setDailyForm((c) => ({ ...c, cullCount: event.target.value }))
+                    }
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
@@ -515,7 +582,12 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                   <Button type="submit" size="sm" disabled={savingDaily}>
                     {savingDaily ? "Đang lưu…" : "Lưu nhật ký"}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowDailyForm(false)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowDailyForm(false)}
+                  >
                     Huỷ
                   </Button>
                 </div>
@@ -525,8 +597,8 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
 
           {shownRecords.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Chưa có nhật ký hằng ngày cho đàn này. Ghi nhận khối lượng, thức ăn và hao hụt mỗi ngày để theo dõi tăng
-              trưởng.
+              Chưa có nhật ký hằng ngày cho đàn này. Ghi nhận khối lượng, thức ăn và hao hụt mỗi
+              ngày để theo dõi tăng trưởng.
             </Card>
           ) : (
             <>
@@ -546,13 +618,26 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {shownRecords.map((record) => (
-                      <tr key={record.id} className="transition-colors duration-150 hover:bg-secondary/40">
-                        <td className="px-4 py-3 font-medium tabular">{formatDateOnly(record.recordDate)}</td>
+                      <tr
+                        key={record.id}
+                        className="transition-colors duration-150 hover:bg-secondary/40"
+                      >
+                        <td className="px-4 py-3 font-medium tabular">
+                          {formatDateOnly(record.recordDate)}
+                        </td>
                         <td className="px-4 py-3 tabular">{record.ageInDays} ngày</td>
-                        <td className="px-4 py-3 tabular">{formatNumber(record.currentCount, undefined, 0)}</td>
-                        <td className="px-4 py-3 tabular">{formatNumber(record.averageWeight, "g", 0)}</td>
-                        <td className="px-4 py-3 tabular">{formatNumber(record.feedAmount, "kg", 1)}</td>
-                        <td className="px-4 py-3 tabular">{formatNumber(record.waterAmount, "L", 1)}</td>
+                        <td className="px-4 py-3 tabular">
+                          {formatNumber(record.currentCount, undefined, 0)}
+                        </td>
+                        <td className="px-4 py-3 tabular">
+                          {formatNumber(record.averageWeight, "g", 0)}
+                        </td>
+                        <td className="px-4 py-3 tabular">
+                          {formatNumber(record.feedAmount, "kg", 1)}
+                        </td>
+                        <td className="px-4 py-3 tabular">
+                          {formatNumber(record.waterAmount, "L", 1)}
+                        </td>
                         <td className="px-4 py-3 tabular">
                           {record.mortalityCount} / {record.cullCount}
                         </td>
@@ -567,7 +652,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                 {shownRecords.map((record) => (
                   <Card key={record.id} className="p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold tabular">{formatDateOnly(record.recordDate)}</span>
+                      <span className="font-semibold tabular">
+                        {formatDateOnly(record.recordDate)}
+                      </span>
                       <span className="text-xs text-muted-foreground tabular">
                         {record.ageInDays} ngày · {formatNumber(record.currentCount, "con", 0)}
                       </span>
@@ -580,7 +667,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                       <span>Thức ăn: {formatNumber(record.feedAmount, "kg", 1)}</span>
                       <span>Nước: {formatNumber(record.waterAmount, "L", 1)}</span>
                     </div>
-                    {record.notes ? <p className="mt-2 text-xs text-muted-foreground">{record.notes}</p> : null}
+                    {record.notes ? (
+                      <p className="mt-2 text-xs text-muted-foreground">{record.notes}</p>
+                    ) : null}
                   </Card>
                 ))}
               </div>
@@ -592,7 +681,11 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Sự kiện đàn</h3>
             {canRecord && shownFlock.status === "ACTIVE" ? (
-              <Button size="sm" onClick={() => setShowEventForm((open) => !open)} aria-expanded={showEventForm}>
+              <Button
+                size="sm"
+                onClick={() => setShowEventForm((open) => !open)}
+                aria-expanded={showEventForm}
+              >
                 <Plus className="size-4" aria-hidden />
                 Ghi sự kiện
               </Button>
@@ -611,7 +704,10 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     className={cn(inputClass, "w-full")}
                     value={eventForm.eventType}
                     onChange={(event) =>
-                      setEventForm((c) => ({ ...c, eventType: event.target.value as FlockEventType }))
+                      setEventForm((c) => ({
+                        ...c,
+                        eventType: event.target.value as FlockEventType,
+                      }))
                     }
                   >
                     {EVENT_TYPES.map((type) => (
@@ -630,7 +726,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     step={1}
                     className={cn(inputClass, "w-full tabular")}
                     value={eventForm.quantity}
-                    onChange={(event) => setEventForm((c) => ({ ...c, quantity: event.target.value }))}
+                    onChange={(event) =>
+                      setEventForm((c) => ({ ...c, quantity: event.target.value }))
+                    }
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-foreground">
@@ -640,7 +738,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     type="datetime-local"
                     className={cn(inputClass, "w-full")}
                     value={eventForm.occurredAt}
-                    onChange={(event) => setEventForm((c) => ({ ...c, occurredAt: event.target.value }))}
+                    onChange={(event) =>
+                      setEventForm((c) => ({ ...c, occurredAt: event.target.value }))
+                    }
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-foreground">
@@ -649,7 +749,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                     maxLength={1000}
                     className={cn(inputClass, "w-full")}
                     value={eventForm.reason}
-                    onChange={(event) => setEventForm((c) => ({ ...c, reason: event.target.value }))}
+                    onChange={(event) =>
+                      setEventForm((c) => ({ ...c, reason: event.target.value }))
+                    }
                     placeholder="Chi tiết sự kiện…"
                   />
                 </label>
@@ -657,7 +759,12 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                   <Button type="submit" size="sm" disabled={savingEvent}>
                     {savingEvent ? "Đang lưu…" : "Lưu sự kiện"}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowEventForm(false)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowEventForm(false)}
+                  >
                     Huỷ
                   </Button>
                 </div>
@@ -667,8 +774,8 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
 
           {shownEvents.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Chưa có sự kiện nào được ghi nhận. Khi phát sinh hao hụt, tiêm vắc-xin hoặc điều trị, hãy ghi nhận tại đây
-              để cập nhật số lượng đàn.
+              Chưa có sự kiện nào được ghi nhận. Khi phát sinh hao hụt, tiêm vắc-xin hoặc điều trị,
+              hãy ghi nhận tại đây để cập nhật số lượng đàn.
             </Card>
           ) : (
             <Reveal className="cine-stagger space-y-2">
@@ -683,12 +790,18 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                         {formatNumber(item.quantity, "con", 0)}
                       </span>
                       {item.sourceType ? (
-                        <StatusBadge tone="secondary">{FLOCK_SOURCE_LABELS[item.sourceType]}</StatusBadge>
+                        <StatusBadge tone="secondary">
+                          {FLOCK_SOURCE_LABELS[item.sourceType]}
+                        </StatusBadge>
                       ) : null}
                     </div>
-                    <span className="text-xs text-muted-foreground tabular">{formatDate(item.occurredAt)}</span>
+                    <span className="text-xs text-muted-foreground tabular">
+                      {formatDate(item.occurredAt)}
+                    </span>
                   </div>
-                  {item.reason ? <p className="mt-2 text-sm text-muted-foreground">{item.reason}</p> : null}
+                  {item.reason ? (
+                    <p className="mt-2 text-sm text-muted-foreground">{item.reason}</p>
+                  ) : null}
                 </Card>
               ))}
             </Reveal>

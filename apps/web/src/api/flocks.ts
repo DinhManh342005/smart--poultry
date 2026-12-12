@@ -222,7 +222,10 @@ export function buildFlocksQuery(filter: FlockFilter = {}): string {
   return query ? `/flocks?${query}` : "/flocks";
 }
 
-export function filterFlocks(flocks: Flock[], filter: { status?: FlockStatus | ""; houseId?: string }): Flock[] {
+export function filterFlocks(
+  flocks: Flock[],
+  filter: { status?: FlockStatus | ""; houseId?: string },
+): Flock[] {
   return flocks.filter((flock) => {
     if (filter.status && flock.status !== filter.status) {
       return false;
@@ -234,7 +237,9 @@ export function filterFlocks(flocks: Flock[], filter: { status?: FlockStatus | "
   });
 }
 
-export function survivalRatePercent(flock: Pick<Flock, "initialCount" | "currentCount">): number | null {
+export function survivalRatePercent(
+  flock: Pick<Flock, "initialCount" | "currentCount">,
+): number | null {
   if (flock.initialCount <= 0) {
     return null;
   }
@@ -262,7 +267,10 @@ export function fetchDailyRecords(flockId: string): Promise<FlockDailyRecord[]> 
   return api.get<FlockDailyRecord[]>(`/flocks/${flockId}/daily-records`);
 }
 
-export function addDailyRecord(flockId: string, input: CreateFlockDailyRecordInput): Promise<FlockDailyRecord> {
+export function addDailyRecord(
+  flockId: string,
+  input: CreateFlockDailyRecordInput,
+): Promise<FlockDailyRecord> {
   return api.post<FlockDailyRecord>(`/flocks/${flockId}/daily-records`, input);
 }
 

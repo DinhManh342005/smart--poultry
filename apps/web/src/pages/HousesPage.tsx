@@ -57,16 +57,22 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
 
   const visibleHouses = useMemo(() => {
     if (!isDemo) return houses;
-    return filterFarmId ? DEMO_HOUSES.filter((house) => house.farmId === filterFarmId) : DEMO_HOUSES;
+    return filterFarmId
+      ? DEMO_HOUSES.filter((house) => house.farmId === filterFarmId)
+      : DEMO_HOUSES;
   }, [isDemo, houses, filterFarmId]);
 
   return (
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Chuồng trại</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Chuồng trại
+          </h1>
           {isDemo ? (
-            <p className="mt-1 text-sm text-muted-foreground">Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.
+            </p>
           ) : null}
         </div>
         <select
@@ -88,7 +94,10 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
@@ -129,7 +138,9 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
                   <td className="px-4 py-3">{house.name}</td>
                   <td className="px-4 py-3">{house.farmName ?? house.farmCode ?? "—"}</td>
                   <td className="px-4 py-3 tabular">{house.capacity.toLocaleString("vi-VN")}</td>
-                  <td className="px-4 py-3">{house.orientation ? ORIENTATION_LABELS[house.orientation] : "—"}</td>
+                  <td className="px-4 py-3">
+                    {house.orientation ? ORIENTATION_LABELS[house.orientation] : "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <StatusBadge tone={houseStatusTone(house.status)}>
                       {HOUSE_STATUS_LABELS[house.status]}

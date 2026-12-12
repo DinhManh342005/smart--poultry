@@ -13,7 +13,10 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     flockStage: "BROODING",
     level: "LOW",
     evidence: [
-      { metric: "TEMPERATURE", summary: "Nhiệt độ trung bình 25,4 °C nằm trong vùng an toàn của đàn úm 12 ngày." },
+      {
+        metric: "TEMPERATURE",
+        summary: "Nhiệt độ trung bình 25,4 °C nằm trong vùng an toàn của đàn úm 12 ngày.",
+      },
       { metric: "NH3", summary: "Nồng độ NH₃ 8 ppm ở mức thấp, thông gió ổn định." },
     ],
     recommendations: [
@@ -32,7 +35,12 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     modelName: "rule_baseline",
     modelVersion: "1.0.0-demo",
     generatedAt: minutesOffset(-2),
-    warnings: [{ code: "DEMO_DATA", message: "Kết quả mô phỏng (SIMULATED), không phải suy luận từ cảm biến thật." }],
+    warnings: [
+      {
+        code: "DEMO_DATA",
+        message: "Kết quả mô phỏng (SIMULATED), không phải suy luận từ cảm biến thật.",
+      },
+    ],
   },
   "h-b": {
     houseId: "h-b",
@@ -41,14 +49,18 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     flockStage: "GROWING",
     level: "HIGH",
     evidence: [
-      { metric: "TEMPERATURE", summary: "Nhiệt độ 29,8 °C vượt ngưỡng chú ý 28,9 °C trong 3 mẫu liên tiếp." },
+      {
+        metric: "TEMPERATURE",
+        summary: "Nhiệt độ 29,8 °C vượt ngưỡng chú ý 28,9 °C trong 3 mẫu liên tiếp.",
+      },
       { metric: "NH3", summary: "NH₃ đạt 21 ppm kèm độ ẩm 78%, tăng nguy cơ stress nhiệt." },
     ],
     recommendations: [
       {
         actionCode: "INCREASE_VENTILATION",
         targetType: "DEVICE",
-        summary: "Đề xuất tăng quạt thông gió Chuồng B lên 70% trong 15 phút (cần quản lý duyệt tại trang Điều khiển).",
+        summary:
+          "Đề xuất tăng quạt thông gió Chuồng B lên 70% trong 15 phút (cần quản lý duyệt tại trang Điều khiển).",
       },
       {
         actionCode: "CHECK_WATER_SYSTEM",
@@ -65,7 +77,12 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     modelName: "rule_baseline",
     modelVersion: "1.0.0-demo",
     generatedAt: minutesOffset(-1),
-    warnings: [{ code: "DEMO_DATA", message: "Kết quả mô phỏng (SIMULATED), không phải suy luận từ cảm biến thật." }],
+    warnings: [
+      {
+        code: "DEMO_DATA",
+        message: "Kết quả mô phỏng (SIMULATED), không phải suy luận từ cảm biến thật.",
+      },
+    ],
   },
   "h-c": {
     houseId: "h-c",
@@ -74,7 +91,10 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     flockStage: "FINISHING",
     level: "MEDIUM",
     evidence: [
-      { metric: "TEMPERATURE", summary: "Nhiệt độ 27,9 °C tiến sát ngưỡng chú ý cho đàn giai đoạn vỗ béo." },
+      {
+        metric: "TEMPERATURE",
+        summary: "Nhiệt độ 27,9 °C tiến sát ngưỡng chú ý cho đàn giai đoạn vỗ béo.",
+      },
     ],
     recommendations: [
       {
@@ -96,7 +116,10 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
     houseId: "h-d",
     level: "MEDIUM",
     evidence: [
-      { metric: "TEMPERATURE", summary: "Nhiệt độ 21,3 °C dưới ngưỡng vận hành chuẩn; chuồng hiện đang trống." },
+      {
+        metric: "TEMPERATURE",
+        summary: "Nhiệt độ 21,3 °C dưới ngưỡng vận hành chuẩn; chuồng hiện đang trống.",
+      },
     ],
     recommendations: [
       {
@@ -116,7 +139,11 @@ export const DEMO_RISK_EVALUATIONS: Record<string, RiskEvaluationResult> = {
   },
 };
 
-export function buildDemoForecast(houseId: string, metric: SensorMetric, horizonMinutes: number): ForecastResult {
+export function buildDemoForecast(
+  houseId: string,
+  metric: SensorMetric,
+  horizonMinutes: number,
+): ForecastResult {
   const baseByHouse: Record<string, Record<string, number>> = {
     "h-a": { TEMPERATURE: 25.4, HUMIDITY: 62, NH3: 8 },
     "h-b": { TEMPERATURE: 29.8, HUMIDITY: 78, NH3: 21 },
@@ -150,7 +177,8 @@ export function buildDemoForecast(houseId: string, metric: SensorMetric, horizon
     baselineComparison: {
       latestObserved: start,
       delta: Number((predicted - start).toFixed(2)),
-      trend: predicted > start + 0.1 ? "Tăng nhẹ" : predicted < start - 0.1 ? "Giảm nhẹ" : "Ổn định",
+      trend:
+        predicted > start + 0.1 ? "Tăng nhẹ" : predicted < start - 0.1 ? "Giảm nhẹ" : "Ổn định",
     },
     modelName: "timeseries_regression",
     modelVersion: "1.0.0-demo",
@@ -170,7 +198,8 @@ export function buildDemoAnomaly(houseId: string, metric: SensorMetric): Anomaly
           {
             type: "SUSTAINED_DRIFT",
             severity: "WARNING",
-            message: "Chuỗi đo tăng đều bất thường trong 45 phút gần nhất so với đường cơ sở rolling-z.",
+            message:
+              "Chuỗi đo tăng đều bất thường trong 45 phút gần nhất so với đường cơ sở rolling-z.",
           },
         ]
       : [],

@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Cpu, Plus, RefreshCw } from "lucide-react";
-import { DEMO_DEVICES, DEMO_HOUSE_NAMES, fetchDevices, filterDevices, registerDevice } from "../api/devices";
+import {
+  DEMO_DEVICES,
+  DEMO_HOUSE_NAMES,
+  fetchDevices,
+  filterDevices,
+  registerDevice,
+} from "../api/devices";
 import { api } from "../api/client";
 import { DEVICE_STATUS_LABELS, DEVICE_TYPE_LABELS } from "../api/labels";
-import type { Device, DeviceProtocol, DeviceStatus, DeviceType, House, PageResponse } from "../api/types";
+import type {
+  Device,
+  DeviceProtocol,
+  DeviceStatus,
+  DeviceType,
+  House,
+  PageResponse,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { deviceStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
@@ -32,7 +45,8 @@ const selectClass =
 export function DevicesPage() {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
-  const canWrite = !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+  const canWrite =
+    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
   const [devices, setDevices] = useState<Device[]>(isDemo ? DEMO_DEVICES : []);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +132,10 @@ export function DevicesPage() {
     return houses.find((house) => house.id === id)?.name ?? id;
   };
 
-  const visible = useMemo(() => filterDevices(devices, { status, houseId }), [devices, status, houseId]);
+  const visible = useMemo(
+    () => filterDevices(devices, { status, houseId }),
+    [devices, status, houseId],
+  );
 
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -145,7 +162,9 @@ export function DevicesPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Thiết bị</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Thiết bị
+          </h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."
@@ -153,7 +172,12 @@ export function DevicesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)} disabled={loading || isDemo}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReloadKey((key) => key + 1)}
+            disabled={loading || isDemo}
+          >
             <RefreshCw className="size-4" aria-hidden />
             Làm mới
           </Button>
@@ -167,7 +191,10 @@ export function DevicesPage() {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
           {error}
         </div>
       ) : null}
@@ -175,7 +202,11 @@ export function DevicesPage() {
       <Card className="flex flex-wrap items-end gap-3 p-3">
         <label className="text-xs font-semibold text-muted-foreground">
           <span className="mb-1 block">Trạng thái</span>
-          <select className={selectClass} value={status} onChange={(event) => setStatus(event.target.value as DeviceStatus | "")}>
+          <select
+            className={selectClass}
+            value={status}
+            onChange={(event) => setStatus(event.target.value as DeviceStatus | "")}
+          >
             <option value="">Tất cả</option>
             {STATUS_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -186,7 +217,11 @@ export function DevicesPage() {
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           <span className="mb-1 block">Chuồng</span>
-          <select className={selectClass} value={houseId} onChange={(event) => setHouseId(event.target.value)}>
+          <select
+            className={selectClass}
+            value={houseId}
+            onChange={(event) => setHouseId(event.target.value)}
+          >
             <option value="">Tất cả</option>
             {houseOptions.map((option) => (
               <option key={option.id} value={option.id}>
@@ -221,7 +256,9 @@ export function DevicesPage() {
                 required
                 className={cn(selectClass, "w-full")}
                 value={form.houseId}
-                onChange={(event) => setForm((current) => ({ ...current, houseId: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, houseId: event.target.value }))
+                }
               >
                 <option value="">Chọn chuồng</option>
                 {houseOptions.map((option) => (
@@ -238,7 +275,9 @@ export function DevicesPage() {
                 maxLength={100}
                 className={cn(selectClass, "w-full font-mono")}
                 value={form.deviceCode}
-                onChange={(event) => setForm((current) => ({ ...current, deviceCode: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, deviceCode: event.target.value }))
+                }
                 placeholder="ESP32-A-TEMP-01"
               />
             </label>
@@ -247,7 +286,12 @@ export function DevicesPage() {
               <select
                 className={cn(selectClass, "w-full")}
                 value={form.deviceType}
-                onChange={(event) => setForm((current) => ({ ...current, deviceType: event.target.value as DeviceType }))}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    deviceType: event.target.value as DeviceType,
+                  }))
+                }
               >
                 {TYPE_OPTIONS.map((type) => (
                   <option key={type} value={type}>
@@ -261,7 +305,12 @@ export function DevicesPage() {
               <select
                 className={cn(selectClass, "w-full")}
                 value={form.protocol}
-                onChange={(event) => setForm((current) => ({ ...current, protocol: event.target.value as DeviceProtocol }))}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    protocol: event.target.value as DeviceProtocol,
+                  }))
+                }
               >
                 {PROTOCOL_OPTIONS.map((protocol) => (
                   <option key={protocol} value={protocol}>
@@ -271,9 +320,9 @@ export function DevicesPage() {
               </select>
             </label>
             <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
-                <Button type="submit" size="sm" disabled={saving}>
-                  {saving ? "Đang lưu…" : "Lưu thiết bị"}
-                </Button>
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? "Đang lưu…" : "Lưu thiết bị"}
+              </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>
                 Huỷ
               </Button>
@@ -309,7 +358,10 @@ export function DevicesPage() {
               </thead>
               <tbody className="cine-rows divide-y divide-border">
                 {visible.map((device) => (
-                  <tr key={device.id} className="transition-colors duration-150 hover:bg-secondary/40">
+                  <tr
+                    key={device.id}
+                    className="transition-colors duration-150 hover:bg-secondary/40"
+                  >
                     <td className="px-4 py-3">
                       <span className="flex items-center gap-2 font-mono text-xs">
                         <Cpu className="size-4 text-muted-foreground" aria-hidden />
@@ -324,7 +376,9 @@ export function DevicesPage() {
                         {DEVICE_STATUS_LABELS[device.status]}
                       </StatusBadge>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{formatRelative(device.lastSeenAt)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {formatRelative(device.lastSeenAt)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -338,14 +392,17 @@ export function DevicesPage() {
                   <div>
                     <p className="font-mono text-sm font-semibold">{device.deviceCode}</p>
                     <p className="text-xs text-muted-foreground">
-                      {DEVICE_TYPE_LABELS[device.deviceType]} · {houseName(device.houseId)} · {device.protocol}
+                      {DEVICE_TYPE_LABELS[device.deviceType]} · {houseName(device.houseId)} ·{" "}
+                      {device.protocol}
                     </p>
                   </div>
                   <StatusBadge tone={deviceStatusTone(device.status)}>
                     {DEVICE_STATUS_LABELS[device.status]}
                   </StatusBadge>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Hoạt động cuối: {formatRelative(device.lastSeenAt)}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Hoạt động cuối: {formatRelative(device.lastSeenAt)}
+                </p>
               </Card>
             ))}
           </div>

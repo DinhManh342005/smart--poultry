@@ -128,7 +128,9 @@ export function Layout({ children }: { children: ReactNode }) {
     toggleSidebar();
   }, [toggleSidebar]);
   const activeNavPath =
-    NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.disabled && isActive(item.path, route))?.path ?? "";
+    NAV_GROUPS.flatMap((group) => group.items).find(
+      (item) => !item.disabled && isActive(item.path, route),
+    )?.path ?? "";
   const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
 
   const handleLogout = () => {
@@ -152,11 +154,15 @@ export function Layout({ children }: { children: ReactNode }) {
           aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
           aria-expanded={!collapsed}
           onMouseEnter={
-            collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+            collapsed
+              ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget)
+              : undefined
           }
           onMouseLeave={collapsed ? hideTip : undefined}
           onFocus={
-            collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+            collapsed
+              ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget)
+              : undefined
           }
           onBlur={collapsed ? hideTip : undefined}
           className="absolute -right-3 top-4 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
@@ -177,7 +183,8 @@ export function Layout({ children }: { children: ReactNode }) {
             aria-hidden={collapsed || undefined}
             className={cn(
               "overflow-hidden whitespace-nowrap leading-tight",
-              !reduced && "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              !reduced &&
+                "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
               collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[160px] opacity-100",
             )}
           >
@@ -201,7 +208,8 @@ export function Layout({ children }: { children: ReactNode }) {
               aria-hidden={collapsed || undefined}
               className={cn(
                 "overflow-hidden whitespace-nowrap px-2 text-xs",
-                !reduced && "transition-[max-height,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                !reduced &&
+                  "transition-[max-height,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 collapsed ? "mb-0 max-h-0 opacity-0" : "mb-2 max-h-12 opacity-100",
               )}
             >
@@ -215,7 +223,9 @@ export function Layout({ children }: { children: ReactNode }) {
             type="button"
             onClick={handleLogout}
             aria-label={collapsed ? "Đăng xuất" : undefined}
-            onMouseEnter={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+            onMouseEnter={
+              collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined
+            }
             onMouseLeave={collapsed ? hideTip : undefined}
             onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
             onBlur={collapsed ? hideTip : undefined}
@@ -225,7 +235,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <span
               className={cn(
                 "overflow-hidden whitespace-nowrap",
-                !reduced && "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                !reduced &&
+                  "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[120px] opacity-100",
               )}
             >

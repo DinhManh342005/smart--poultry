@@ -9,7 +9,11 @@ import type {
   SensorReading,
 } from "./types";
 
-function buildSeries(metric: SensorReading["metric"], values: number[], unit: string): SensorReading[] {
+function buildSeries(
+  metric: SensorReading["metric"],
+  values: number[],
+  unit: string,
+): SensorReading[] {
   return values.map((value, index) => ({
     id: `demo-${metric}-${index}`,
     deviceId: "demo-device",
@@ -121,7 +125,10 @@ export function environmentReportPath(houseId: string, hours: number, now = Date
   return `/reports/houses/${houseId}/environment?${params.toString()}`;
 }
 
-export function fetchEnvironmentReport(houseId: string, hours: number): Promise<HouseEnvironmentReport> {
+export function fetchEnvironmentReport(
+  houseId: string,
+  hours: number,
+): Promise<HouseEnvironmentReport> {
   return api.get<HouseEnvironmentReport>(environmentReportPath(houseId, hours));
 }
 

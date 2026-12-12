@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ChartPoint } from "../api/dashboard";
-import { buildSmoothPath, parseClock, pickLabelIndices, seriesSpanHours, takeWindow } from "./chart";
+import {
+  buildSmoothPath,
+  parseClock,
+  pickLabelIndices,
+  seriesSpanHours,
+  takeWindow,
+} from "./chart";
 
 function point(time: string, temp = 27): ChartPoint {
   return { time, temp, humidity: 60 };
@@ -19,9 +25,20 @@ describe("parseClock", () => {
 
 describe("seriesSpanHours", () => {
   it("nhận bước 2 giờ và khoảng 22 giờ", () => {
-    const series = ["00:00", "02:00", "04:00", "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"].map(
-      (time) => point(time),
-    );
+    const series = [
+      "00:00",
+      "02:00",
+      "04:00",
+      "06:00",
+      "08:00",
+      "10:00",
+      "12:00",
+      "14:00",
+      "16:00",
+      "18:00",
+      "20:00",
+      "22:00",
+    ].map((time) => point(time));
     const { stepHours, spanHours } = seriesSpanHours(series);
     expect(stepHours).toBe(2);
     expect(spanHours).toBe(22);
@@ -34,7 +51,9 @@ describe("seriesSpanHours", () => {
 });
 
 describe("takeWindow", () => {
-  const series = Array.from({ length: 12 }, (_, index) => point(`${String(index * 2).padStart(2, "0")}:00`));
+  const series = Array.from({ length: 12 }, (_, index) =>
+    point(`${String(index * 2).padStart(2, "0")}:00`),
+  );
 
   it("giữ nguyên khi cửa sổ lớn hơn dữ liệu", () => {
     expect(takeWindow(series, 24).points).toHaveLength(12);
@@ -70,10 +89,9 @@ describe("buildSmoothPath", () => {
       { x: 40, y: 10 },
       { x: 60, y: 10 },
     ]);
-    const controlYs = [...path.matchAll(/C [\d.-]+ ([\d.-]+), [\d.-]+ ([\d.-]+),/g)].flatMap((match) => [
-      Number(match[1]),
-      Number(match[2]),
-    ]);
+    const controlYs = [...path.matchAll(/C [\d.-]+ ([\d.-]+), [\d.-]+ ([\d.-]+),/g)].flatMap(
+      (match) => [Number(match[1]), Number(match[2])],
+    );
     expect(controlYs.length).toBeGreaterThan(0);
     expect(Math.min(...controlYs)).toBeGreaterThanOrEqual(10);
     expect(Math.max(...controlYs)).toBeLessThanOrEqual(30);

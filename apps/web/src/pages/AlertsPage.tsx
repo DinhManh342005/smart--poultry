@@ -36,10 +36,15 @@ const DEMO_HOUSE_CODES: Record<string, string> = {
   "h-d": "D",
 };
 
-function filterDemo(alerts: Alert[], status: StatusFilter, severity: AlertSeverity | "ALL"): Alert[] {
+function filterDemo(
+  alerts: Alert[],
+  status: StatusFilter,
+  severity: AlertSeverity | "ALL",
+): Alert[] {
   return alerts.filter((alert) => {
     const statusOk =
-      status === "ALL" || (status === "OPEN" ? alert.status === "OPEN" : alert.status === "RESOLVED");
+      status === "ALL" ||
+      (status === "OPEN" ? alert.status === "OPEN" : alert.status === "RESOLVED");
     const severityOk = severity === "ALL" || alert.severity === severity;
     return statusOk && severityOk;
   });
@@ -115,7 +120,10 @@ export function AlertsPage() {
       });
   }, [isDemo]);
 
-  const openCount = useMemo(() => alerts.filter((alert) => alert.status === "OPEN").length, [alerts]);
+  const openCount = useMemo(
+    () => alerts.filter((alert) => alert.status === "OPEN").length,
+    [alerts],
+  );
 
   const handleAcknowledge = async (alert: Alert) => {
     if (isDemo) {
@@ -144,7 +152,9 @@ export function AlertsPage() {
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Cảnh báo</h1>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Cảnh báo
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
               ? "Đang xem dữ liệu mẫu — không kết nối backend."
@@ -244,7 +254,9 @@ export function AlertsPage() {
                       {ALERT_STATUS_LABELS[alert.status]}
                     </StatusBadge>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{alert.description ?? "Không có mô tả."}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {alert.description ?? "Không có mô tả."}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {houseLabel(alert.houseId)} · {ALERT_TYPE_LABELS[alert.alertType]} ·{" "}
                     {formatRelative(alert.createdAt)}
@@ -253,7 +265,11 @@ export function AlertsPage() {
               </div>
               <div className="flex shrink-0 items-center gap-2 sm:pl-2">
                 {alert.houseId ? (
-                  <Button variant="ghost" size="sm" onClick={() => navigate(`/houses/${alert.houseId}`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate(`/houses/${alert.houseId}`)}
+                  >
                     Xem chuồng
                   </Button>
                 ) : null}
