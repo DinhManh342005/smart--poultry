@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AiInsightsPage } from "./pages/AiInsightsPage";
 import { AlertsPage } from "./pages/AlertsPage";
@@ -24,102 +25,70 @@ function parseRoute(route: string): ParsedRoute {
   return { path, query: new URLSearchParams(queryString) };
 }
 
-function Router() {
-  const route = useHashRoute();
-  const { token } = useAuth();
-  const { path, query } = parseRoute(route);
-  const segments = path.split("/").filter(Boolean);
-
-  if (!token) {
-    return <LoginPage />;
-  }
-
+function renderAuthenticatedPage(segments: string[], query: URLSearchParams): ReactNode {
   const first = segments[0];
 
   if (first === "farms") {
-    return (
-      <Layout>
-        <FarmsPage />
-      </Layout>
-    );
+    return <FarmsPage />;
   }
 
   if (first === "houses") {
     const houseId = segments[1];
-    if (houseId) {
-      return (
-        <Layout>
-          <HouseDetailPage houseId={houseId} />
-        </Layout>
-      );
-    }
-    return (
-      <Layout>
-        <HousesPage farmId={query.get("farmId")} />
-      </Layout>
-    );
+    return houseId ? <HouseDetailPage houseId={houseId} /> : <HousesPage farmId={query.get("farmId")} />;
   }
 
   if (first === "flocks") {
     const flockId = segments[1];
-    if (flockId) {
-      return (
-        <Layout>
-          <FlockDetailPage flockId={flockId} />
-        </Layout>
-      );
-    }
-    return (
-      <Layout>
-        <FlocksPage />
-      </Layout>
-    );
+    return flockId ? <FlockDetailPage flockId={flockId} /> : <FlocksPage />;
   }
 
   if (first === "control") {
-    return (
-      <Layout>
-        <ControlPage />
-      </Layout>
-    );
+    return <ControlPage />;
   }
 
   if (first === "devices") {
-    return (
-      <Layout>
-        <DevicesPage />
-      </Layout>
-    );
+    return <DevicesPage />;
   }
 
   if (first === "alerts") {
-    return (
-      <Layout>
-        <AlertsPage />
-      </Layout>
-    );
+    return <AlertsPage />;
   }
 
   if (first === "ai") {
-    return (
-      <Layout>
-        <AiInsightsPage />
-      </Layout>
-    );
+    return <AiInsightsPage />;
   }
 
   if (first === "reports") {
-    return (
-      <Layout>
-        <ReportsPage />
-      </Layout>
-    );
+    return <ReportsPage />;
+  }
+
+  return <DashboardPage />;
+}
+
+function Router() {
+  const route = useHashRoute();
+  const { token } = useAuth();
+  const [enteringApp, setEnteringApp] = useState(false);
+  const handleEnterApp = useCallback(() => setEnteringApp(true), []);
+
+  useEffect(() => {
+    if (!enteringApp) return;
+    const timer = window.setTimeout(() => setEnteringApp(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [enteringApp]);
+
+  const { path, query } = parseRoute(route);
+  const segments = path.split("/").filter(Boolean);
+
+  if (!token) {
+    return <LoginPage onEnterApp={handleEnterApp} />;
   }
 
   return (
-    <Layout>
-      <DashboardPage />
-    </Layout>
+    <div className={enteringApp ? "app-enter" : undefined}>
+      <Layout>{renderAuthenticatedPage(segments, query)}</Layout>
+      {enteringApp ? <div aria-hidden="true" className="scene-curtain pointer-events-none fixed inset-0 z-50" /> : null}
+    </div>
   );
 }
 

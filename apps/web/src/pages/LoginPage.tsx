@@ -6,20 +6,40 @@ import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { Logo } from "../components/Logo";
 import { FarmScene } from "../components/FarmScene";
+import { isMotionReduced } from "../lib/motion";
 import { cn } from "../lib/utils";
 
-export function LoginPage() {
+function prefersReducedMotion(): boolean {
+  return (
+    isMotionReduced() ||
+    (typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+export function LoginPage({ onEnterApp }: { onEnterApp?: () => void }) {
   const { login, demoLogin } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
 
   // Tàn lửa dừng khi bảng mở hoặc tab bị ẩn — animation không chạy khi người dùng không nhìn.
   useEffect(() => {
@@ -82,10 +102,14 @@ export function LoginPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (exiting) return;
     setError(null);
     setLoading(true);
     try {
       await login(username.trim(), password);
+      if (!prefersReducedMotion()) {
+        onEnterApp?.();
+      }
       navigate("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
@@ -95,15 +119,30 @@ export function LoginPage() {
   };
 
   const enterDemo = () => {
-    demoLogin();
-    navigate("/");
+    if (exiting) return;
+    if (prefersReducedMotion()) {
+      demoLogin();
+      navigate("/");
+      return;
+    }
+    setExiting(true);
+    exitTimerRef.current = window.setTimeout(() => {
+      onEnterApp?.();
+      demoLogin();
+      navigate("/");
+    }, 240);
   };
 
   // Ẩn hẳn khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
   const hiddenWhenRevealed = revealed ? ({ visibility: "hidden" } as const) : undefined;
 
   return (
-    <main className="dark relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
+    <main
+      className={cn(
+        "dark login-enter relative min-h-[100dvh] overflow-hidden bg-background text-foreground",
+        exiting && "login-exiting",
+      )}
+    >
       {/* Cảnh đêm toàn màn hình; khi mở bảng thì lùi nhẹ sang trái và tối đi */}
       <div
         className={cn(
@@ -254,7 +293,7 @@ export function LoginPage() {
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
                 />
               </label>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="w-full" disabled={loading || exiting}>
                 {loading ? <Spinner /> : null}
                 {loading ? "Đang đăng nhập…" : "Đăng nhập"}
               </Button>
@@ -266,7 +305,7 @@ export function LoginPage() {
               <span className="h-px flex-1 bg-border" />
             </div>
 
-            <Button type="button" variant="outline" className="w-full" onClick={enterDemo}>
+            <Button type="button" variant="outline" className="w-full" disabled={loading || exiting} onClick={enterDemo}>
               Xem bản demo (không cần backend)
             </Button>
           </form>
