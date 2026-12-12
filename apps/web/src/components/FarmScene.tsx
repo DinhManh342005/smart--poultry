@@ -448,23 +448,23 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
           filter="url(#sp-blur-2)"
         />
 
-        {/* chân đứng vững hơi bước tới giữ trọng tâm khi cúi mổ */}
+        {/* chân cắm sâu lên tận y=26 nằm sau lớp lông bụng để khi cúi -72° hay rướn lên cũng không bao giờ tách rời */}
         <g
           stroke="#e69a43"
-          strokeWidth="2.8"
+          strokeWidth="2.9"
           strokeLinecap="round"
           strokeLinejoin="round"
           fill="none"
         >
-          <path d="M-8 40 l-1.5 14.5 m0 0 l-6 3.2 m6 -3.2 l5.5 3.2 m-5.5 -3.2 l-0.5 3.8" />
-          <path d="M9 39 l2 15 m0 0 l-5 3.4 m5 -3.4 l6 3.2 m-6 -3.2 l-0.5 4" />
+          <path d="M-7 26 l-2.5 28.5 m0 0 l-6 3.2 m6 -3.2 l5.5 3.2 m-5.5 -3.2 l-0.5 3.8" />
+          <path d="M8 26 l3 28 m0 0 l-5 3.4 m5 -3.4 l6 3.2 m-6 -3.2 l-0.5 4" />
         </g>
 
-        {/* thân + cổ + đầu liền khối hướng trái, xoay quanh khớp hông (-4, 34) để mỏ chạm sát hạt */}
+        {/* thân hạ thấp ôm trọn gốc chân, xoay quanh khớp hông (0, 35) */}
         <g className="chick-peck-pivot">
-          {/* chỏm lông tơ mềm cắm sâu vào đỉnh đầu (vẽ trước đầu nên không bao giờ hở) */}
+          {/* chỏm lông tơ mềm cắm sâu vào đỉnh đầu */}
           <path
-            d="M-11 -20 C-10 -32 -15 -34 -17 -28 C-20 -34 -25 -31 -22 -21 Z"
+            d="M-11 -17 C-10 -29 -15 -31 -17 -25 C-20 -31 -25 -28 -22 -18 Z"
             fill="#f7d698"
             stroke="#e4b773"
             strokeWidth="0.7"
@@ -472,32 +472,32 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
           />
           {/* mỏ 2 mảnh nhỏ gọn cân tỷ lệ với chú gà giữa, hướng sang trái */}
           <path
-            d="M-28 -16.5 C-33.5 -16 -36.5 -13 -35.5 -10.5 C-32.5 -9.8 -29.5 -10.5 -27.5 -11.5 Z"
+            d="M-28 -13.5 C-33.5 -13 -36.5 -10 -35.5 -7.5 C-32.5 -6.8 -29.5 -7.5 -27.5 -8.5 Z"
             fill="#f39c34"
           />
           <path
-            d="M-27.5 -11.5 C-31.5 -10.8 -33.5 -9.8 -32.8 -8.6 C-30.5 -7.8 -28 -8.8 -26.5 -10 Z"
+            d="M-27.5 -8.5 C-31.5 -7.8 -33.5 -6.8 -32.8 -5.6 C-30.5 -4.8 -28 -5.8 -26.5 -7 Z"
             fill="#d97d1e"
           />
 
-          {/* silhouette đầu-cổ-thân-đuôi liền một nét hữu cơ hướng trái */}
+          {/* silhouette đầu-cổ-thân-đuôi hạ thấp 3px ôm sát gốc chân */}
           <path
-            d="M31 12
-               C33 2 27 -8 16 -9
-               C9 -10 3 -12 -1 -19
-               C-5 -27 -14 -30 -22 -26
-               C-30 -22 -31 -13 -28 -5
-               C-26 1 -27 8 -24 18
-               C-20 33 -9 42 5 42
-               C20 42 29 33 32 22
-               C35 19 37 14 33 12 Z"
+            d="M31 15
+               C33 5 27 -5 16 -6
+               C9 -7 3 -9 -1 -16
+               C-5 -24 -14 -27 -22 -23
+               C-30 -19 -31 -10 -28 -2
+               C-26 4 -27 11 -24 21
+               C-20 36 -9 45 5 45
+               C20 45 29 36 32 25
+               C35 22 37 17 33 15 Z"
             fill="url(#sp-chick)"
             stroke="#e4ba7a"
             strokeWidth="1"
           />
           {/* ánh đèn úm viền mềm sống lưng & đỉnh đầu */}
           <path
-            d="M24 2 C17 -6 5 -9 -3 -18 C-8 -25 -15 -27 -21 -24"
+            d="M24 5 C17 -3 5 -6 -3 -15 C-8 -22 -15 -24 -21 -21"
             fill="none"
             stroke="#fffaf0"
             strokeWidth="1.6"
@@ -508,19 +508,19 @@ function PeckingChick({ x, y }: { x: number; y: number }) {
           {/* cánh nhỏ nhún nhẹ khi mổ và khi rướn cổ ngó quanh */}
           <g className="chick-peck-wing">
             <path
-              d="M19 10 C9 4 -4 7 -9 16 C-6 22 -2 22 2 24 C6 26 11 23 15 24 C21 23 23 15 19 10 Z"
+              d="M19 13 C9 7 -4 10 -9 19 C-6 25 -2 25 2 27 C6 29 11 26 15 27 C21 26 23 18 19 13 Z"
               fill="url(#sp-chick-wing)"
               opacity="0.88"
             />
           </g>
 
           {/* má ửng ấm + mắt đen + mi chớp tự nhiên */}
-          <ellipse cx="-17.5" cy="-10" rx="4" ry="2.4" fill="#f49a68" opacity="0.28" />
-          <circle cx="-21" cy="-16" r="2.6" fill="#231608" />
-          <circle cx="-21.9" cy="-17" r="1" fill="#fff8ea" />
+          <ellipse cx="-17.5" cy="-7" rx="4" ry="2.4" fill="#f49a68" opacity="0.28" />
+          <circle cx="-21" cy="-13" r="2.6" fill="#231608" />
+          <circle cx="-21.9" cy="-14" r="1" fill="#fff8ea" />
           <rect
             x="-24.5"
-            y="-19.5"
+            y="-16.5"
             width="7"
             height="7"
             rx="2.6"
