@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { fetchEnvironmentReport } from "../api/reports";
 import {
   HOUSE_STATUS_LABELS,
   METRIC_LABELS,
   METRIC_UNITS,
   QUALITY_LABELS,
 } from "../api/labels";
-import type { HouseOverview, HouseThreshold, LatestHouseSensors } from "../api/types";
+import type { HouseEnvironmentReport, HouseOverview, HouseThreshold, LatestHouseSensors } from "../api/types";
 import { houseStatusTone, qualityTone } from "../components/badges";
+import { Sparkline } from "../components/Sparkline";
 import { StatusBadge } from "../components/StatusBadge";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatDate } from "../lib/format";
+import { formatDate, formatNumber } from "../lib/format";
 
 function formatRange(min?: string, max?: string): string {
   if (min === undefined && max === undefined) {
@@ -24,6 +26,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
   const [overview, setOverview] = useState<HouseOverview | null>(null);
   const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
   const [latest, setLatest] = useState<LatestHouseSensors | null>(null);
+  const [environment, setEnvironment] = useState<HouseEnvironmentReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,12 +36,17 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       api.get<HouseOverview>(`/houses/${houseId}/overview`),
       api.get<HouseThreshold[]>(`/houses/${houseId}/thresholds`),
       api.get<LatestHouseSensors>(`/houses/${houseId}/sensors/latest`),
+      fetchEnvironmentReport(houseId, 24).catch((err: unknown) => {
+        console.warn("Không tải được xu hướng 24 giờ", err);
+        return null;
+      }),
     ])
-      .then(([ov, th, lt]) => {
+      .then(([ov, th, lt, env]) => {
         if (!cancelled) {
           setOverview(ov);
           setThresholds(th);
           setLatest(lt);
+          setEnvironment(env);
           setError(null);
         }
       })
@@ -181,6 +189,45 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-semibold text-foreground">Xu hướng 24 giờ</h3>
+        <a href="#/reports" className="text-sm text-primary-text underline-offset-4 hover:underline">
+          Báo cáo chi tiết →
+        </a>
+      </div>
+      {environment && environment.metrics.length > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {environment.metrics.map((metric) => (
+            <Card key={metric.metric} className="p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                <span>{METRIC_LABELS[metric.metric] ?? metric.metric}</span>
+                <span className="tabular">{metric.sampleCount} mẫu</span>
+              </div>
+              <div className="mt-1 flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-2xl font-bold text-foreground tabular">
+                    {metric.latestValue !== null && metric.latestValue !== undefined
+                      ? formatNumber(metric.latestValue)
+                      : "—"}{" "}
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {metric.unit ?? METRIC_UNITS[metric.metric]}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground tabular">
+                    {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
+                  </div>
+                </div>
+                <Sparkline series={metric.series} label={`Xu hướng ${METRIC_LABELS[metric.metric] ?? metric.metric} 24 giờ`} />
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có dữ liệu 24 giờ cho chuồng này.
         </div>
       )}
     </div>
