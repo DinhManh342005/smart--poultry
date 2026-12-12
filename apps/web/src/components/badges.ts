@@ -4,6 +4,7 @@ import type {
   CareResult,
   CareScheduleStatus,
   CommandStatus,
+  ControlModeType,
   DeviceStatus,
   FarmStatus,
   FlockEventType,
@@ -102,6 +103,12 @@ const CARE_RESULT_TONES: Record<CareResult, BadgeTone> = {
   FAILED: "critical",
 };
 
+const CONTROL_MODE_TONES: Record<ControlModeType, BadgeTone> = {
+  MANUAL: "secondary",
+  AI_ASSISTED: "cold",
+  AUTOMATIC: "attention",
+};
+
 export const deviceStatusTone = (status: DeviceStatus): BadgeTone => DEVICE_STATUS_TONES[status];
 
 export const commandStatusTone = (status: CommandStatus): BadgeTone => COMMAND_STATUS_TONES[status];
@@ -115,3 +122,4 @@ export const flockStageTone = (stage: FlockStage): BadgeTone => FLOCK_STAGE_TONE
 export const flockEventTone = (type: FlockEventType): BadgeTone => FLOCK_EVENT_TONES[type];
 export const careScheduleStatusTone = (status: CareScheduleStatus): BadgeTone => CARE_SCHEDULE_STATUS_TONES[status];
 export const careResultTone = (result: CareResult): BadgeTone => CARE_RESULT_TONES[result];
+export const controlModeTone = (mode: ControlModeType): BadgeTone => CONTROL_MODE_TONES[mode];

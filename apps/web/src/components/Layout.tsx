@@ -11,6 +11,7 @@ import {
   MapPinned,
   Moon,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Warehouse,
@@ -52,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Vận hành",
     items: [
       { path: "/flocks", label: "Đàn gà", icon: Bird },
+      { path: "/control", label: "Điều khiển", icon: SlidersHorizontal },
       { path: "/devices", label: "Thiết bị", icon: Cpu },
       { path: "/alerts", label: "Cảnh báo", icon: BellRing },
     ],
@@ -77,6 +79,9 @@ function pageTitle(route: string): string {
   }
   if (route.startsWith("/flocks")) {
     return "Đàn gà";
+  }
+  if (route.startsWith("/control")) {
+    return "Điều khiển";
   }
   if (route.startsWith("/devices")) {
     return "Thiết bị";

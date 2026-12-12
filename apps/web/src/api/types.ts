@@ -509,10 +509,52 @@ export interface ControlDecision {
   policyId?: string;
   mode: ControlModeType;
   triggerType: ControlTriggerType;
+  inputData?: Record<string, unknown>;
   decision?: Record<string, unknown>;
   executed: boolean;
   commandId?: string;
   createdAt: string;
+}
+
+export interface ControlMode {
+  houseId: string;
+  mode: ControlModeType;
+  policyId?: string;
+  enabled: boolean;
+  changedBy?: string;
+  changedAt?: string;
+}
+
+export interface UpdateControlModeInput {
+  mode: Exclude<ControlModeType, "AUTOMATIC">;
+  policyId?: string;
+  enabled?: boolean;
+}
+
+export interface ControlPolicy {
+  id: string;
+  houseId: string;
+  name: string;
+  version: number;
+  config: Record<string, unknown>;
+  active: boolean;
+  safetyBounds: Record<string, unknown>;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface RecommendationDecision {
+  recommendationId: string;
+  houseId: string;
+  status: string;
+  executed: boolean;
+  commandId?: string;
+  commandStatus?: CommandStatus;
+  deviceId?: string;
+  commandType?: CommandType;
+  desiredState?: Record<string, unknown>;
+  decidedAt?: string;
 }
 
 export interface ControlHistoryReport {

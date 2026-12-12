@@ -1,5 +1,6 @@
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AlertsPage } from "./pages/AlertsPage";
+import { ControlPage } from "./pages/ControlPage";
 import { Layout } from "./components/Layout";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -70,6 +71,14 @@ function Router() {
     return (
       <Layout>
         <FlocksPage />
+      </Layout>
+    );
+  }
+
+  if (first === "control") {
+    return (
+      <Layout>
+        <ControlPage />
       </Layout>
     );
   }
