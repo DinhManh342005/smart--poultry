@@ -143,13 +143,8 @@ export function LoginPage({
         className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(56%_52%_at_12%_90%,rgb(5_8_13_/_0.78),transparent_72%),radial-gradient(46%_44%_at_90%_90%,rgb(5_8_13_/_0.68),transparent_72%)]"
       />
 
-      {/* Thương hiệu duy nhất góc trên trái (z-40) — vừa neo trên cảnh đêm vừa làm đầu panel trái & mỏ neo FLIP morph */}
-      <div
-        className={cn(
-          "login-hero-enter pointer-events-none fixed left-0 top-0 z-40 flex w-max items-center gap-3.5 px-6 py-4 transition-colors duration-200 lg:px-8 lg:py-6",
-          !revealed && "scene-brand",
-        )}
-      >
+      {/* Thương hiệu duy nhất góc trên trái (z-40) — đứng yên tuyệt đối làm mỏ neo FLIP morph (0px lệch frame) */}
+      <div className="pointer-events-none fixed left-0 top-0 z-40 flex w-max items-center gap-3.5 px-6 py-4 lg:px-8 lg:py-6">
         <span data-brand-logo="true" className="inline-flex shrink-0">
           <Logo className="h-11 w-11 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px]" />
         </span>
@@ -163,11 +158,13 @@ export function LoginPage({
         </div>
       </div>
 
-      {/* Công tắc giảm chuyển động góc trên phải — đồng bộ trạng thái với Dashboard */}
+      {/* Công tắc giảm chuyển động góc trên phải — ẩn gọn khi mở bảng Đăng nhập */}
       <div
+        aria-hidden={revealed}
+        style={hiddenWhenRevealed}
         className={cn(
           "login-hero-enter absolute right-4 top-4 z-20 transition-opacity duration-200 sm:right-6 sm:top-5 lg:right-8 lg:top-6",
-          revealed && "pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100",
+          revealed && "pointer-events-none opacity-0",
         )}
       >
         <MotionToggle variant="scene" />
@@ -264,7 +261,7 @@ export function LoginPage({
           className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(85%_100%_at_50%_0%,rgb(245_165_36_/_0.14),transparent_72%)]"
         />
 
-        <div className="relative flex justify-end pt-4 lg:absolute lg:right-5 lg:top-6 lg:pt-0">
+        <div className="login-panel-close relative flex justify-end pt-4 lg:absolute lg:right-5 lg:top-6 lg:pt-0">
           <button
             type="button"
             onClick={() => setRevealed(false)}

@@ -159,14 +159,6 @@
   --scene-scrim: rgb(0 0 0 / 0.52);
   --scene-ember: #ffd9a0;
   --scene-ink-soft: rgb(248 250 252 / 0.74);
-  --scene-plate: rgb(8 10 14 / 0.6);
-  --scene-plate-fade: rgb(8 10 14 / 0);
-}
-
-/* Tấm nền mờ sau thương hiệu trên cảnh đêm: đủ tương phản, không thành một dải ngang */
-.scene-brand {
-  background: radial-gradient(130% 160% at 0% 50%, var(--scene-plate), var(--scene-plate-fade) 78%);
-  border-radius: 0 18px 18px 0;
 }
 
 /* Đốm lửa trong SVG: nằm trong hệ toạ độ 900×900 nên cố định tỷ lệ theo đèn & gà ở mọi mức zoom */
@@ -863,8 +855,17 @@
   }
 }
 
-/* ===== Panel đăng nhập: nội dung trượt theo nhịp nhẹ khi mở ===== */
+/* ===== Panel đăng nhập: nội dung trượt theo nhịp nhẹ & nút đóng chỉ hiện sau khi vượt qua Logo ===== */
 @media (prefers-reduced-motion: no-preference) {
+  .login-panel-close {
+    opacity: 0;
+    transition: opacity 80ms ease;
+  }
+  .login-panel--open .login-panel-close {
+    opacity: 1;
+    transition: opacity 150ms ease 190ms;
+  }
+
   .login-panel-item {
     opacity: 0;
     transform: translateY(10px);
@@ -938,14 +939,13 @@
     }
   }
 
+  /* Không translateX trên sidebar để toạ độ đo đích FLIP của Logo chuẩn 0.00px (hết giật 1 frame) */
   @keyframes morph-sidebar-in {
     from {
       opacity: 0;
-      transform: translate3d(-14px, 0, 0);
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0);
     }
   }
 
@@ -973,7 +973,8 @@
 }
 
 /* Bản chuyển cảnh nhẹ (crossfade opacity 180ms) khi bật Giảm chuyển động */
-:root[data-motion="reduce"] .login-panel-item {
+:root[data-motion="reduce"] .login-panel-item,
+:root[data-motion="reduce"] .login-panel-close {
   opacity: 1 !important;
   transform: none !important;
   transition: none !important;
@@ -987,7 +988,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-panel-item {
+  .login-panel-item,
+  .login-panel-close {
     opacity: 1;
     transform: none;
     transition: none;
