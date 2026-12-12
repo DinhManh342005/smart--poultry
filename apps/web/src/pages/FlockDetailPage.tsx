@@ -24,6 +24,7 @@ import type { Flock, FlockDailyRecord, FlockEvent, FlockEventType, House, PageRe
 import { useAuth } from "../auth/AuthContext";
 import { flockEventTone, flockStageTone, flockStatusTone } from "../components/badges";
 import { FlockCarePanel } from "../components/FlockCarePanel";
+import { CountUpValue, Reveal } from "../components/MotionPrimitives";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -289,7 +290,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   const rate = survivalRatePercent(shownFlock);
 
   return (
-    <div className="space-y-6">
+    <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a href="#/flocks" className="inline-block text-sm text-primary-text underline-offset-4 hover:underline">
           ← Quay lại danh sách đàn
@@ -334,7 +335,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
 
         {canManage && shownFlock.status === "ACTIVE" ? (
           confirmComplete ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-md border border-attention/40 bg-attention/10 px-3 py-2 text-xs">
+            <div className="cine-panel flex flex-wrap items-center gap-2 rounded-md border border-attention/40 bg-attention/10 px-3 py-2 text-xs">
               <span className="font-medium text-foreground">Xác nhận xuất chuồng hoàn tất đàn này?</span>
               <Button size="sm" onClick={() => void handleComplete()} disabled={completing}>
                 {completing ? "Đang xử lý…" : "Xác nhận"}
@@ -352,33 +353,35 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4">
+      <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Tuổi đàn</div>
-          <div className="mt-1 text-2xl font-bold text-foreground tabular">{shownFlock.ageInDays} ngày</div>
+          <div className="mt-1 text-2xl font-bold text-foreground tabular">
+            <CountUpValue key={`${shownFlock.id}-age`} value={shownFlock.ageInDays} unit="ngày" />
+          </div>
           <div className="mt-1 text-xs text-muted-foreground">
             Giai đoạn {FLOCK_STAGE_LABELS[shownFlock.developmentStage].toLowerCase()}
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Số con hiện tại</div>
           <div className="mt-1 text-2xl font-bold text-foreground tabular">
-            {formatNumber(shownFlock.currentCount, undefined, 0)}
+            <CountUpValue key={`${shownFlock.id}-count`} value={shownFlock.currentCount} />
           </div>
           <div className="mt-1 text-xs text-muted-foreground tabular">
             Ban đầu: {formatNumber(shownFlock.initialCount, "con", 0)}
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Tỷ lệ sống</div>
           <div className="mt-1 text-2xl font-bold text-foreground tabular">
-            {rate !== null ? formatNumber(rate, "%", 1) : "—"}
+            <CountUpValue key={`${shownFlock.id}-rate`} value={rate} decimals={1} unit="%" />
           </div>
           <div className="mt-1 text-xs text-muted-foreground tabular">
             Hao hụt: {formatNumber(Math.max(0, shownFlock.initialCount - shownFlock.currentCount), "con", 0)}
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Ngày nhập chuồng</div>
           <div className="mt-1 text-2xl font-bold text-foreground tabular">{formatDateOnly(shownFlock.startDate)}</div>
           <div className="mt-1 truncate text-xs text-muted-foreground">
@@ -419,14 +422,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
       </div>
 
       {tab === "care" ? (
-        <FlockCarePanel
-          flockId={shownFlock.id}
-          isDemo={isDemo}
-          canRecord={canRecord}
-          flockActive={shownFlock.status === "ACTIVE"}
-        />
+        <div key="tab-care" className="cine-panel">
+          <FlockCarePanel
+            flockId={shownFlock.id}
+            isDemo={isDemo}
+            canRecord={canRecord}
+            flockActive={shownFlock.status === "ACTIVE"}
+          />
+        </div>
       ) : tab === "daily" ? (
-        <section className="space-y-3" aria-label="Nhật ký hằng ngày">
+        <section key="tab-daily" className="cine-panel space-y-3" aria-label="Nhật ký hằng ngày">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Nhật ký hằng ngày</h3>
             {canRecord && shownFlock.status === "ACTIVE" ? (
@@ -438,7 +443,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           </div>
 
           {showDailyForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form
                 className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 onSubmit={(event) => void handleAddDaily(event)}
@@ -598,7 +603,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           )}
         </section>
       ) : (
-        <section className="space-y-3" aria-label="Sự kiện đàn">
+        <section key="tab-events" className="cine-panel space-y-3" aria-label="Sự kiện đàn">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Sự kiện đàn</h3>
             {canRecord && shownFlock.status === "ACTIVE" ? (
@@ -610,7 +615,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           </div>
 
           {showEventForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form
                 className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 onSubmit={(event) => void handleAddEvent(event)}
@@ -681,9 +686,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
               để cập nhật số lượng đàn.
             </Card>
           ) : (
-            <div className="space-y-2">
+            <Reveal className="cine-stagger space-y-2">
               {shownEvents.map((item) => (
-                <Card key={item.id} className="p-4">
+                <Card key={item.id} className="cine-interactive p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge tone={flockEventTone(item.eventType)}>
@@ -701,7 +706,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                   {item.reason ? <p className="mt-2 text-sm text-muted-foreground">{item.reason}</p> : null}
                 </Card>
               ))}
-            </div>
+            </Reveal>
           )}
         </section>
       )}

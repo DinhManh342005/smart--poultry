@@ -7,6 +7,7 @@ import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS } from "../api/labels";
 import type { Flock, FlockStatus, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockStageTone, flockStatusTone } from "../components/badges";
+import { CountUpValue, Reveal } from "../components/MotionPrimitives";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -161,7 +162,7 @@ export function FlocksPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-foreground">Đàn gà</h2>
@@ -196,21 +197,23 @@ export function FlocksPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
+      <div className="cine-stagger grid gap-3 sm:grid-cols-3">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Đàn đang nuôi</div>
-          <div className="mt-1 text-2xl font-bold text-foreground tabular">{summary.activeCount}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs font-semibold text-muted-foreground">Tổng số con hiện tại</div>
           <div className="mt-1 text-2xl font-bold text-foreground tabular">
-            {formatNumber(summary.totalBirds, "con", 0)}
+            <CountUpValue value={summary.activeCount} />
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
+          <div className="text-xs font-semibold text-muted-foreground">Tổng số con hiện tại</div>
+          <div className="mt-1 text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={summary.totalBirds} unit="con" />
+          </div>
+        </Card>
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Tỷ lệ sống trung bình</div>
           <div className="mt-1 text-2xl font-bold text-foreground tabular">
-            {summary.survival !== null ? formatNumber(summary.survival, "%", 1) : "—"}
+            <CountUpValue value={summary.survival} decimals={1} unit="%" />
           </div>
         </Card>
       </div>
@@ -257,7 +260,7 @@ export function FlocksPage() {
       </Card>
 
       {showForm ? (
-        <Card className="p-4">
+        <Card className="cine-panel p-4">
           <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => void handleCreate(event)}>
             <label className="text-xs font-semibold text-muted-foreground">
               <span className="mb-1 block">Chuồng *</span>
@@ -352,7 +355,7 @@ export function FlocksPage() {
             : "Không có đàn khớp bộ lọc. Thử bỏ lọc trạng thái hoặc chuồng."}
         </Card>
       ) : (
-        <>
+        <Reveal>
           <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
@@ -425,11 +428,11 @@ export function FlocksPage() {
             </table>
           </div>
 
-          <div className="space-y-2 md:hidden">
+          <div className="cine-stagger space-y-2 md:hidden">
             {visible.map((flock) => {
               const rate = survivalRatePercent(flock);
               return (
-                <Card key={flock.id} className="p-3">
+                <Card key={flock.id} className="cine-interactive p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <a
@@ -459,7 +462,7 @@ export function FlocksPage() {
               );
             })}
           </div>
-        </>
+        </Reveal>
       )}
     </div>
   );

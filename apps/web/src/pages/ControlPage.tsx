@@ -30,6 +30,7 @@ import { COMMAND_SOURCE_LABELS, CONTROL_TRIGGER_LABELS } from "../api/labels";
 import type { ControlDecision, ControlMode, ControlPolicy, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { controlModeTone } from "../components/badges";
+import { Reveal } from "../components/MotionPrimitives";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -243,7 +244,7 @@ export function ControlPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="cine-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-foreground">Điều khiển chuồng trại</h2>
@@ -275,7 +276,7 @@ export function ControlPage() {
 
       <div
         role="note"
-        className="flex items-start gap-3 rounded-md border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
+        className="cine-sheen flex items-start gap-3 rounded-md border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
       >
         <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
         <div className="space-y-0.5">
@@ -361,7 +362,7 @@ export function ControlPage() {
               ) : null}
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div key={`modes-${houseId}`} className="cine-stagger grid gap-3 md:grid-cols-3">
               {(
                 [
                   {
@@ -381,8 +382,8 @@ export function ControlPage() {
                   <Card
                     key={item.value}
                     className={cn(
-                      "flex flex-col justify-between gap-3 p-4 transition-colors",
-                      selected && "border-primary/60 bg-primary/5",
+                      "cine-interactive flex flex-col justify-between gap-3 p-4",
+                      selected && "cine-sheen border-primary/60 bg-primary/5",
                     )}
                   >
                     <div>
@@ -432,25 +433,26 @@ export function ControlPage() {
             ) : null}
           </section>
 
-          <section className="space-y-3" aria-label="Đề xuất điều khiển">
-            <h3 className="text-base font-semibold text-foreground">
-              Đề xuất & quyết định điều khiển ({shownRecommendations.length})
-            </h3>
-            {shownRecommendations.length === 0 ? (
-              <Card className="p-8 text-center text-sm text-muted-foreground">
-                Chưa có đề xuất điều khiển nào cho chuồng này. Khi AI hoặc quy tắc cảnh báo phát hiện rủi ro, đề xuất sẽ
-                hiện tại đây để quản lý duyệt.
-              </Card>
-            ) : (
-              <div className="space-y-2">
-                {shownRecommendations.map((rec) => {
-                  const status = recommendationStatus(rec.decision);
-                  const summary = recommendationSummary(rec.decision);
-                  const isPending = status === "PENDING_APPROVAL";
-                  const targetType =
-                    typeof rec.decision?.targetType === "string" ? rec.decision.targetType : undefined;
-                  return (
-                    <Card key={rec.id} className="p-4">
+          <Reveal>
+            <section className="space-y-3" aria-label="Đề xuất điều khiển">
+              <h3 className="text-base font-semibold text-foreground">
+                Đề xuất & quyết định điều khiển ({shownRecommendations.length})
+              </h3>
+              {shownRecommendations.length === 0 ? (
+                <Card className="p-8 text-center text-sm text-muted-foreground">
+                  Chưa có đề xuất điều khiển nào cho chuồng này. Khi AI hoặc quy tắc cảnh báo phát hiện rủi ro, đề xuất sẽ
+                  hiện tại đây để quản lý duyệt.
+                </Card>
+              ) : (
+                <div key={`recs-${houseId}`} className="cine-stagger space-y-2">
+                  {shownRecommendations.map((rec) => {
+                    const status = recommendationStatus(rec.decision);
+                    const summary = recommendationSummary(rec.decision);
+                    const isPending = status === "PENDING_APPROVAL";
+                    const targetType =
+                      typeof rec.decision?.targetType === "string" ? rec.decision.targetType : undefined;
+                    return (
+                      <Card key={rec.id} className="cine-interactive p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -498,26 +500,28 @@ export function ControlPage() {
                     </Card>
                   );
                 })}
-              </div>
-            )}
-          </section>
+                </div>
+              )}
+            </section>
+          </Reveal>
 
-          <section className="space-y-3" aria-label="Chính sách và giới hạn an toàn">
-            <h3 className="text-base font-semibold text-foreground">
-              Chính sách điều khiển & giới hạn an toàn ({shownPolicies.length})
-            </h3>
-            {shownPolicies.length === 0 ? (
-              <Card className="p-8 text-center text-sm text-muted-foreground">
-                Chưa có chính sách điều khiển cho chuồng này. Thiết lập chính sách kèm giới hạn an toàn cứng trước khi
-                sử dụng chế độ AI hỗ trợ.
-              </Card>
-            ) : (
-              <div className="space-y-3">
-                {shownPolicies.map((policy) => {
-                  const configEntries = Object.entries(policy.config ?? {});
-                  const safetyEntries = Object.entries(policy.safetyBounds ?? {});
-                  return (
-                    <Card key={policy.id} className="p-4">
+          <Reveal>
+            <section className="space-y-3" aria-label="Chính sách và giới hạn an toàn">
+              <h3 className="text-base font-semibold text-foreground">
+                Chính sách điều khiển & giới hạn an toàn ({shownPolicies.length})
+              </h3>
+              {shownPolicies.length === 0 ? (
+                <Card className="p-8 text-center text-sm text-muted-foreground">
+                  Chưa có chính sách điều khiển cho chuồng này. Thiết lập chính sách kèm giới hạn an toàn cứng trước khi
+                  sử dụng chế độ AI hỗ trợ.
+                </Card>
+              ) : (
+                <div key={`pols-${houseId}`} className="cine-stagger space-y-3">
+                  {shownPolicies.map((policy) => {
+                    const configEntries = Object.entries(policy.config ?? {});
+                    const safetyEntries = Object.entries(policy.safetyBounds ?? {});
+                    return (
+                      <Card key={policy.id} className="cine-interactive p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-foreground">{policy.name}</span>
@@ -572,9 +576,10 @@ export function ControlPage() {
                     </Card>
                   );
                 })}
-              </div>
-            )}
-          </section>
+                </div>
+              )}
+            </section>
+          </Reveal>
         </>
       )}
     </div>

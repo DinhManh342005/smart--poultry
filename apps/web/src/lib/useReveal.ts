@@ -33,7 +33,8 @@ export function useReveal<T extends HTMLElement>() {
     const update = () => {
       frame = 0;
       const rect = node.getBoundingClientRect();
-      const progress = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / BAND));
+      const band = Math.min(BAND, Math.max(120, rect.height));
+      const progress = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / band));
       node.style.setProperty("--reveal-p", progress.toFixed(3));
     };
 

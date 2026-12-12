@@ -390,6 +390,26 @@
   .cine-stagger > *:nth-child(4) {
     animation-delay: 150ms;
   }
+  .cine-stagger > *:nth-child(5) {
+    animation-delay: 200ms;
+  }
+  .cine-stagger > *:nth-child(6) {
+    animation-delay: 240ms;
+  }
+
+  .cine-panel {
+    animation: cine-up 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cine-interactive {
+    transition:
+      transform 160ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 160ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .cine-interactive:hover {
+    transform: translateY(-1px);
+  }
 
   .cine-sheen {
     position: relative;
@@ -472,6 +492,7 @@
 :root[data-motion="reduce"] :is(
     .cine-page > *,
     .cine-stagger > *,
+    .cine-panel,
     .cine-draw,
     .cine-area,
     .ember,
@@ -480,6 +501,12 @@
     .scene-dust
   ) {
   animation: none !important;
+}
+
+:root[data-motion="reduce"] .cine-interactive,
+:root[data-motion="reduce"] .cine-interactive:hover {
+  transform: none !important;
+  transition: none !important;
 }
 
 :root[data-motion="reduce"] .cine-sheen::after {

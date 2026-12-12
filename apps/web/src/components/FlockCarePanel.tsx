@@ -41,6 +41,7 @@ import type {
   WaterRecord,
 } from "../api/types";
 import { careResultTone, careScheduleStatusTone } from "./badges";
+import { CountUpValue } from "./MotionPrimitives";
 import { StatusBadge } from "./StatusBadge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -360,27 +361,35 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4">
+      <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Tổng thức ăn đã ghi</div>
-          <div className="mt-1 text-xl font-bold text-foreground tabular">{formatNumber(summary.totalFeed, "kg", 1)}</div>
+          <div className="mt-1 text-xl font-bold text-foreground tabular">
+            <CountUpValue value={summary.totalFeed} decimals={1} unit="kg" />
+          </div>
           <div className="mt-0.5 text-xs text-muted-foreground">{shownFeeds.length} lượt ghi</div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Tổng nước uống đã ghi</div>
-          <div className="mt-1 text-xl font-bold text-foreground tabular">{formatNumber(summary.totalWater, "L", 1)}</div>
+          <div className="mt-1 text-xl font-bold text-foreground tabular">
+            <CountUpValue value={summary.totalWater} decimals={1} unit="L" />
+          </div>
           <div className="mt-0.5 text-xs text-muted-foreground">{shownWaters.length} lượt ghi</div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Lịch chăm sóc cần làm</div>
-          <div className="mt-1 text-xl font-bold text-foreground tabular">{summary.pendingSchedules}</div>
+          <div className="mt-1 text-xl font-bold text-foreground tabular">
+            <CountUpValue value={summary.pendingSchedules} />
+          </div>
           <div className="mt-0.5 text-xs text-muted-foreground">
             {summary.overdueCount > 0 ? `${summary.overdueCount} lịch quá hạn` : "Không có lịch quá hạn"}
           </div>
         </Card>
-        <Card className="p-4">
+        <Card className="cine-interactive p-4">
           <div className="text-xs font-semibold text-muted-foreground">Mũi vắc-xin đã dùng</div>
-          <div className="mt-1 text-xl font-bold text-foreground tabular">{summary.vaccineCount}</div>
+          <div className="mt-1 text-xl font-bold text-foreground tabular">
+            <CountUpValue value={summary.vaccineCount} />
+          </div>
           <div className="mt-0.5 text-xs text-muted-foreground">
             {shownVaccinations[0]?.vaccineName ?? "Chưa có ghi nhận"}
           </div>
@@ -418,7 +427,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
       </div>
 
       {section === "feed" ? (
-        <section className="space-y-3" aria-label="Ghi nhận thức ăn">
+        <section key="care-feed" className="cine-panel space-y-3" aria-label="Ghi nhận thức ăn">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Lịch sử cấp thức ăn</h3>
             {allowCreate ? (
@@ -430,7 +439,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
           </div>
 
           {showFeedForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => void handleAddFeed(e)}>
                 <label className="text-xs font-semibold text-muted-foreground">
                   <span className="mb-1 block">Ngày ghi *</span>
@@ -526,7 +535,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
       ) : null}
 
       {section === "water" ? (
-        <section className="space-y-3" aria-label="Ghi nhận nước uống">
+        <section key="care-water" className="cine-panel space-y-3" aria-label="Ghi nhận nước uống">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Lịch sử nước uống</h3>
             {allowCreate ? (
@@ -538,7 +547,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
           </div>
 
           {showWaterForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => void handleAddWater(e)}>
                 <label className="text-xs font-semibold text-muted-foreground">
                   <span className="mb-1 block">Ngày ghi *</span>
@@ -617,7 +626,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
       ) : null}
 
       {section === "schedule" ? (
-        <section className="space-y-4" aria-label="Lịch chăm sóc">
+        <section key="care-schedule" className="cine-panel space-y-4" aria-label="Lịch chăm sóc">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Lịch chăm sóc</h3>
             {allowCreate ? (
@@ -629,7 +638,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
           </div>
 
           {showScheduleForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => void handleAddSchedule(e)}>
                 <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
                   <span className="mb-1 block">Tên công việc *</span>
@@ -707,13 +716,13 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
               Chưa có lịch chăm sóc. Lập lịch vệ sinh, cân mẫu hoặc sát trùng định kỳ để nhắc nhân viên đúng hạn.
             </Card>
           ) : (
-            <div className="space-y-2">
+            <div className="cine-stagger space-y-2">
               {shownSchedules.map((schedule) => {
                 const canComplete =
                   allowCreate &&
                   (schedule.status === "PENDING" || schedule.status === "IN_PROGRESS" || schedule.status === "OVERDUE");
                 return (
-                  <Card key={schedule.id} className="p-4">
+                  <Card key={schedule.id} className="cine-interactive p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -769,7 +778,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
       ) : null}
 
       {section === "vaccination" ? (
-        <section className="space-y-3" aria-label="Tiêm phòng">
+        <section key="care-vaccination" className="cine-panel space-y-3" aria-label="Tiêm phòng">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-foreground">Lịch sử tiêm phòng</h3>
             {allowCreate ? (
@@ -781,7 +790,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
           </div>
 
           {showVaccineForm ? (
-            <Card className="p-4">
+            <Card className="cine-panel p-4">
               <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => void handleAddVaccination(e)}>
                 <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
                   <span className="mb-1 block">Tên vắc-xin *</span>
@@ -889,9 +898,9 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
               Chưa có lịch sử tiêm phòng cho đàn này. Ghi nhận đầy đủ vắc-xin và số lô để truy xuất khi cần.
             </Card>
           ) : (
-            <div className="space-y-2">
+            <div className="cine-stagger space-y-2">
               {shownVaccinations.map((vac) => (
-                <Card key={vac.id} className="p-4">
+                <Card key={vac.id} className="cine-interactive p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-foreground">{vac.vaccineName}</span>
