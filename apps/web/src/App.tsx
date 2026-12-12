@@ -1,4 +1,5 @@
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { AiInsightsPage } from "./pages/AiInsightsPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { ControlPage } from "./pages/ControlPage";
 import { Layout } from "./components/Layout";
@@ -95,6 +96,14 @@ function Router() {
     return (
       <Layout>
         <AlertsPage />
+      </Layout>
+    );
+  }
+
+  if (first === "ai") {
+    return (
+      <Layout>
+        <AiInsightsPage />
       </Layout>
     );
   }

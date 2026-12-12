@@ -561,3 +561,49 @@ export interface ControlHistoryReport {
   commands: PageResponse<DeviceCommandDetail>;
   decisions: ControlDecision[];
 }
+
+export interface RiskEvaluationResult {
+  houseId: string;
+  flockId?: string;
+  flockAgeDays?: number;
+  flockStage?: string;
+  level: string;
+  evidence: Array<Record<string, unknown>>;
+  recommendations: Array<Record<string, unknown>>;
+  contributingFactors?: Record<string, unknown>;
+  ruleVersion?: string;
+  modelName?: string;
+  modelVersion?: string;
+  generatedAt?: string;
+  warnings?: Array<Record<string, unknown>>;
+}
+
+export interface ForecastResult {
+  houseId: string;
+  metric: SensorMetric;
+  horizonMinutes: number;
+  targetTime?: string;
+  horizonSeconds: number;
+  value: number;
+  uncertainty?: number;
+  forecasts?: Array<Record<string, unknown>>;
+  baselineComparison?: Record<string, unknown>;
+  modelName?: string;
+  modelVersion?: string;
+  generatedAt?: string;
+  warnings?: Array<Record<string, unknown>>;
+}
+
+export interface AnomalyResult {
+  houseId: string;
+  metric: SensorMetric;
+  anomalyScore: number;
+  flags: Array<Record<string, unknown>>;
+  evidence?: Record<string, unknown>;
+  evaluatedWindow?: string[];
+  baselineMethod?: string;
+  modelName?: string;
+  modelVersion?: string;
+  generatedAt?: string;
+  warnings?: Array<Record<string, unknown>>;
+}
