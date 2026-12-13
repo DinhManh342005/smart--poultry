@@ -10,6 +10,7 @@ interface AuthSession {
 interface AuthContextValue {
   token: string | null;
   user: AuthUserSummary | null;
+  isDemo: boolean;
   login: (username: string, password: string) => Promise<void>;
   demoLogin: () => void;
   logout: () => void;
@@ -63,15 +64,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    if (session?.token && session.token !== "demo") {
+      void api.post("/auth/logout").catch(() => undefined);
+    }
     setAuthToken(null);
     setSession(null);
     localStorage.removeItem(STORAGE_KEY);
-  }, []);
+  }, [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       token: session?.token ?? null,
       user: session?.user ?? null,
+      isDemo: session?.token === "demo",
       login,
       demoLogin,
       logout,

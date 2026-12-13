@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acknowledgeAlert, buildAlertQuery, fetchAlerts } from "./alerts";
+import {
+  acknowledgeAlert,
+  buildAlertQuery,
+  fetchAlerts,
+  getDemoAlerts,
+  mutateDemoAlertStatus,
+  resetDemoAlerts,
+  updateAlertStatus,
+} from "./alerts";
 import { setAuthToken } from "./client";
 
 function jsonResponse(body: unknown): Response {
@@ -8,6 +16,7 @@ function jsonResponse(body: unknown): Response {
 
 afterEach(() => {
   setAuthToken(null);
+  resetDemoAlerts();
   vi.unstubAllGlobals();
 });
 
@@ -48,5 +57,37 @@ describe("alert api", () => {
 
     expect(alert.id).toBe("a1");
     expect(init?.method).toBe("POST");
+  });
+
+  it("chuyển trạng thái cảnh báo qua POST /alerts/:id/status", async () => {
+    let url: RequestInfo | URL | undefined;
+    let bodyText: string | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, options?: RequestInit) => {
+        url = input;
+        bodyText = typeof options?.body === "string" ? options.body : undefined;
+        return Promise.resolve(
+          jsonResponse({ success: true, data: { id: "a1", status: "RESOLVED" } }),
+        );
+      }),
+    );
+
+    const updated = await updateAlertStatus("a1", "RESOLVED");
+
+    expect(url).toBe("/api/v1/alerts/a1/status");
+    expect(bodyText).toBe(JSON.stringify({ status: "RESOLVED" }));
+    expect(updated.status).toBe("RESOLVED");
+  });
+
+  it("cập nhật trạng thái cảnh báo trong bộ nhớ demo", () => {
+    const before = getDemoAlerts().find((item) => item.id === "demo-alert-1");
+    expect(before?.status).toBe("OPEN");
+
+    const updated = mutateDemoAlertStatus("demo-alert-1", "ACKNOWLEDGED");
+    expect(updated?.status).toBe("ACKNOWLEDGED");
+    expect(getDemoAlerts().find((item) => item.id === "demo-alert-1")?.status).toBe(
+      "ACKNOWLEDGED",
+    );
   });
 });

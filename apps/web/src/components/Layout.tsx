@@ -1,27 +1,41 @@
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Bell,
   BellRing,
   Bird,
+  BookOpen,
+  Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
   Cpu,
   FileText,
   LayoutDashboard,
   LogOut,
-  MapPinned,
   Moon,
   Settings,
   SlidersHorizontal,
   Sparkles,
   Sun,
+  UserCog,
   Warehouse,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { ROLE_LABELS } from "../api/labels";
+import {
+  acknowledgeAlert,
+  ALERTS_CHANGED_EVENT,
+  fetchAlerts,
+  getDemoAlerts,
+  mutateDemoAlertStatus,
+} from "../api/alerts";
+import { ALERT_SEVERITY_LABELS, ROLE_LABELS } from "../api/labels";
+import type { Alert } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { navigate, useHashRoute } from "../hooks/useHashRoute";
+import { formatRelative } from "../lib/format";
 import { cn } from "../lib/utils";
 import { useMotionPreference } from "../lib/motion";
 import { useSidebarPreference } from "../lib/sidebar";
@@ -45,60 +59,89 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Giám sát",
-    items: [
-      { path: "/", label: "Bảng điều khiển", icon: LayoutDashboard },
-      { path: "/farms", label: "Trang trại", icon: MapPinned },
-      { path: "/houses", label: "Chuồng trại", icon: Warehouse },
-    ],
-  },
-  {
-    label: "Vận hành",
-    items: [
-      { path: "/flocks", label: "Đàn gà", icon: Bird },
-      { path: "/control", label: "Điều khiển", icon: SlidersHorizontal },
-      { path: "/devices", label: "Thiết bị", icon: Cpu },
-      { path: "/alerts", label: "Cảnh báo", icon: BellRing },
-    ],
-  },
-  {
-    label: "Phân tích",
-    items: [
-      { path: "/ai", label: "AI Insights", icon: Sparkles },
-      { path: "/reports", label: "Báo cáo", icon: FileText },
-    ],
-  },
-];
+function buildNavGroups(alertBadge?: string): NavGroup[] {
+  return [
+    {
+      label: "Tổng quan",
+      items: [{ path: "/", label: "Bảng điều khiển", icon: LayoutDashboard }],
+    },
+    {
+      label: "Quản lý chăn nuôi",
+      items: [
+        { path: "/farms", label: "Trang trại & Chuồng", icon: Warehouse },
+        { path: "/flocks", label: "Đàn gà & Lứa nuôi", icon: Bird },
+        { path: "/care", label: "Chăm sóc & Kiến thức", icon: BookOpen },
+      ],
+    },
+    {
+      label: "Giám sát & Điều khiển",
+      items: [
+        { path: "/iot", label: "Giám sát IoT", icon: Cpu },
+        { path: "/control", label: "Điều khiển thiết bị", icon: SlidersHorizontal },
+        {
+          path: "/alerts",
+          label: "Cảnh báo",
+          icon: BellRing,
+          ...(alertBadge !== undefined ? { badge: alertBadge } : {}),
+        },
+      ],
+    },
+    {
+      label: "Trí tuệ nhân tạo",
+      items: [
+        { path: "/camera", label: "Camera & AI Vision", icon: Camera },
+        { path: "/ai", label: "AI Insights", icon: Sparkles },
+      ],
+    },
+    {
+      label: "Báo cáo",
+      items: [{ path: "/reports", label: "Thống kê & Báo cáo", icon: FileText }],
+    },
+  ];
+}
 
 function pageBreadcrumb(route: string): { group?: string; title: string } {
   if (route === "/" || route === "") {
-    return { group: "Giám sát", title: "Bảng điều khiển" };
+    return { group: "Tổng quan", title: "Bảng điều khiển" };
   }
   if (route.startsWith("/farms")) {
-    return { group: "Giám sát", title: "Trang trại" };
+    return { group: "Quản lý chăn nuôi", title: "Trang trại & Chuồng" };
+  }
+  if (route.startsWith("/houses/")) {
+    return { group: "Quản lý chăn nuôi", title: "Chi tiết chuồng" };
   }
   if (route.startsWith("/houses")) {
-    return { group: "Giám sát", title: "Chuồng trại" };
+    return { group: "Quản lý chăn nuôi", title: "Trang trại & Chuồng" };
+  }
+  if (route.startsWith("/flocks/")) {
+    return { group: "Quản lý chăn nuôi", title: "Chi tiết đàn gà" };
   }
   if (route.startsWith("/flocks")) {
-    return { group: "Vận hành", title: "Đàn gà" };
+    return { group: "Quản lý chăn nuôi", title: "Đàn gà & Lứa nuôi" };
+  }
+  if (route.startsWith("/care")) {
+    return { group: "Quản lý chăn nuôi", title: "Chăm sóc & Kiến thức" };
+  }
+  if (route.startsWith("/iot") || route.startsWith("/devices")) {
+    return { group: "Giám sát & Điều khiển", title: "Giám sát IoT" };
   }
   if (route.startsWith("/control")) {
-    return { group: "Vận hành", title: "Điều khiển" };
-  }
-  if (route.startsWith("/devices")) {
-    return { group: "Vận hành", title: "Thiết bị" };
+    return { group: "Giám sát & Điều khiển", title: "Điều khiển thiết bị" };
   }
   if (route.startsWith("/alerts")) {
-    return { group: "Vận hành", title: "Cảnh báo" };
+    return { group: "Giám sát & Điều khiển", title: "Cảnh báo" };
+  }
+  if (route.startsWith("/camera")) {
+    return { group: "Trí tuệ nhân tạo", title: "Camera & AI Vision" };
   }
   if (route.startsWith("/ai")) {
-    return { group: "Phân tích", title: "AI Insights" };
+    return { group: "Trí tuệ nhân tạo", title: "AI Insights" };
   }
   if (route.startsWith("/reports")) {
-    return { group: "Phân tích", title: "Báo cáo" };
+    return { group: "Báo cáo", title: "Thống kê & Báo cáo" };
+  }
+  if (route.startsWith("/settings")) {
+    return { group: "Hệ thống", title: "Hồ sơ & Quản trị" };
   }
   return { title: "Smart Poultry" };
 }
@@ -106,6 +149,22 @@ function pageBreadcrumb(route: string): { group?: string; title: string } {
 function isActive(path: string, route: string): boolean {
   if (path === "/") {
     return route === "/" || route === "";
+  }
+  if (path === "/farms") {
+    return (
+      route === "/farms" ||
+      route.startsWith("/farms/") ||
+      route === "/houses" ||
+      route.startsWith("/houses/")
+    );
+  }
+  if (path === "/iot") {
+    return (
+      route === "/iot" ||
+      route.startsWith("/iot/") ||
+      route === "/devices" ||
+      route.startsWith("/devices/")
+    );
   }
   return route === path || route.startsWith(`${path}/`);
 }
@@ -118,12 +177,16 @@ export function Layout({
   onBeforeLogout?: () => void;
 }) {
   const route = useHashRoute();
-  const { user, logout } = useAuth();
+  const { user, isDemo, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+  const [demoAlerts, setDemoAlerts] = useState<Alert[]>(() => getDemoAlerts());
+  const [liveAlerts, setLiveAlerts] = useState<Alert[]>([]);
+  const [alertRefreshTick, setAlertRefreshTick] = useState(0);
+
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const showTip = useCallback((label: string, element: HTMLElement) => {
     const rect = element.getBoundingClientRect();
@@ -134,12 +197,67 @@ export function Layout({
     setTip(null);
     toggleSidebar();
   }, [toggleSidebar]);
+
+  useEffect(() => {
+    const onAlertsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ alerts?: Alert[] }>).detail;
+      if (isDemo) {
+        setDemoAlerts(detail?.alerts ? [...detail.alerts] : [...getDemoAlerts()]);
+      } else {
+        setAlertRefreshTick((tick) => tick + 1);
+      }
+    };
+    window.addEventListener(ALERTS_CHANGED_EVENT, onAlertsChanged);
+    return () => window.removeEventListener(ALERTS_CHANGED_EVENT, onAlertsChanged);
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetchAlerts({ page: 0, size: 40 })
+      .then((page) => {
+        if (!cancelled) {
+          setLiveAlerts(page.content);
+        }
+      })
+      .catch(() => {
+        // Không làm gãy khung điều hướng nếu API cảnh báo tạm thời lỗi.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, alertRefreshTick]);
+
+  const allAlerts = isDemo ? demoAlerts : liveAlerts;
+  const activeAlerts = useMemo(
+    () => allAlerts.filter((item) => item.status === "OPEN" || item.status === "IN_PROGRESS"),
+    [allAlerts],
+  );
+  const alertBadge = activeAlerts.length > 0 ? String(activeAlerts.length) : undefined;
+  const navGroups = useMemo(() => buildNavGroups(alertBadge), [alertBadge]);
+
   const activeNavPath =
-    NAV_GROUPS.flatMap((group) => group.items).find(
-      (item) => !item.disabled && isActive(item.path, route),
-    )?.path ?? "";
+    navGroups
+      .flatMap((group) => group.items)
+      .find((item) => !item.disabled && isActive(item.path, route))?.path ?? "";
   const [mobileNavRef, mobileIndicatorRef] = useSlidingIndicator<HTMLElement>(activeNavPath);
   const crumb = pageBreadcrumb(route);
+  const settingsActive = route === "/settings" || route.startsWith("/settings/");
+
+  const handleQuickAcknowledge = useCallback(
+    async (alertId: string) => {
+      if (isDemo) {
+        mutateDemoAlertStatus(alertId, "ACKNOWLEDGED");
+        return;
+      }
+      try {
+        await acknowledgeAlert(alertId);
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời trên popover; trang Cảnh báo hiển thị lỗi chi tiết.
+      }
+    },
+    [isDemo],
+  );
 
   const handleLogout = () => {
     onBeforeLogout?.();
@@ -148,12 +266,12 @@ export function Layout({
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="app-ambient-bg flex min-h-screen">
       {/* Sidebar (desktop) */}
       <aside
         className={cn(
-          "app-shell-sidebar relative hidden shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen",
-          collapsed ? "w-[68px]" : "w-60",
+          "app-shell-sidebar glass-chrome relative hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+          collapsed ? "w-[68px]" : "w-64",
           !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
       >
@@ -174,7 +292,7 @@ export function Layout({
               : undefined
           }
           onBlur={collapsed ? hideTip : undefined}
-          className="absolute -right-3 top-4 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="glass-chrome absolute -right-3 top-4 z-20 flex h-6 w-6 items-center justify-center rounded-full border text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           <ChevronLeft
             className={cn(
@@ -186,7 +304,7 @@ export function Layout({
           />
         </button>
 
-        <div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border pl-[15px] pr-3">
+        <div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border/70 pl-[15px] pr-3">
           <span data-brand-logo="true" className="inline-flex shrink-0">
             <Logo className="h-9 w-9 shrink-0" />
           </span>
@@ -196,16 +314,16 @@ export function Layout({
               "overflow-hidden whitespace-nowrap leading-tight",
               !reduced &&
                 "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[160px] opacity-100",
+              collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[172px] opacity-100",
             )}
           >
-            <div className="truncate text-sm font-bold text-foreground">Đức Hoà</div>
-            <div className="truncate text-xs text-muted-foreground">Trang trại gà thịt</div>
+            <div className="truncate text-sm font-bold text-foreground">Smart Poultry</div>
+            <div className="truncate text-xs text-muted-foreground">Trại gà thịt Đức Hoà</div>
           </div>
         </div>
 
         <SidebarNav
-          groups={NAV_GROUPS}
+          groups={navGroups}
           route={route}
           isActive={isActive}
           collapsed={collapsed}
@@ -213,25 +331,48 @@ export function Layout({
           onHideTip={hideTip}
         />
 
-        <div className="overflow-hidden border-t border-border px-2.5 py-3">
-          <div className="overflow-hidden rounded-md border border-border/50 bg-background/70 p-1.5 dark:bg-secondary/35">
+        <div className="overflow-hidden border-t border-border/70 px-2.5 py-2.5">
+          <div className="glass-group space-y-1 overflow-hidden rounded-md border p-1.5">
             {user ? (
-              <div
-                aria-hidden={collapsed || undefined}
-                className={cn(
-                  "overflow-hidden whitespace-nowrap px-2 text-xs",
-                  !reduced &&
-                    "transition-[max-height,opacity,margin,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              <a
+                href="#/settings"
+                aria-current={settingsActive ? "page" : undefined}
+                aria-label={collapsed ? `Hồ sơ & Quản trị (${user.username})` : undefined}
+                onMouseEnter={
                   collapsed
-                    ? "mb-0 max-h-0 border-b-0 pb-0 opacity-0"
-                    : "mb-1.5 max-h-14 border-b border-border/40 pb-2 pt-0.5 opacity-100",
+                    ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget)
+                    : undefined
+                }
+                onMouseLeave={collapsed ? hideTip : undefined}
+                onFocus={
+                  collapsed
+                    ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget)
+                    : undefined
+                }
+                onBlur={collapsed ? hideTip : undefined}
+                className={cn(
+                  "flex items-center rounded-md px-[9px] py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                  settingsActive
+                    ? "bg-primary/15 text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                 )}
               >
-                <div className="truncate font-semibold text-foreground">{user.username}</div>
-                <div className="truncate text-muted-foreground">
-                  {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+                <UserCog className="h-4 w-4 shrink-0" aria-hidden />
+                <div
+                  aria-hidden={collapsed || undefined}
+                  className={cn(
+                    "min-w-0 overflow-hidden whitespace-nowrap leading-tight",
+                    !reduced &&
+                      "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[168px] flex-1 opacity-100",
+                  )}
+                >
+                  <div className="truncate font-semibold text-foreground">{user.username}</div>
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    {user.roles.map((role) => ROLE_LABELS[role]).join(", ")} · Hồ sơ
+                  </div>
                 </div>
-              </div>
+              </a>
             ) : null}
             <button
               type="button"
@@ -265,7 +406,7 @@ export function Layout({
         <div
           role="tooltip"
           style={{ top: tip.top, left: tip.left }}
-          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
+          className="glass-chrome pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
         >
           {tip.label}
         </div>
@@ -273,13 +414,13 @@ export function Layout({
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-shell-topbar flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
+        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
           {/* brand (mobile only) */}
           <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
             <span data-brand-logo="true" className="inline-flex shrink-0">
               <Logo className="h-8 w-8" />
             </span>
-            <span className="text-sm font-bold">Đức Hoà</span>
+            <span className="text-sm font-bold">Smart Poultry</span>
           </span>
 
           <nav
@@ -298,12 +439,32 @@ export function Layout({
             <span className="truncate font-semibold text-foreground">{crumb.title}</span>
           </nav>
 
-          <div className="ml-auto flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full bg-normal/15 px-2 py-0.5 text-xs font-medium text-normal sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-normal" aria-hidden />
-              Đang trực tiếp
+          <div className="ml-auto flex items-center gap-2.5">
+            <span
+              className={cn(
+                "hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline-flex",
+                isDemo
+                  ? "bg-attention/15 text-attention"
+                  : "bg-normal/15 text-normal",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  isDemo ? "bg-attention" : "bg-normal",
+                )}
+                aria-hidden
+              />
+              {isDemo ? "Chế độ Demo" : "Đang trực tiếp"}
             </span>
-            <div className="hidden items-center gap-2 md:flex">
+
+            <NotificationBell
+              route={route}
+              alerts={activeAlerts}
+              onAcknowledge={handleQuickAcknowledge}
+            />
+
+            <div className="hidden items-center gap-1.5 md:flex">
               <MotionToggle variant="header" />
               <ThemeButton theme={theme} onClick={toggle} />
             </div>
@@ -325,7 +486,7 @@ export function Layout({
         {/* mobile nav */}
         <nav
           ref={mobileNavRef}
-          className="relative flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
+          className="glass-chrome relative flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden"
           aria-label="Điều hướng trên điện thoại"
         >
           <span
@@ -334,7 +495,8 @@ export function Layout({
             style={{ opacity: 0 }}
             className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-primary/15"
           />
-          {NAV_GROUPS.flatMap((group) => group.items)
+          {navGroups
+            .flatMap((group) => group.items)
             .filter((item) => !item.disabled)
             .map((item) => {
               const Icon = item.icon;
@@ -351,6 +513,11 @@ export function Layout({
                 >
                   <Icon className="h-4 w-4" aria-hidden />
                   {item.label}
+                  {item.badge ? (
+                    <span className="rounded-full bg-critical/15 px-1.5 py-0.5 text-[11px] font-bold text-critical tabular">
+                      {item.badge}
+                    </span>
+                  ) : null}
                 </a>
               );
             })}
@@ -360,6 +527,151 @@ export function Layout({
       </div>
 
       <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
+    </div>
+  );
+}
+
+function NotificationBell({
+  route,
+  alerts,
+  onAcknowledge,
+}: {
+  route: string;
+  alerts: Alert[];
+  onAcknowledge: (alertId: string) => Promise<void>;
+}) {
+  const [openedOnRoute, setOpenedOnRoute] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const open = openedOnRoute === route;
+  const count = alerts.length;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpenedOnRoute(null);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenedOnRoute(null);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const handleAck = async (alertId: string) => {
+    setBusyId(alertId);
+    try {
+      await onAcknowledge(alertId);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setOpenedOnRoute((prev) => (prev === route ? null : route))}
+        aria-label={count > 0 ? `Thông báo cảnh báo (${count} chưa xử lý)` : "Thông báo cảnh báo"}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className="relative"
+      >
+        <Bell className="h-4 w-4" aria-hidden />
+        {count > 0 ? (
+          <span
+            aria-hidden
+            className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[10px] font-bold leading-none text-white tabular"
+          >
+            {count > 9 ? "9+" : count}
+          </span>
+        ) : null}
+      </Button>
+
+      {open ? (
+        <div
+          role="dialog"
+          aria-label="Cảnh báo cần chú ý"
+          className="glass-chrome absolute right-0 top-11 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border shadow-xl sm:w-96"
+        >
+          <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-foreground">Cảnh báo cần chú ý</span>
+              {count > 0 ? (
+                <span className="rounded-full bg-critical/15 px-2 py-0.5 text-xs font-bold text-critical tabular">
+                  {count}
+                </span>
+              ) : null}
+            </div>
+            <a
+              href="#/alerts"
+              onClick={() => setOpenedOnRoute(null)}
+              className="text-xs font-semibold text-primary-text hover:underline"
+            >
+              Xem tất cả
+            </a>
+          </div>
+
+          {alerts.length === 0 ? (
+            <div className="p-5 text-center text-xs text-muted-foreground">
+              Không có cảnh báo đang mở. Hệ thống đang vận hành ổn định.
+            </div>
+          ) : (
+            <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto">
+              {alerts.slice(0, 5).map((alert) => (
+                <li key={alert.id} className="flex items-start gap-2.5 px-3.5 py-2.5">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                      alert.severity === "CRITICAL"
+                        ? "bg-critical/15 text-critical"
+                        : alert.severity === "WARNING"
+                          ? "bg-attention/15 text-attention"
+                          : "bg-secondary text-muted-foreground",
+                    )}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-foreground">
+                        {alert.title}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                      {alert.description ?? ALERT_SEVERITY_LABELS[alert.severity]}
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {ALERT_SEVERITY_LABELS[alert.severity]} · {formatRelative(alert.createdAt)}
+                    </p>
+                  </div>
+                  {alert.status === "OPEN" ? (
+                    <button
+                      type="button"
+                      disabled={busyId === alert.id}
+                      onClick={() => void handleAck(alert.id)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                    >
+                      <Check className="h-3 w-3" aria-hidden />
+                      Xác nhận
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -475,7 +787,7 @@ function SettingsSheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-border bg-card p-4 pb-6 shadow-2xl"
+        className="glass-chrome absolute inset-x-0 bottom-0 rounded-t-2xl border-t p-4 pb-6 shadow-2xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden />
         <div className="mb-3 flex items-center justify-between">
@@ -486,6 +798,18 @@ function SettingsSheet({
         </div>
 
         <div className="space-y-3">
+          <a
+            href="#/settings"
+            onClick={onClose}
+            className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary/60"
+          >
+            <span className="inline-flex items-center gap-2">
+              <UserCog className="h-4 w-4 text-primary-text" aria-hidden />
+              Hồ sơ & Quản trị hệ thống
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+          </a>
+
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
             <span className="text-sm font-medium">Chế độ hiển thị</span>
             <div

@@ -49,11 +49,15 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
     return flockId ? <FlockDetailPage flockId={flockId} /> : <FlocksPage />;
   }
 
+  if (first === "care") {
+    return <FlocksPage />;
+  }
+
   if (first === "control") {
     return <ControlPage />;
   }
 
-  if (first === "devices") {
+  if (first === "iot" || first === "devices") {
     return <DevicesPage />;
   }
 
@@ -61,12 +65,16 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
     return <AlertsPage />;
   }
 
-  if (first === "ai") {
+  if (first === "camera" || first === "ai") {
     return <AiInsightsPage />;
   }
 
   if (first === "reports") {
     return <ReportsPage />;
+  }
+
+  if (first === "settings") {
+    return <DashboardPage />;
   }
 
   return <DashboardPage />;

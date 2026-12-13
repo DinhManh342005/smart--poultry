@@ -86,8 +86,52 @@ export interface CreateFarmInput {
   code: string;
   name: string;
   address?: string;
-  latitude?: string;
-  longitude?: string;
+  latitude?: number | string;
+  longitude?: number | string;
+  status?: FarmStatus;
+}
+
+export interface UpdateFarmInput {
+  name?: string;
+  address?: string;
+  latitude?: number | string;
+  longitude?: number | string;
+  status?: FarmStatus;
+}
+
+export interface CreateHouseInput {
+  farmId: string;
+  code: string;
+  name: string;
+  capacity: number;
+  areaSqm?: number;
+  lengthM?: number;
+  widthM?: number;
+  heightM?: number;
+  orientation?: HouseOrientation;
+  status?: HouseStatus;
+}
+
+export interface UpdateHouseInput {
+  name?: string;
+  capacity?: number;
+  areaSqm?: number;
+  lengthM?: number;
+  widthM?: number;
+  heightM?: number;
+  orientation?: HouseOrientation;
+  status?: HouseStatus;
+}
+
+export interface UpsertHouseThresholdInput {
+  metric: ThresholdMetric;
+  minNormal?: number | null;
+  maxNormal?: number | null;
+  minAttention?: number | null;
+  maxAttention?: number | null;
+  minCritical?: number | null;
+  maxCritical?: number | null;
+  unit: string;
 }
 
 export interface House {
@@ -603,4 +647,213 @@ export interface AnomalyResult {
   modelVersion?: string;
   generatedAt?: string;
   warnings?: Array<Record<string, unknown>>;
+}
+
+// ===== Device Commands & Control Policy CRUD =====
+export interface CreateDeviceCommandInput {
+  commandType: CommandType;
+  desiredState?: Record<string, unknown>;
+  sourceMode: Exclude<CommandSourceMode, "AUTOMATIC">;
+  idempotencyKey?: string;
+}
+
+export interface CommandCreatedResponse {
+  commandId: string;
+  deviceId: string;
+  commandType: CommandType;
+  status: CommandStatus;
+  issuedAt?: string;
+}
+
+export interface UpdateDeviceInput {
+  houseId?: string;
+  zoneId?: string;
+  protocol?: DeviceProtocol;
+  firmwareVersion?: string;
+  status?: DeviceStatus;
+  configuration?: Record<string, unknown>;
+}
+
+export interface UpsertControlPolicyInput {
+  name: string;
+  config: Record<string, unknown>;
+  safetyBounds: Record<string, unknown>;
+  active?: boolean;
+}
+
+// ===== Knowledge Base (/api/v1/knowledge-articles) =====
+export type KnowledgeCategory =
+  | "HUSBANDRY"
+  | "DISEASE_PREVENTION"
+  | "BIOSECURITY"
+  | "NUTRITION"
+  | "VENTILATION"
+  | "EMERGENCY";
+
+export type KnowledgeSourceType =
+  | "OFFICIAL_GUIDELINE"
+  | "RESEARCH_PAPER"
+  | "EXPERT_OPINION"
+  | "INTERNAL_PROCEDURE";
+
+export interface KnowledgeArticle {
+  id: string;
+  title: string;
+  slug: string;
+  content: string;
+  category: KnowledgeCategory;
+  applicableStages: FlockStage[];
+  sourceReference: string;
+  sourceType: KnowledgeSourceType;
+  tags: string[];
+  published: boolean;
+  referenceOnly: boolean;
+  publishedAt?: string;
+  lastReviewedAt?: string;
+  reviewedBy?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateKnowledgeArticleInput {
+  title: string;
+  slug?: string;
+  content: string;
+  category: KnowledgeCategory;
+  applicableStages?: FlockStage[];
+  sourceReference: string;
+  sourceType: KnowledgeSourceType;
+  tags?: string[];
+  published?: boolean;
+}
+
+export interface UpdateKnowledgeArticleInput {
+  title?: string;
+  content?: string;
+  category?: KnowledgeCategory;
+  applicableStages?: FlockStage[];
+  sourceReference?: string;
+  sourceType?: KnowledgeSourceType;
+  tags?: string[];
+  published?: boolean;
+}
+
+// ===== Media & AI Vision (/api/v1/media, /api/v1/analysis-jobs) =====
+export type MediaTypeKind = "IMAGE" | "VIDEO";
+export type MediaSourceType =
+  | "REAL_OBSERVATION"
+  | "PUBLIC_DATASET"
+  | "SIMULATED"
+  | "USER_UPLOAD"
+  | "AI_INFERENCE";
+export type AnalysisTaskType = "DETECTION" | "TRACKING" | "BEHAVIOR" | "COUNTING";
+export type AnalysisJobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+
+export interface MediaFile {
+  id: string;
+  storageKey?: string;
+  originalFilename: string;
+  mediaType: MediaTypeKind;
+  mimeType: string;
+  fileSize: number;
+  width?: number;
+  height?: number;
+  durationSeconds?: string | number;
+  houseId?: string;
+  flockId?: string;
+  sourceType: MediaSourceType;
+  sourceDataset?: string;
+  capturedAt?: string;
+  uploadedBy?: string;
+  createdAt: string;
+}
+
+export interface AnalysisJobCreated {
+  jobId: string;
+  mediaId: string;
+  taskType: AnalysisTaskType;
+  status: AnalysisJobStatus;
+  createdAt?: string;
+}
+
+export interface AnalysisJob {
+  id: string;
+  mediaId: string;
+  taskType: AnalysisTaskType;
+  status: AnalysisJobStatus;
+  modelName?: string;
+  modelVersion?: string;
+  startedAt?: string;
+  completedAt?: string;
+  error?: string;
+  createdAt: string;
+}
+
+export interface VisionDetectionBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  confidence: number;
+  label?: string;
+}
+
+export interface AnalysisJobResult {
+  jobId: string;
+  resultSchemaVersion?: string;
+  result: Record<string, unknown>;
+  warnings?: Array<Record<string, unknown>>;
+  artifactStorageKey?: string;
+  createdAt: string;
+}
+
+// ===== Identity, Profile & Audit (/api/v1/users/me, /admin/users, /admin/audit-logs) =====
+export interface UpdateOwnProfileInput {
+  email?: string;
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+}
+
+export interface CreateUserInput {
+  username: string;
+  email: string;
+  password: string;
+  fullName?: string;
+  phone?: string;
+  roles: RoleCode[];
+  houseIds?: string[];
+}
+
+export interface UpdateUserInput {
+  email?: string;
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  roles?: RoleCode[];
+  houseIds?: string[];
+}
+
+export interface UpdateUserStatusInput {
+  isActive?: boolean;
+  isLocked?: boolean;
+}
+
+export type AuditActorType = "USER" | "DEVICE" | "SYSTEM" | "AI_SERVICE";
+export type AuditOutcome = "SUCCESS" | "FAILURE" | "DENIED";
+
+export interface AuditLogEntry {
+  id: string;
+  actorId?: string;
+  actorType: AuditActorType;
+  action: string;
+  resourceType: string;
+  resourceId?: string;
+  correlationId?: string;
+  beforeState?: Record<string, unknown>;
+  afterState?: Record<string, unknown>;
+  outcome: AuditOutcome;
+  errorMessage?: string;
+  createdAt: string;
 }

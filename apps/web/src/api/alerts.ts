@@ -1,5 +1,13 @@
 import { api } from "./client";
-import type { Alert, AlertQuery, PageResponse } from "./types";
+import type { Alert, AlertQuery, AlertStatus, PageResponse } from "./types";
+
+export const ALERTS_CHANGED_EVENT = "sp-alerts-changed";
+
+export function notifyAlertsChanged(alerts?: Alert[]): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(ALERTS_CHANGED_EVENT, { detail: { alerts } }));
+  }
+}
 
 export const DEMO_ALERTS: Alert[] = [
   {
@@ -34,7 +42,46 @@ export const DEMO_ALERTS: Alert[] = [
     acknowledgedAt: new Date(Date.now() - 30 * 60_000).toISOString(),
     createdAt: new Date(Date.now() - 90 * 60_000).toISOString(),
   },
+  {
+    id: "demo-alert-4",
+    alertType: "FORECAST_WARNING",
+    severity: "WARNING",
+    houseId: "h-a",
+    title: "Dự báo nhiệt độ chuồng A tăng 1,6°C sau 60 phút",
+    description: "Khuyến nghị kiểm tra rèm thông gió trước khung giờ nắng đỉnh điểm.",
+    status: "IN_PROGRESS",
+    createdAt: new Date(Date.now() - 125 * 60_000).toISOString(),
+  },
 ];
+
+let demoAlertStore: Alert[] = DEMO_ALERTS.map((item) => ({ ...item }));
+
+export function getDemoAlerts(): Alert[] {
+  return demoAlertStore;
+}
+
+export function resetDemoAlerts(): void {
+  demoAlertStore = DEMO_ALERTS.map((item) => ({ ...item }));
+}
+
+export function mutateDemoAlertStatus(alertId: string, status: AlertStatus): Alert | null {
+  let updated: Alert | null = null;
+  const nowIso = new Date().toISOString();
+  demoAlertStore = demoAlertStore.map((item) => {
+    if (item.id !== alertId) return item;
+    updated = {
+      ...item,
+      status,
+      ...(status === "ACKNOWLEDGED" ? { acknowledgedAt: nowIso } : {}),
+      ...(status === "RESOLVED" || status === "DISMISSED" ? { resolvedAt: nowIso } : {}),
+    };
+    return updated;
+  });
+  if (updated) {
+    notifyAlertsChanged(demoAlertStore);
+  }
+  return updated;
+}
 
 export function buildAlertQuery(query: AlertQuery): string {
   const params = new URLSearchParams();
@@ -51,6 +98,14 @@ export function fetchAlerts(query: AlertQuery = {}): Promise<PageResponse<Alert>
   return api.get<PageResponse<Alert>>(buildAlertQuery(query));
 }
 
-export function acknowledgeAlert(alertId: string): Promise<Alert> {
-  return api.post<Alert>(`/alerts/${alertId}/acknowledge`);
+export async function acknowledgeAlert(alertId: string): Promise<Alert> {
+  const updated = await api.post<Alert>(`/alerts/${alertId}/acknowledge`);
+  notifyAlertsChanged();
+  return updated;
+}
+
+export async function updateAlertStatus(alertId: string, status: AlertStatus): Promise<Alert> {
+  const updated = await api.post<Alert>(`/alerts/${alertId}/status`, { status });
+  notifyAlertsChanged();
+  return updated;
 }

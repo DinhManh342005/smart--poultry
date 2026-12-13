@@ -65,4 +65,24 @@ describe("api client", () => {
       code: "RESOURCE_NOT_FOUND",
     });
   });
+
+  it("postForm giữ nguyên FormData và không ép Content-Type application/json", async () => {
+    setAuthToken("jwt-media");
+    let capturedHeaders: Headers | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedHeaders = new Headers(init?.headers);
+        return Promise.resolve(jsonResponse({ success: true, data: { id: "m-1" } }, 201));
+      }),
+    );
+
+    const form = new FormData();
+    form.append("file", new Blob(["abc"], { type: "image/png" }), "cam.png");
+    const res = await api.postForm<{ id: string }>("/media?sourceType=USER_UPLOAD", form);
+
+    expect(res.id).toBe("m-1");
+    expect(capturedHeaders?.get("Authorization")).toBe("Bearer jwt-media");
+    expect(capturedHeaders?.get("Content-Type")).toBeNull();
+  });
 });

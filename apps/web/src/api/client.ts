@@ -20,9 +20,9 @@ export function setAuthToken(token: string | null): void {
   authToken = token;
 }
 
-function buildHeaders(extra?: HeadersInit): Headers {
+function buildHeaders(extra?: HeadersInit, isMultipart = false): Headers {
   const headers = new Headers(extra);
-  if (!headers.has("Content-Type")) {
+  if (!isMultipart && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (authToken) {
@@ -32,9 +32,10 @@ function buildHeaders(extra?: HeadersInit): Headers {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const isMultipart = typeof FormData !== "undefined" && init.body instanceof FormData;
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: buildHeaders(init.headers),
+    headers: buildHeaders(init.headers, isMultipart),
   });
 
   let body: ApiResponse<T> | null = null;
@@ -74,5 +75,24 @@ export const api = {
       method: "PATCH",
       ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     });
+  },
+  postForm<T>(path: string, formData: FormData): Promise<T> {
+    return request<T>(path, {
+      method: "POST",
+      body: formData,
+    });
+  },
+  async getBlob(path: string): Promise<Blob> {
+    const response = await fetch(`${API_BASE}${path}`, {
+      headers: buildHeaders(undefined, true),
+    });
+    if (!response.ok) {
+      throw new ApiClientError(
+        response.status,
+        `HTTP_${response.status}`,
+        `Không tải được tệp media (HTTP ${response.status})`,
+      );
+    }
+    return response.blob();
   },
 };

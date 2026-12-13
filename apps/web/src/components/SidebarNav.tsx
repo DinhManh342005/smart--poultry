@@ -156,7 +156,7 @@ export function SidebarNav({
         <section
           key={group.label}
           aria-label={group.label}
-          className="overflow-hidden rounded-md border border-border/50 bg-background/70 p-1.5 dark:bg-secondary/35"
+          className="glass-group overflow-hidden rounded-md border p-1.5"
         >
           <div
             aria-hidden={collapsed || undefined}
@@ -183,10 +183,10 @@ export function SidebarNav({
               const Icon = item.icon;
               const active = isActive(item.path, route);
               const labelClass = cn(
-                "overflow-hidden whitespace-nowrap",
+                "overflow-hidden truncate whitespace-nowrap",
                 smooth &&
                   "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[150px] flex-1 opacity-100",
+                collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[176px] flex-1 opacity-100",
               );
 
               if (item.disabled) {
@@ -242,9 +242,15 @@ export function SidebarNav({
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
                     <span className={labelClass}>{item.label}</span>
                     {!collapsed && item.badge ? (
-                      <span className="rounded-full bg-attention/15 px-1.5 py-0.5 text-[11px] font-semibold text-attention">
+                      <span className="ml-1.5 rounded-full bg-critical/15 px-1.5 py-0.5 text-[11px] font-bold text-critical tabular">
                         {item.badge}
                       </span>
+                    ) : null}
+                    {collapsed && item.badge ? (
+                      <span
+                        aria-hidden
+                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-critical"
+                      />
                     ) : null}
                   </a>
                 </li>

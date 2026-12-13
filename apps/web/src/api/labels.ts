@@ -20,6 +20,13 @@ import type {
   FlockStatus,
   HouseOrientation,
   HouseStatus,
+  KnowledgeCategory,
+  KnowledgeSourceType,
+  MediaSourceType,
+  AnalysisJobStatus,
+  AnalysisTaskType,
+  AuditActorType,
+  AuditOutcome,
   ReadingQuality,
   RoleCode,
   SensorMetric,
@@ -230,4 +237,55 @@ export const VACCINATION_ROUTE_LABELS: Record<VaccinationRoute, string> = {
   SPRAY: "Phun sương",
   INJECTION: "Tiêm",
   EYE_DROP: "Nhỏ mắt / mũi",
+};
+
+export const KNOWLEDGE_CATEGORY_LABELS: Record<KnowledgeCategory, string> = {
+  HUSBANDRY: "Kỹ thuật chăn nuôi",
+  DISEASE_PREVENTION: "Phòng bệnh & vắc-xin",
+  BIOSECURITY: "An toàn sinh học",
+  NUTRITION: "Dinh dưỡng & nước",
+  VENTILATION: "Thông gió & nhiệt ẩm",
+  EMERGENCY: "Xử lý khẩn cấp",
+};
+
+export const KNOWLEDGE_SOURCE_LABELS: Record<KnowledgeSourceType, string> = {
+  OFFICIAL_GUIDELINE: "Hướng dẫn chính thức",
+  RESEARCH_PAPER: "Tài liệu nghiên cứu",
+  EXPERT_OPINION: "Chuyên gia thú y",
+  INTERNAL_PROCEDURE: "Quy trình nội bộ",
+};
+
+export const MEDIA_SOURCE_LABELS: Record<MediaSourceType, string> = {
+  REAL_OBSERVATION: "Camera chuồng thực tế",
+  PUBLIC_DATASET: "Tập dữ liệu công khai",
+  SIMULATED: "Dữ liệu mô phỏng",
+  USER_UPLOAD: "Người dùng tải lên",
+  AI_INFERENCE: "Kết xuất từ AI",
+};
+
+export const ANALYSIS_TASK_LABELS: Record<AnalysisTaskType, string> = {
+  DETECTION: "Nhận diện & khoanh vùng (YOLO)",
+  COUNTING: "Đếm số lượng trong khung hình",
+  BEHAVIOR: "Phân tích phân bố & hành vi",
+  TRACKING: "Theo vết chuyển động",
+};
+
+export const ANALYSIS_STATUS_LABELS: Record<AnalysisJobStatus, string> = {
+  PENDING: "Chờ xử lý",
+  RUNNING: "Đang phân tích",
+  COMPLETED: "Hoàn tất",
+  FAILED: "Thất bại",
+};
+
+export const AUDIT_ACTOR_LABELS: Record<AuditActorType, string> = {
+  USER: "Người dùng",
+  DEVICE: "Thiết bị IoT",
+  SYSTEM: "Hệ thống",
+  AI_SERVICE: "AI Service",
+};
+
+export const AUDIT_OUTCOME_LABELS: Record<AuditOutcome, string> = {
+  SUCCESS: "Thành công",
+  FAILURE: "Thất bại",
+  DENIED: "Từ chối quyền",
 };
