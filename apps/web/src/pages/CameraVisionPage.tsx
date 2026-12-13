@@ -1,0 +1,888 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  Eye,
+  FileImage,
+  Info,
+  Layers,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { DEMO_HOUSE_NAMES } from "../api/devices";
+import { fetchHouses } from "../api/farms";
+import {
+  ANALYSIS_STATUS_LABELS,
+  ANALYSIS_TASK_LABELS,
+  MEDIA_SOURCE_LABELS,
+} from "../api/labels";
+import {
+  createMediaAnalysisJob,
+  DEMO_ANALYSIS_JOBS,
+  DEMO_MEDIA_FILES,
+  DEMO_VISION_PAYLOADS,
+  fetchAnalysisJobResult,
+  fetchMediaContentBlob,
+  fetchMediaList,
+  parseVisionResult,
+  uploadMediaFile,
+  waitForAnalysisJob,
+  type ParsedVisionDetection,
+} from "../api/media";
+import type {
+  AnalysisJob,
+  AnalysisTaskType,
+  House,
+  MediaFile,
+  MediaSourceType,
+} from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { CountUpValue } from "../components/MotionPrimitives";
+import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Spinner } from "../components/ui/spinner";
+import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { cn } from "../lib/utils";
+
+const TASK_OPTIONS: AnalysisTaskType[] = ["DETECTION", "COUNTING", "BEHAVIOR"];
+const SOURCE_OPTIONS: MediaSourceType[] = ["USER_UPLOAD", "REAL_OBSERVATION", "PUBLIC_DATASET"];
+
+const inputClass =
+  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+
+let localUidSeq = 0;
+function makeVisionUid(prefix: string): string {
+  localUidSeq += 1;
+  return `${prefix}-${new Date().toISOString()}-${localUidSeq}`;
+}
+
+function jobStatusTone(status: AnalysisJob["status"]): BadgeTone {
+  if (status === "SUCCEEDED" || status === "COMPLETED") return "normal";
+  if (status === "FAILED") return "critical";
+  if (status === "RUNNING" || status === "QUEUED" || status === "PENDING") return "attention";
+  return "secondary";
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function CameraVisionPage() {
+  const { isDemo } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const blobUrlMapRef = useRef<Record<string, string>>({});
+
+  const [houses, setHouses] = useState<House[]>([]);
+  const [mediaFiles, setMediaFiles] = useState<MediaFile[]>(() =>
+    isDemo ? DEMO_MEDIA_FILES.map((m) => ({ ...m })) : [],
+  );
+  const [selectedMediaId, setSelectedMediaId] = useState<string>(
+    isDemo ? (DEMO_MEDIA_FILES[0]?.id ?? "") : "",
+  );
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+
+  // Upload & task options
+  const [uploadHouseId, setUploadHouseId] = useState<string>(isDemo ? "h-a" : "");
+  const [uploadSourceType, setUploadSourceType] = useState<MediaSourceType>("USER_UPLOAD");
+  const [taskType, setTaskType] = useState<AnalysisTaskType>("DETECTION");
+  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.25);
+
+  // Overlay toggles
+  const [showBoxes, setShowBoxes] = useState(true);
+  const [showZones, setShowZones] = useState(true);
+  const [showClusters, setShowClusters] = useState(true);
+
+  // Jobs & parsed results by mediaId
+  const [jobsByMedia, setJobsByMedia] = useState<Record<string, AnalysisJob>>(() =>
+    isDemo ? { ...DEMO_ANALYSIS_JOBS } : {},
+  );
+  const [payloadsByMedia, setPayloadsByMedia] = useState<Record<string, Record<string, unknown>>>(
+    () => (isDemo ? { ...DEMO_VISION_PAYLOADS } : {}),
+  );
+
+  const [loadingMedia, setLoadingMedia] = useState(!isDemo);
+  const [uploading, setUploading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const mapSnapshot = blobUrlMapRef.current;
+    return () => {
+      Object.values(mapSnapshot).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const ensureLivePreview = useCallback(
+    (media: MediaFile) => {
+      if (isDemo || blobUrlMapRef.current[media.id]) return;
+      fetchMediaContentBlob(media.id)
+        .then((blob) => {
+          const objectUrl = URL.createObjectURL(blob);
+          blobUrlMapRef.current[media.id] = objectUrl;
+          setPreviewUrls((prev) => ({ ...prev, [media.id]: objectUrl }));
+        })
+        .catch(() => undefined);
+    },
+    [isDemo],
+  );
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    Promise.all([
+      fetchMediaList({ page: 0, size: 30 }),
+      fetchHouses({ page: 0, size: 100 }).catch(() => [] as House[]),
+    ])
+      .then(([mediaPage, houseList]) => {
+        if (cancelled) return;
+        setMediaFiles(mediaPage.content);
+        setHouses(houseList);
+        setUploadHouseId((prev) => prev || houseList[0]?.id || "");
+        const first = mediaPage.content[0];
+        if (first) {
+          setSelectedMediaId((prev) => {
+            const target =
+              mediaPage.content.find((item) => item.id === prev) ?? first;
+            ensureLivePreview(target);
+            return target.id;
+          });
+        }
+        setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Không tải được danh sách media camera");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMedia(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, reloadKey, ensureLivePreview]);
+
+  const houseOptions = useMemo(() => {
+    if (isDemo) {
+      return Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({ id, name }));
+    }
+    return houses.map((h) => ({ id: h.id, name: h.name }));
+  }, [houses, isDemo]);
+
+  const houseLabel = (id?: string) => {
+    if (!id) return "Chưa gắn chuồng";
+    if (isDemo) return DEMO_HOUSE_NAMES[id] ?? id;
+    return houses.find((h) => h.id === id)?.name ?? id;
+  };
+
+  const selectedMedia =
+    mediaFiles.find((m) => m.id === selectedMediaId) ?? mediaFiles[0] ?? null;
+  const activeJob = selectedMedia ? (jobsByMedia[selectedMedia.id] ?? null) : null;
+  const activePayload = selectedMedia ? (payloadsByMedia[selectedMedia.id] ?? null) : null;
+  const parsed = useMemo(() => parseVisionResult(activePayload), [activePayload]);
+  const activePreviewUrl = selectedMedia ? previewUrls[selectedMedia.id] : undefined;
+
+  const handleSelectMedia = (media: MediaFile) => {
+    setSelectedMediaId(media.id);
+    setNotice(null);
+    ensureLivePreview(media);
+  };
+
+  const runAnalysisForMedia = async (media: MediaFile) => {
+    setAnalyzing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (isDemo) {
+        const nowIso = new Date().toISOString();
+        const fallbackPayload =
+          payloadsByMedia[media.id] ?? DEMO_VISION_PAYLOADS["demo-media-a1"] ?? {};
+        const filteredDetections = Array.isArray(fallbackPayload.detections)
+          ? fallbackPayload.detections.filter((item) => {
+              if (!item || typeof item !== "object") return false;
+              const conf = Number((item as Record<string, unknown>).confidence ?? 0.9);
+              return conf >= confidenceThreshold;
+            })
+          : [];
+        const nextPayload = {
+          ...fallbackPayload,
+          detections: filteredDetections,
+          processingTimeMs: 36,
+        };
+        const job: AnalysisJob = {
+          id: makeVisionUid("demo-job"),
+          mediaId: media.id,
+          taskType,
+          status: "SUCCEEDED",
+          modelName: "yolov8n-poultry-coop",
+          modelVersion: "1.2.0",
+          startedAt: nowIso,
+          completedAt: nowIso,
+          createdAt: nowIso,
+        };
+        setJobsByMedia((prev) => ({ ...prev, [media.id]: job }));
+        setPayloadsByMedia((prev) => ({ ...prev, [media.id]: nextPayload }));
+        setNotice(`Đã chạy phân tích ${ANALYSIS_TASK_LABELS[taskType]} (dữ liệu mẫu Demo).`);
+        return;
+      }
+
+      const created = await createMediaAnalysisJob(media.id, {
+        taskType,
+        confidenceThreshold,
+      });
+      const finishedJob = await waitForAnalysisJob(created.jobId);
+      setJobsByMedia((prev) => ({ ...prev, [media.id]: finishedJob }));
+
+      if (finishedJob.status === "SUCCEEDED" || finishedJob.status === "COMPLETED") {
+        const res = await fetchAnalysisJobResult(created.jobId);
+        setPayloadsByMedia((prev) => ({ ...prev, [media.id]: res.result }));
+        setNotice(
+          `Phân tích hoàn tất (${finishedJob.modelName ?? "AI Vision"} ${finishedJob.modelVersion ?? ""}).`,
+        );
+      } else {
+        setError(
+          finishedJob.error ??
+            `Job phân tích kết thúc với trạng thái ${ANALYSIS_STATUS_LABELS[finishedJob.status]}.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không chạy được phân tích hình ảnh AI");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (isDemo) {
+        const nowIso = new Date().toISOString();
+        const mediaId = makeVisionUid("demo-upload");
+        const localUrl = URL.createObjectURL(file);
+        blobUrlMapRef.current[mediaId] = localUrl;
+        const created: MediaFile = {
+          id: mediaId,
+          originalFilename: file.name,
+          mediaType: file.type.startsWith("video/") ? "VIDEO" : "IMAGE",
+          mimeType: file.type || "image/jpeg",
+          fileSize: file.size,
+          ...(uploadHouseId ? { houseId: uploadHouseId } : {}),
+          sourceType: uploadSourceType,
+          capturedAt: nowIso,
+          createdAt: nowIso,
+        };
+        setPreviewUrls((prev) => ({ ...prev, [mediaId]: localUrl }));
+        setMediaFiles((prev) => [created, ...prev]);
+        setSelectedMediaId(mediaId);
+        await runAnalysisForMedia(created);
+        return;
+      }
+
+      const uploaded = await uploadMediaFile(file, {
+        ...(uploadHouseId ? { houseId: uploadHouseId } : {}),
+        sourceType: uploadSourceType,
+        capturedAt: new Date().toISOString(),
+      });
+      const localUrl = URL.createObjectURL(file);
+      blobUrlMapRef.current[uploaded.id] = localUrl;
+      setPreviewUrls((prev) => ({ ...prev, [uploaded.id]: localUrl }));
+      setMediaFiles((prev) => [uploaded, ...prev]);
+      setSelectedMediaId(uploaded.id);
+      await runAnalysisForMedia(uploaded);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Tải tệp media lên thất bại");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="cine-page space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Camera & AI Vision
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Nhận diện cá thể gà bằng YOLO, phân tích mật độ 3 vùng Trái / Giữa / Phải và phát hiện
+            cụm tụ đàn dày (DBSCAN).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,video/*"
+            className="hidden"
+            onChange={(e) => void handleFileChange(e)}
+          />
+          {!isDemo ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loadingMedia}
+              onClick={() => {
+                setLoadingMedia(true);
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              <RefreshCw className={cn("size-4", loadingMedia && "animate-spin")} aria-hidden />
+              Làm mới
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={uploading || analyzing}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="size-4" aria-hidden />
+            {uploading ? "Đang tải lên…" : "Tải ảnh / video lên"}
+          </Button>
+          {selectedMedia ? (
+            <Button
+              size="sm"
+              disabled={analyzing || uploading}
+              onClick={() => void runAnalysisForMedia(selectedMedia)}
+            >
+              {analyzing ? <Spinner /> : <Play className="size-3.5" aria-hidden />}
+              {analyzing ? "Đang suy luận…" : "Chạy AI Vision"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Domain Safety Disclaimer */}
+      <div className="flex items-start gap-2.5 rounded-md border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <div>
+          <span className="font-semibold">Lưu ý phạm vi đếm & nhãn nguồn dữ liệu (DEC-002):</span>{" "}
+          Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không
+          đồng nhất với tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không
+          chẩn đoán bệnh thú y (NOT_A_DIAGNOSIS).
+        </div>
+      </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-normal/40 bg-normal/10 px-3 py-2 text-sm text-normal"
+        >
+          <Check className="size-4 shrink-0" aria-hidden />
+          <span>{notice}</span>
+        </div>
+      ) : null}
+
+      {/* Upload & Inference Config Bar */}
+      <Card className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Chuồng gắn kèm khi tải lên</span>
+            <select
+              className={inputClass}
+              value={uploadHouseId}
+              onChange={(e) => setUploadHouseId(e.target.value)}
+            >
+              <option value="">Không gắn chuồng</option>
+              {houseOptions.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Nguồn dữ liệu (sourceType)</span>
+            <select
+              className={inputClass}
+              value={uploadSourceType}
+              onChange={(e) => setUploadSourceType(e.target.value as MediaSourceType)}
+            >
+              {SOURCE_OPTIONS.map((src) => (
+                <option key={src} value={src}>
+                  {MEDIA_SOURCE_LABELS[src]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Tác vụ AI</span>
+            <select
+              className={inputClass}
+              value={taskType}
+              onChange={(e) => setTaskType(e.target.value as AnalysisTaskType)}
+            >
+              {TASK_OPTIONS.map((t) => (
+                <option key={t} value={t}>
+                  {ANALYSIS_TASK_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Ngưỡng tự tin ({Math.round(confidenceThreshold * 100)}%)</span>
+            <select
+              className={inputClass}
+              value={String(confidenceThreshold)}
+              onChange={(e) => setConfidenceThreshold(Number(e.target.value))}
+            >
+              <option value="0.2">≥ 20%</option>
+              <option value="0.25">≥ 25% (Mặc định)</option>
+              <option value="0.5">≥ 50%</option>
+              <option value="0.75">≥ 75%</option>
+            </select>
+          </label>
+        </div>
+
+        {/* Overlay switches */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={showBoxes}
+            onClick={() => setShowBoxes((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              showBoxes
+                ? "border-primary/60 bg-primary/15 text-primary-text"
+                : "border-border bg-background/70 text-muted-foreground",
+            )}
+          >
+            <Eye className="size-3.5" aria-hidden />
+            Khung YOLO
+          </button>
+          <button
+            type="button"
+            aria-pressed={showZones}
+            onClick={() => setShowZones((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              showZones
+                ? "border-primary/60 bg-primary/15 text-primary-text"
+                : "border-border bg-background/70 text-muted-foreground",
+            )}
+          >
+            <Layers className="size-3.5" aria-hidden />
+            3 vùng Trái/Giữa/Phải
+          </button>
+          <button
+            type="button"
+            aria-pressed={showClusters}
+            onClick={() => setShowClusters((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              showClusters
+                ? "border-primary/60 bg-primary/15 text-primary-text"
+                : "border-border bg-background/70 text-muted-foreground",
+            )}
+          >
+            <Sparkles className="size-3.5" aria-hidden />
+            Cụm DBSCAN
+          </button>
+        </div>
+      </Card>
+
+      {loadingMedia ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Đang tải danh sách media từ máy chủ…
+        </div>
+      ) : mediaFiles.length === 0 ? (
+        <Card className="p-10 text-center">
+          <Camera className="mx-auto size-9 text-muted-foreground" aria-hidden />
+          <p className="mt-3 text-sm font-semibold text-foreground">
+            Chưa có hình ảnh hoặc video chuồng nào
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Bấm <strong>Tải ảnh / video lên</strong> để gửi tệp media qua Backend sang FastAPI AI
+            Service nhận diện YOLO.
+          </p>
+          <Button
+            size="sm"
+            className="mt-4"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="size-4" aria-hidden />
+            Tải ảnh đầu tiên
+          </Button>
+        </Card>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+          {/* Left: 16:9 Vision Viewport + Media Strip */}
+          <div className="space-y-4">
+            <Card className="overflow-hidden p-3">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
+                    <Camera className="size-3.5 text-primary-text" aria-hidden />
+                    {selectedMedia?.originalFilename}
+                  </span>
+                  {selectedMedia ? (
+                    <StatusBadge tone="secondary">
+                      {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
+                    </StatusBadge>
+                  ) : null}
+                  {selectedMedia?.houseId ? (
+                    <StatusBadge tone="default">
+                      {houseLabel(selectedMedia.houseId)}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+                {activeJob ? (
+                  <StatusBadge tone={jobStatusTone(activeJob.status)}>
+                    {ANALYSIS_STATUS_LABELS[activeJob.status]}
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="outline">Chưa chạy job AI</StatusBadge>
+                )}
+              </div>
+
+              {/* 16:9 Annotated Frame */}
+              <div
+                className="relative aspect-video w-full overflow-hidden rounded-md border border-border bg-[#161b22]"
+                aria-label="Khung hình phân tích AI Vision"
+              >
+                {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
+                  <img
+                    src={activePreviewUrl}
+                    alt={selectedMedia?.originalFilename ?? "Khung hình chuồng"}
+                    className="h-full w-full object-fill"
+                  />
+                ) : activePreviewUrl && selectedMedia?.mediaType === "VIDEO" ? (
+                  <video
+                    src={activePreviewUrl}
+                    controls
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <SyntheticCoopBackdrop detections={parsed.detections} />
+                )}
+
+                {/* 3-Zone Dividers (TRÁI / GIỮA / PHẢI) */}
+                {showZones ? (
+                  <div className="pointer-events-none absolute inset-0">
+                    <div
+                      className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
+                      style={{ left: "33.333%" }}
+                    />
+                    <div
+                      className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
+                      style={{ left: "66.667%" }}
+                    />
+                    <span className="absolute left-2 top-2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                      KHU TRÁI
+                    </span>
+                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                      KHU GIỮA
+                    </span>
+                    <span className="absolute right-2 top-2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                      KHU PHẢI
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* DBSCAN Dense Piling Clusters */}
+                {showClusters
+                  ? parsed.clusters.map((cluster) => {
+                      const diameterPct = Math.max(14, Math.min(48, cluster.spreadRadius * 200));
+                      return (
+                        <div
+                          key={`cluster-${cluster.clusterId}`}
+                          style={{
+                            left: `${(cluster.centroidX * 100).toFixed(2)}%`,
+                            top: `${(cluster.centroidY * 100).toFixed(2)}%`,
+                            width: `${diameterPct.toFixed(1)}%`,
+                            height: `${(diameterPct * 1.45).toFixed(1)}%`,
+                          }}
+                          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-red-400 bg-red-500/18"
+                        >
+                          <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow">
+                            Tụ đàn dày ({cluster.memberCount} con)
+                          </span>
+                        </div>
+                      );
+                    })
+                  : null}
+
+                {/* YOLO Center-Normalized Bounding Boxes */}
+                {showBoxes
+                  ? parsed.detections.map((det) => {
+                      const leftPct = Math.max(0, (det.bbox.x - det.bbox.w / 2) * 100);
+                      const topPct = Math.max(0, (det.bbox.y - det.bbox.h / 2) * 100);
+                      const widthPct = Math.min(100 - leftPct, det.bbox.w * 100);
+                      const heightPct = Math.min(100 - topPct, det.bbox.h * 100);
+                      return (
+                        <div
+                          key={det.id}
+                          style={{
+                            left: `${leftPct.toFixed(2)}%`,
+                            top: `${topPct.toFixed(2)}%`,
+                            width: `${widthPct.toFixed(2)}%`,
+                            height: `${heightPct.toFixed(2)}%`,
+                          }}
+                          className="pointer-events-none absolute rounded-[4px] border-2 border-amber-400 bg-amber-400/10"
+                        >
+                          <span className="absolute -top-4 left-0 rounded bg-amber-400 px-1 py-0 font-mono text-[9px] font-bold leading-tight text-slate-950">
+                            {Math.round(det.confidence * 100)}%
+                          </span>
+                        </div>
+                      );
+                    })
+                  : null}
+              </div>
+            </Card>
+
+            {/* Media Gallery Selector */}
+            <Card className="p-3.5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Danh sách tệp media ({mediaFiles.length})
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Chọn khung hình để xem hoặc chạy lại AI
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {mediaFiles.map((item) => {
+                  const active = selectedMedia?.id === item.id;
+                  const itemJob = jobsByMedia[item.id];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectMedia(item)}
+                      className={cn(
+                        "flex flex-col items-start gap-1 rounded-md border p-2.5 text-left text-xs transition-colors",
+                        active
+                          ? "border-primary/60 bg-primary/12 text-foreground"
+                          : "border-border/70 bg-secondary/35 text-muted-foreground hover:bg-secondary/65",
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1.5">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono font-semibold text-foreground">
+                          <FileImage className="size-3.5 shrink-0 text-primary-text" aria-hidden />
+                          <span className="truncate">{item.originalFilename}</span>
+                        </span>
+                      </div>
+                      <div className="flex w-full items-center justify-between text-[11px] text-muted-foreground">
+                        <span>{houseLabel(item.houseId)}</span>
+                        <span className="tabular">{formatBytes(item.fileSize)}</span>
+                      </div>
+                      <div className="flex w-full items-center justify-between text-[11px]">
+                        <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
+                        {itemJob ? (
+                          <span className="font-semibold text-normal">
+                            {ANALYSIS_STATUS_LABELS[itemJob.status]}
+                          </span>
+                        ) : (
+                          <span>{formatRelative(item.createdAt)}</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+
+          {/* Right: Detection KPIs, 3-Zone Distribution, Cluster Alert & Provenance */}
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Card className="p-3.5">
+                <div className="text-xs font-semibold text-muted-foreground">
+                  Cá thể trong khung
+                </div>
+                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                  <CountUpValue
+                    key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
+                    value={parsed.totalCount}
+                    unit="con"
+                  />
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Đếm trên {parsed.framesProcessed} khung hình
+                </div>
+              </Card>
+              <Card className="p-3.5">
+                <div className="text-xs font-semibold text-muted-foreground">
+                  Độ tự tin trung bình
+                </div>
+                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                  {parsed.avgConfidence !== null
+                    ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
+                    : "—"}
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Thời gian xử lý: {parsed.processingTimeMs ?? "—"} ms
+                </div>
+              </Card>
+            </div>
+
+            {parsed.clusters.length > 0 ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
+              >
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <div>
+                  <div className="font-semibold">
+                    Phát hiện {parsed.clusters.length} cụm tụ đàn mật độ cao (DBSCAN)
+                  </div>
+                  <p className="mt-0.5 opacity-90">
+                    Có {parsed.clusters[0]?.memberCount ?? 0} cá thể tụ sát nhau ở toạ độ (
+                    {Math.round((parsed.clusters[0]?.centroidX ?? 0) * 100)}%,{" "}
+                    {Math.round((parsed.clusters[0]?.centroidY ?? 0) * 100)}%). Khuyến nghị kiểm tra
+                    nhiệt độ cục bộ hoặc luồng gió lùa tại chuồng.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Phân bố mật độ 3 vùng */}
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Phân bố mật độ theo vùng khung hình
+                </h2>
+                <span className="text-xs text-muted-foreground">Chuẩn DEC-013 (tâm bbox)</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {parsed.regions.map((region) => {
+                  const pct = Math.round(region.ratio * 100);
+                  const highSkew = pct >= 55 && parsed.totalCount >= 5;
+                  return (
+                    <div key={region.regionId} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-foreground">{region.regionName}</span>
+                        <span className="font-mono text-muted-foreground tabular">
+                          {region.count} con ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-[width] duration-300",
+                            highSkew ? "bg-attention" : "bg-primary",
+                          )}
+                          style={{ width: `${Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0))}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* Truy xuất nguồn gốc media & Job AI */}
+            <Card className="p-4">
+              <h2 className="text-sm font-semibold text-foreground">
+                Truy xuất nguồn gốc & Thông tin Job AI
+              </h2>
+              {selectedMedia ? (
+                <dl className="mt-3 divide-y divide-border/60 text-xs">
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt className="text-muted-foreground">Tệp gốc</dt>
+                    <dd className="truncate font-mono text-foreground">
+                      {selectedMedia.originalFilename}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt className="text-muted-foreground">Nguồn media</dt>
+                    <dd className="font-medium text-foreground">
+                      {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
+                      {selectedMedia.sourceDataset ? ` (${selectedMedia.sourceDataset})` : ""}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt className="text-muted-foreground">Mô hình suy luận</dt>
+                    <dd className="font-mono text-foreground">
+                      {activeJob?.modelName ?? "—"}
+                      {activeJob?.modelVersion ? ` v${activeJob.modelVersion}` : ""}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt className="text-muted-foreground">Mã job gần nhất</dt>
+                    <dd className="truncate font-mono text-foreground">
+                      {activeJob?.id ?? "Chưa chạy"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt className="text-muted-foreground">Thời điểm chụp / tải lên</dt>
+                    <dd className="text-foreground tabular">
+                      {formatDate(selectedMedia.capturedAt ?? selectedMedia.createdAt)}
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Khung mô phỏng mặt sàn chuồng gà góc nhìn camera trên cao cho dữ liệu mẫu Demo. */
+function SyntheticCoopBackdrop({ detections }: { detections: ParsedVisionDetection[] }) {
+  return (
+    <svg
+      viewBox="0 0 640 360"
+      className="h-full w-full select-none"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="coopLampGlow" cx="50%" cy="50%" r="58%">
+          <stop offset="0%" stopColor="#3a2c1a" />
+          <stop offset="65%" stopColor="#221c15" />
+          <stop offset="100%" stopColor="#14181f" />
+        </radialGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#coopLampGlow)" />
+      {/* Đường ống máng ăn & máng uống */}
+      <line x1="0" y1="112" x2="640" y2="112" stroke="#52412c" strokeWidth="6" />
+      <line x1="0" y1="248" x2="640" y2="248" stroke="#334e68" strokeWidth="5" />
+      {[90, 210, 330, 450, 560].map((cx) => (
+        <g key={`feeder-${cx}`}>
+          <circle cx={cx} cy={112} r="13" fill="#8d5b24" stroke="#d99b4e" strokeWidth="2" />
+          <circle cx={cx} cy={248} r="8" fill="#1e3a5f" stroke="#62b0e8" strokeWidth="1.5" />
+        </g>
+      ))}
+      {/* Vẽ thân gà con tại đúng tâm bbox để khung YOLO khớp trực quan */}
+      {detections.map((det) => {
+        const cx = det.bbox.x * 640;
+        const cy = det.bbox.y * 360;
+        return (
+          <g key={`bird-${det.id}`} transform={`translate(${cx.toFixed(1)} ${cy.toFixed(1)})`}>
+            <ellipse cx="0" cy="2" rx="14" ry="11" fill="#f4cf8b" />
+            <circle cx="8" cy="-4" r="6.5" fill="#fae2b4" />
+            <polygon points="14,-4 19,-2 14,0" fill="#e67e22" />
+            <circle cx="10" cy="-5.5" r="1.2" fill="#111827" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

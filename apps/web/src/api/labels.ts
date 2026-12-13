@@ -271,10 +271,13 @@ export const ANALYSIS_TASK_LABELS: Record<AnalysisTaskType, string> = {
 };
 
 export const ANALYSIS_STATUS_LABELS: Record<AnalysisJobStatus, string> = {
+  QUEUED: "Trong hàng đợi",
   PENDING: "Chờ xử lý",
   RUNNING: "Đang phân tích",
+  SUCCEEDED: "Hoàn tất",
   COMPLETED: "Hoàn tất",
   FAILED: "Thất bại",
+  CANCELLED: "Đã huỷ",
 };
 
 export const AUDIT_ACTOR_LABELS: Record<AuditActorType, string> = {

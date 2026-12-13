@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowRight,
-  CameraOff,
+  Camera,
   Play,
   ShieldAlert,
   Sparkles,
@@ -629,18 +629,26 @@ export function AiInsightsPage() {
         </section>
       ) : null}
 
-      <Card className="flex items-start gap-3 border-dashed p-4 text-sm text-muted-foreground">
-        <CameraOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
-        <div>
-          <p className="font-semibold text-foreground">
-            Phân tích hình ảnh camera & bệnh phân gà (Tạm khoá · DEC-004)
-          </p>
-          <p className="mt-0.5 text-xs">
-            Luồng đẩy ảnh/video từ camera chuồng qua AI Service đang chờ phê duyệt kiến trúc truyền
-            tải media (DEC-004). Khi mở khoá, các job phân tích hình ảnh và cảnh báo sớm bệnh sẽ
-            xuất hiện trực tiếp tại đây.
-          </p>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+        <div className="flex items-start gap-3">
+          <Camera className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+          <div>
+            <p className="font-semibold text-foreground">
+              Phân tích hình ảnh chuồng & phát hiện tụ đàn (Camera & AI Vision)
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Tải ảnh/video từ chuồng lên để chạy mô hình YOLO nhận diện cá thể, thống kê phân bố
+              3 vùng Trái / Giữa / Phải và phát hiện cụm tụ đàn dày DBSCAN.
+            </p>
+          </div>
         </div>
+        <a
+          href="#/camera"
+          className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold text-primary-text transition-colors hover:bg-secondary"
+        >
+          Mở Camera & AI Vision
+          <ArrowRight className="size-3.5" aria-hidden />
+        </a>
       </Card>
     </div>
   );

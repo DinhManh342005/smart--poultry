@@ -754,7 +754,14 @@ export type MediaSourceType =
   | "USER_UPLOAD"
   | "AI_INFERENCE";
 export type AnalysisTaskType = "DETECTION" | "TRACKING" | "BEHAVIOR" | "COUNTING";
-export type AnalysisJobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+export type AnalysisJobStatus =
+  | "QUEUED"
+  | "PENDING"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
 
 export interface MediaFile {
   id: string;

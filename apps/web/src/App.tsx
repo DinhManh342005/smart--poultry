@@ -1,22 +1,50 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
-import { AiInsightsPage } from "./pages/AiInsightsPage";
-import { AlertsPage } from "./pages/AlertsPage";
-import { CareAndKnowledgePage } from "./pages/CareAndKnowledgePage";
-import { ControlPage } from "./pages/ControlPage";
 import { Layout } from "./components/Layout";
 import { SceneTransitionOverlay } from "./components/SceneTransitionOverlay";
+import { Spinner } from "./components/ui/spinner";
 import { captureBrandLogoRect, type LogoMorphSnapshot } from "./lib/logoMorph";
 import { isMotionReduced } from "./lib/motion";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
-import { FarmsPage } from "./pages/FarmsPage";
-import { FlockDetailPage } from "./pages/FlockDetailPage";
-import { FlocksPage } from "./pages/FlocksPage";
-import { HouseDetailPage } from "./pages/HouseDetailPage";
-import { IotMonitoringPage } from "./pages/IotMonitoringPage";
 import { LoginPage } from "./pages/LoginPage";
-import { ReportsPage } from "./pages/ReportsPage";
+
+const FarmsPage = lazy(() =>
+  import("./pages/FarmsPage").then((m) => ({ default: m.FarmsPage })),
+);
+const HouseDetailPage = lazy(() =>
+  import("./pages/HouseDetailPage").then((m) => ({ default: m.HouseDetailPage })),
+);
+const FlocksPage = lazy(() =>
+  import("./pages/FlocksPage").then((m) => ({ default: m.FlocksPage })),
+);
+const FlockDetailPage = lazy(() =>
+  import("./pages/FlockDetailPage").then((m) => ({ default: m.FlockDetailPage })),
+);
+const CareAndKnowledgePage = lazy(() =>
+  import("./pages/CareAndKnowledgePage").then((m) => ({ default: m.CareAndKnowledgePage })),
+);
+const IotMonitoringPage = lazy(() =>
+  import("./pages/IotMonitoringPage").then((m) => ({ default: m.IotMonitoringPage })),
+);
+const ControlPage = lazy(() =>
+  import("./pages/ControlPage").then((m) => ({ default: m.ControlPage })),
+);
+const AlertsPage = lazy(() =>
+  import("./pages/AlertsPage").then((m) => ({ default: m.AlertsPage })),
+);
+const CameraVisionPage = lazy(() =>
+  import("./pages/CameraVisionPage").then((m) => ({ default: m.CameraVisionPage })),
+);
+const AiInsightsPage = lazy(() =>
+  import("./pages/AiInsightsPage").then((m) => ({ default: m.AiInsightsPage })),
+);
+const ReportsPage = lazy(() =>
+  import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 interface ParsedRoute {
   path: string;
@@ -65,7 +93,11 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
     return <AlertsPage />;
   }
 
-  if (first === "camera" || first === "ai") {
+  if (first === "camera") {
+    return <CameraVisionPage />;
+  }
+
+  if (first === "ai") {
     return <AiInsightsPage />;
   }
 
@@ -74,7 +106,7 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
   }
 
   if (first === "settings") {
-    return <DashboardPage />;
+    return <SettingsPage />;
   }
 
   return <DashboardPage />;
@@ -165,7 +197,16 @@ function Router() {
       }
     >
       <Layout onBeforeLogout={handleBeforeLogout}>
-        {renderAuthenticatedPage(segments, query)}
+        <Suspense
+          fallback={
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Spinner />
+              Đang tải trang…
+            </div>
+          }
+        >
+          {renderAuthenticatedPage(segments, query)}
+        </Suspense>
       </Layout>
       {morphSnapshot && morphSnapshot.direction === "to-app" ? (
         <SceneTransitionOverlay snapshot={morphSnapshot} onComplete={handleMorphComplete} />
