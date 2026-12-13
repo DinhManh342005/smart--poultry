@@ -6,6 +6,7 @@ import type {
   ControlPolicy,
   RecommendationDecision,
   UpdateControlModeInput,
+  UpsertControlPolicyInput,
 } from "./types";
 
 function minutesAgo(minutes: number): string {
@@ -191,6 +192,21 @@ export function updateControlMode(
 
 export function fetchControlPolicies(houseId: string): Promise<ControlPolicy[]> {
   return api.get<ControlPolicy[]>(`/houses/${houseId}/control-policies`);
+}
+
+export function createControlPolicy(
+  houseId: string,
+  input: UpsertControlPolicyInput,
+): Promise<ControlPolicy> {
+  return api.post<ControlPolicy>(`/houses/${houseId}/control-policies`, input);
+}
+
+export function updateControlPolicy(
+  houseId: string,
+  policyId: string,
+  input: UpsertControlPolicyInput,
+): Promise<ControlPolicy> {
+  return api.put<ControlPolicy>(`/houses/${houseId}/control-policies/${policyId}`, input);
 }
 
 export function fetchHouseRecommendations(houseId: string, limit = 20): Promise<ControlDecision[]> {

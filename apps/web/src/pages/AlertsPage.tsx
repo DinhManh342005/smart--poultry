@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BellRing, Check, RefreshCw } from "lucide-react";
-import { acknowledgeAlert, DEMO_ALERTS, fetchAlerts } from "../api/alerts";
+import { AlertTriangle, BellRing, Check, CheckCircle2, Play, RefreshCw, XCircle } from "lucide-react";
+import {
+  acknowledgeAlert,
+  ALERTS_CHANGED_EVENT,
+  fetchAlerts,
+  getDemoAlerts,
+  mutateDemoAlertStatus,
+  updateAlertStatus,
+} from "../api/alerts";
 import { ALERT_SEVERITY_LABELS, ALERT_STATUS_LABELS, ALERT_TYPE_LABELS } from "../api/labels";
 import type { Alert, AlertSeverity, AlertStatus, House, PageResponse } from "../api/types";
 import { api } from "../api/client";
@@ -8,18 +15,21 @@ import { alertSeverityTone, alertStatusTone } from "../components/badges";
 import { StatusBadge } from "../components/StatusBadge";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
 import { formatRelative } from "../lib/format";
 import { navigate } from "../hooks/useHashRoute";
 import { cn } from "../lib/utils";
 
-type StatusFilter = "OPEN" | "ALL" | "RESOLVED";
+type StatusFilter = "ACTIVE" | "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ALL";
 
 const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "OPEN", label: "Đang mở" },
-  { value: "ALL", label: "Tất cả" },
+  { value: "ACTIVE", label: "Cần xử lý" },
+  { value: "OPEN", label: "Mới mở" },
+  { value: "IN_PROGRESS", label: "Đang xử lý" },
   { value: "RESOLVED", label: "Đã xử lý" },
+  { value: "ALL", label: "Tất cả" },
 ];
 
 const SEVERITY_OPTIONS: Array<{ value: AlertSeverity | "ALL"; label: string }> = [
@@ -36,47 +46,71 @@ const DEMO_HOUSE_CODES: Record<string, string> = {
   "h-d": "D",
 };
 
-function filterDemo(
-  alerts: Alert[],
-  status: StatusFilter,
-  severity: AlertSeverity | "ALL",
-): Alert[] {
-  return alerts.filter((alert) => {
-    const statusOk =
-      status === "ALL" ||
-      (status === "OPEN" ? alert.status === "OPEN" : alert.status === "RESOLVED");
-    const severityOk = severity === "ALL" || alert.severity === severity;
-    return statusOk && severityOk;
-  });
+function matchesStatusFilter(alertStatus: AlertStatus, filter: StatusFilter): boolean {
+  if (filter === "ALL") return true;
+  if (filter === "ACTIVE") {
+    return (
+      alertStatus === "OPEN" ||
+      alertStatus === "ACKNOWLEDGED" ||
+      alertStatus === "IN_PROGRESS"
+    );
+  }
+  if (filter === "RESOLVED") {
+    return alertStatus === "RESOLVED" || alertStatus === "DISMISSED";
+  }
+  return alertStatus === filter;
 }
 
 export function AlertsPage() {
-  const { token } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo } = useAuth();
 
-  const [status, setStatus] = useState<StatusFilter>("OPEN");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [severity, setSeverity] = useState<AlertSeverity | "ALL">("ALL");
+  const [houseFilter, setHouseFilter] = useState<string>("");
+  const [demoAlerts, setDemoAlerts] = useState<Alert[]>(() => [...getDemoAlerts()]);
   const [liveAlerts, setLiveAlerts] = useState<Alert[]>([]);
   const [houseCodes, setHouseCodes] = useState<Record<string, string>>(
     isDemo ? DEMO_HOUSE_CODES : {},
   );
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [acknowledging, setAcknowledging] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
-  const queryKey = `${status}|${severity}|${reloadKey}`;
+  const reload = useCallback(() => {
+    if (isDemo) {
+      setDemoAlerts([...getDemoAlerts()]);
+      return;
+    }
+    setReloadKey((key) => key + 1);
+  }, [isDemo]);
+
+  useEffect(() => {
+    const onChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ alerts?: Alert[] }>).detail;
+      if (isDemo) {
+        setDemoAlerts(detail?.alerts ? [...detail.alerts] : [...getDemoAlerts()]);
+      } else {
+        setReloadKey((k) => k + 1);
+      }
+    };
+    window.addEventListener(ALERTS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(ALERTS_CHANGED_EVENT, onChanged);
+  }, [isDemo]);
+
+  const backendStatusParam: AlertStatus | undefined =
+    statusFilter === "OPEN" || statusFilter === "IN_PROGRESS" ? statusFilter : undefined;
+
+  const queryKey = `${backendStatusParam ?? "ALL"}|${severity}|${houseFilter}|${reloadKey}`;
   const loading = !isDemo && loadedKey !== queryKey;
 
   useEffect(() => {
-    if (isDemo) {
-      return;
-    }
+    if (isDemo) return;
     let cancelled = false;
     fetchAlerts({
-      ...(status === "ALL" ? {} : { status: status as AlertStatus }),
+      ...(backendStatusParam ? { status: backendStatusParam } : {}),
       ...(severity === "ALL" ? {} : { severity }),
+      ...(houseFilter ? { houseId: houseFilter } : {}),
       page: 0,
       size: 100,
     })
@@ -92,58 +126,67 @@ export function AlertsPage() {
         }
       })
       .finally(() => {
-        if (!cancelled) {
-          setLoadedKey(queryKey);
-        }
+        if (!cancelled) setLoadedKey(queryKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [isDemo, queryKey, status, severity]);
-
-  const alerts = useMemo(
-    () => (isDemo ? filterDemo(DEMO_ALERTS, status, severity) : liveAlerts),
-    [isDemo, liveAlerts, status, severity],
-  );
+  }, [isDemo, queryKey, backendStatusParam, severity, houseFilter]);
 
   useEffect(() => {
-    if (isDemo) {
-      return;
-    }
+    if (isDemo) return;
     api
       .get<PageResponse<House>>("/houses?page=0&size=100")
       .then((page) => {
         setHouseCodes(Object.fromEntries(page.content.map((house) => [house.id, house.code])));
       })
-      .catch(() => {
-        // Mã chuồng chỉ là lớp hiển thị; lỗi này không chặn danh sách cảnh báo.
-      });
+      .catch(() => undefined);
   }, [isDemo]);
 
-  const openCount = useMemo(
-    () => alerts.filter((alert) => alert.status === "OPEN").length,
-    [alerts],
+  const rawAlerts = isDemo ? demoAlerts : liveAlerts;
+  const alerts = useMemo(
+    () =>
+      rawAlerts.filter((item) => {
+        if (!matchesStatusFilter(item.status, statusFilter)) return false;
+        if (severity !== "ALL" && item.severity !== severity) return false;
+        if (houseFilter && item.houseId !== houseFilter) return false;
+        return true;
+      }),
+    [rawAlerts, statusFilter, severity, houseFilter],
   );
 
-  const handleAcknowledge = async (alert: Alert) => {
-    if (isDemo) {
-      return;
-    }
-    setAcknowledging(alert.id);
+  const stats = useMemo(() => {
+    const open = rawAlerts.filter((a) => a.status === "OPEN").length;
+    const inProgress = rawAlerts.filter((a) => a.status === "IN_PROGRESS").length;
+    const critical = rawAlerts.filter(
+      (a) => a.severity === "CRITICAL" && a.status !== "RESOLVED" && a.status !== "DISMISSED",
+    ).length;
+    return { open, inProgress, critical };
+  }, [rawAlerts]);
+
+  const handleTransition = async (alert: Alert, nextStatus: AlertStatus | "ACK") => {
+    setBusyId(alert.id);
+    setError(null);
     try {
-      const updated = await acknowledgeAlert(alert.id);
-      setLiveAlerts((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      if (isDemo) {
+        const target: AlertStatus = nextStatus === "ACK" ? "ACKNOWLEDGED" : nextStatus;
+        mutateDemoAlertStatus(alert.id, target);
+        return;
+      }
+      const updated =
+        nextStatus === "ACK"
+          ? await acknowledgeAlert(alert.id)
+          : await updateAlertStatus(alert.id, nextStatus);
+      setLiveAlerts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không xác nhận được cảnh báo");
+      setError(err instanceof Error ? err.message : "Không cập nhật được trạng thái cảnh báo");
     } finally {
-      setAcknowledging(null);
+      setBusyId(null);
     }
   };
 
   const houseLabel = (houseId?: string) => {
-    if (!houseId) {
-      return "Toàn trại";
-    }
+    if (!houseId) return "Toàn trại";
     const code = houseCodes[houseId];
     return code ? `Chuồng ${code}` : `Chuồng ${houseId.slice(0, 6)}`;
   };
@@ -156,9 +199,9 @@ export function AlertsPage() {
             Cảnh báo
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isDemo
-              ? "Đang xem dữ liệu mẫu — không kết nối backend."
-              : `Ưu tiên xử lý cảnh báo mới nhất. ${openCount} cảnh báo đang mở trong danh sách này.`}
+            {stats.open} mới mở · {stats.inProgress} đang xử lý
+            {stats.critical > 0 ? ` · ${stats.critical} mức nguy hiểm` : ""}
+            {isDemo ? " (dữ liệu mẫu tương tác trực tiếp)" : ""}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
@@ -167,29 +210,48 @@ export function AlertsPage() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3">
+      <Card className="flex flex-wrap items-center gap-2 p-3">
         <SlidingTabs
           role="group"
-          ariaLabel="Lọc theo trạng thái"
-          value={status}
-          onChange={setStatus}
+          ariaLabel="Lọc theo trạng thái xử lý"
+          value={statusFilter}
+          onChange={setStatusFilter}
           items={STATUS_FILTERS}
         />
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="sr-only">Mức độ</span>
-          <select
-            value={severity}
-            onChange={(event) => setSeverity(event.target.value as AlertSeverity | "ALL")}
-            className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
-          >
-            {SEVERITY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="sr-only">Lọc theo chuồng</span>
+            <select
+              aria-label="Lọc cảnh báo theo chuồng"
+              value={houseFilter}
+              onChange={(e) => setHouseFilter(e.target.value)}
+              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+            >
+              <option value="">Mọi chuồng</option>
+              {Object.entries(houseCodes).map(([id, code]) => (
+                <option key={id} value={id}>
+                  Chuồng {code}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="sr-only">Mức độ</span>
+            <select
+              aria-label="Lọc cảnh báo theo mức độ"
+              value={severity}
+              onChange={(event) => setSeverity(event.target.value as AlertSeverity | "ALL")}
+              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+            >
+              {SEVERITY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </Card>
 
       {error ? (
         <div
@@ -209,85 +271,122 @@ export function AlertsPage() {
           Đang tải cảnh báo…
         </div>
       ) : alerts.length === 0 ? (
-        <div className="rounded-md border border-border bg-card p-8 text-center">
+        <Card className="p-8 text-center">
           <BellRing className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
           <p className="mt-3 text-sm font-semibold text-foreground">
-            {status === "OPEN" ? "Không có cảnh báo đang mở" : "Chưa có cảnh báo nào"}
+            Không có cảnh báo trong nhóm này
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {status === "OPEN"
-              ? "Hệ thống sẽ tạo cảnh báo khi nhiệt độ vượt ngưỡng hoặc thiết bị mất kết nối."
-              : "Thử đổi bộ lọc trạng thái hoặc mức độ để xem các cảnh báo cũ."}
+            Hệ thống sẽ tạo cảnh báo khi cảm biến vượt ngưỡng cấu hình hoặc thiết bị mất kết nối.
           </p>
-        </div>
+        </Card>
       ) : (
-        <ul
-          key={`alerts-${status}-${severity}`}
-          className="cine-stagger divide-y divide-border overflow-hidden rounded-md border border-border bg-card"
-        >
-          {alerts.map((alert) => (
-            <li
-              key={alert.id}
-              className="flex flex-col gap-2 p-4 transition-colors duration-150 hover:bg-secondary/30 sm:flex-row sm:items-start"
-            >
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span
-                  className={cn(
-                    "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-                    alert.severity === "CRITICAL"
-                      ? "bg-critical/15 text-critical"
-                      : alert.severity === "WARNING"
-                        ? "bg-attention/15 text-attention"
-                        : "bg-muted text-muted-foreground",
-                  )}
-                  aria-hidden
+        <Card className="overflow-hidden">
+          <ul
+            key={`alerts-${statusFilter}-${severity}-${houseFilter}`}
+            className="cine-stagger divide-y divide-border/70"
+          >
+            {alerts.map((alert) => {
+              const busy = busyId === alert.id;
+              return (
+                <li
+                  key={alert.id}
+                  className="flex flex-col gap-3 p-4 transition-colors duration-150 hover:bg-secondary/30 lg:flex-row lg:items-start"
                 >
-                  <AlertTriangle className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{alert.title}</span>
-                    <StatusBadge tone={alertSeverityTone(alert.severity)}>
-                      {ALERT_SEVERITY_LABELS[alert.severity]}
-                    </StatusBadge>
-                    <StatusBadge tone={alertStatusTone(alert.status)}>
-                      {ALERT_STATUS_LABELS[alert.status]}
-                    </StatusBadge>
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                        alert.severity === "CRITICAL"
+                          ? "bg-critical/15 text-critical"
+                          : alert.severity === "WARNING"
+                            ? "bg-attention/15 text-attention"
+                            : "bg-muted text-muted-foreground",
+                      )}
+                      aria-hidden
+                    >
+                      <AlertTriangle className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{alert.title}</span>
+                        <StatusBadge tone={alertSeverityTone(alert.severity)}>
+                          {ALERT_SEVERITY_LABELS[alert.severity]}
+                        </StatusBadge>
+                        <StatusBadge tone={alertStatusTone(alert.status)}>
+                          {ALERT_STATUS_LABELS[alert.status]}
+                        </StatusBadge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {alert.description ?? "Không có mô tả chi tiết."}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {houseLabel(alert.houseId)} · {ALERT_TYPE_LABELS[alert.alertType]} ·{" "}
+                        {formatRelative(alert.createdAt)}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {alert.description ?? "Không có mô tả."}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {houseLabel(alert.houseId)} · {ALERT_TYPE_LABELS[alert.alertType]} ·{" "}
-                    {formatRelative(alert.createdAt)}
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2 sm:pl-2">
-                {alert.houseId ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate(`/houses/${alert.houseId}`)}
-                  >
-                    Xem chuồng
-                  </Button>
-                ) : null}
-                {alert.status === "OPEN" && !isDemo ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={acknowledging === alert.id}
-                    onClick={() => void handleAcknowledge(alert)}
-                  >
-                    <Check className="h-4 w-4" aria-hidden />
-                    Xác nhận
-                  </Button>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+                  <div className="flex flex-wrap items-center gap-1.5 lg:pl-2">
+                    {alert.houseId ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/houses/${alert.houseId}`)}
+                      >
+                        Xem chuồng
+                      </Button>
+                    ) : null}
+                    {alert.status === "OPEN" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void handleTransition(alert, "ACK")}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                        Xác nhận
+                      </Button>
+                    ) : null}
+                    {alert.status === "OPEN" || alert.status === "ACKNOWLEDGED" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void handleTransition(alert, "IN_PROGRESS")}
+                      >
+                        <Play className="h-3.5 w-3.5" aria-hidden />
+                        Nhận xử lý
+                      </Button>
+                    ) : null}
+                    {alert.status === "OPEN" ||
+                    alert.status === "ACKNOWLEDGED" ||
+                    alert.status === "IN_PROGRESS" ? (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleTransition(alert, "RESOLVED")}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                          Hoàn tất
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleTransition(alert, "DISMISSED")}
+                        >
+                          <XCircle className="h-3.5 w-3.5" aria-hidden />
+                          Bỏ qua
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       )}
     </div>
   );

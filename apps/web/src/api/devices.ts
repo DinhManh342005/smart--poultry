@@ -1,5 +1,16 @@
 import { api } from "./client";
-import type { Device, DeviceStatus, PageResponse } from "./types";
+import type {
+  CommandCreatedResponse,
+  CreateDeviceCommandInput,
+  Device,
+  DeviceCommandDetail,
+  DeviceStatus,
+  LatestHouseSensors,
+  PageResponse,
+  SensorMetric,
+  SensorReading,
+  UpdateDeviceInput,
+} from "./types";
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
@@ -108,6 +119,39 @@ const DEMO_DEVICE_SEEDS: DemoDeviceSeed[] = [
     firmwareVersion: "0.9.8",
     lastSeenAt: minutesAgo(95),
   },
+  {
+    minutes: 4,
+    houseId: "h-a",
+    deviceCode: "FAN-A-01",
+    deviceType: "ACTUATOR_FAN",
+    protocol: "MODBUS",
+    status: "ONLINE",
+    firmwareVersion: "1.2.0",
+    lastSeenAt: minutesAgo(4),
+    configuration: { speedPercent: 55, power: "ON" },
+  },
+  {
+    minutes: 5,
+    houseId: "h-a",
+    deviceCode: "HEATER-A-01",
+    deviceType: "ACTUATOR_HEATER",
+    protocol: "HTTP",
+    status: "ONLINE",
+    firmwareVersion: "1.0.5",
+    lastSeenAt: minutesAgo(5),
+    configuration: { targetC: 30, power: "ON" },
+  },
+  {
+    minutes: 7,
+    houseId: "h-a",
+    deviceCode: "LIGHT-A-01",
+    deviceType: "ACTUATOR_LIGHT",
+    protocol: "MQTT",
+    status: "ONLINE",
+    firmwareVersion: "1.0.2",
+    lastSeenAt: minutesAgo(7),
+    configuration: { power: "OFF" },
+  },
 ];
 
 export const DEMO_DEVICES: Device[] = DEMO_DEVICE_SEEDS.map((entry, index) => demo(entry, index));
@@ -137,6 +181,62 @@ export function filterDevices(
 export async function fetchDevices(): Promise<Device[]> {
   const page = await api.get<PageResponse<Device>>("/devices?page=0&size=100");
   return page.content;
+}
+
+export function updateDevice(deviceId: string, input: UpdateDeviceInput): Promise<Device> {
+  return api.patch<Device>(`/devices/${deviceId}`, input);
+}
+
+export function isActuator(device: Pick<Device, "deviceType">): boolean {
+  return device.deviceType.startsWith("ACTUATOR_");
+}
+
+export function fetchLatestHouseSensors(houseId: string): Promise<LatestHouseSensors> {
+  return api.get<LatestHouseSensors>(`/houses/${houseId}/sensors/latest`);
+}
+
+export function buildSensorHistoryPath(
+  houseId: string,
+  query: { metric?: SensorMetric; from?: string; to?: string; page?: number; size?: number } = {},
+): string {
+  const params = new URLSearchParams();
+  if (query.metric) params.set("metric", query.metric);
+  if (query.from) params.set("from", query.from);
+  if (query.to) params.set("to", query.to);
+  params.set("page", String(query.page ?? 0));
+  params.set("size", String(query.size ?? 50));
+  return `/houses/${houseId}/sensors/history?${params.toString()}`;
+}
+
+export function fetchHouseSensorHistory(
+  houseId: string,
+  query: { metric?: SensorMetric; from?: string; to?: string; page?: number; size?: number } = {},
+): Promise<PageResponse<SensorReading>> {
+  return api.get<PageResponse<SensorReading>>(buildSensorHistoryPath(houseId, query));
+}
+
+/** Gửi lệnh tới thiết bị chấp hành. AUTOMATIC bị chặn ở client theo DEC-015. */
+export function sendDeviceCommand(
+  deviceId: string,
+  input: CreateDeviceCommandInput | (Omit<CreateDeviceCommandInput, "sourceMode"> & { sourceMode: string }),
+): Promise<CommandCreatedResponse> {
+  if (input.sourceMode !== "MANUAL" && input.sourceMode !== "AI_ASSISTED") {
+    return Promise.reject(
+      new Error("Lệnh nguồn Tự động (AUTOMATIC) bị khoá theo DEC-015; chỉ MANUAL hoặc AI_ASSISTED."),
+    );
+  }
+  return api.post<CommandCreatedResponse>(`/devices/${deviceId}/commands`, input);
+}
+
+export async function fetchDeviceCommands(
+  deviceId: string,
+  page = 0,
+  size = 20,
+): Promise<DeviceCommandDetail[]> {
+  const res = await api.get<PageResponse<DeviceCommandDetail>>(
+    `/devices/${deviceId}/commands?page=${page}&size=${size}`,
+  );
+  return res.content;
 }
 
 export async function registerDevice(input: {

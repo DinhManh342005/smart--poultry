@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Bird, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { BarChart3, Bird, Download, RefreshCw, SlidersHorizontal } from "lucide-react";
 import {
+  buildCsvContent,
   DEMO_CONTROL_HISTORY,
   DEMO_ENVIRONMENT,
   DEMO_FLOCK_REPORT,
@@ -10,7 +11,9 @@ import {
   fetchEnvironmentReport,
   fetchFlockReport,
   fetchHouses,
+  triggerCsvDownload,
 } from "../api/reports";
+import { survivalRatePercent } from "../api/flocks";
 import { DEMO_DEVICES, DEMO_HOUSE_NAMES, fetchDevices } from "../api/devices";
 import {
   COMMAND_SOURCE_LABELS,
@@ -232,23 +235,83 @@ export function ReportsPage() {
 
   const shownEnvironment = isDemo ? demoEnvironment : environment;
 
+  const handleExportCsv = () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (tab === "environment" && shownEnvironment) {
+      const csv = buildCsvContent(
+        ["Chuồng", "Chỉ số", "Đơn vị", "Mới nhất", "Trung bình", "Thấp nhất", "Cao nhất", "Số mẫu"],
+        shownEnvironment.metrics.map((m) => [
+          shownEnvironment.house.code,
+          METRIC_LABELS[m.metric] ?? m.metric,
+          m.unit ?? METRIC_UNITS[m.metric],
+          m.latestValue ?? "",
+          m.avgValue ?? "",
+          m.minValue ?? "",
+          m.maxValue ?? "",
+          m.sampleCount,
+        ]),
+      );
+      triggerCsvDownload(`smart-poultry-moi-truong-${stamp}.csv`, csv);
+      return;
+    }
+    if (tab === "flock") {
+      const csv = buildCsvContent(
+        ["Mã đàn", "Giống", "Tuổi (ngày)", "Giai đoạn", "Số con hiện tại", "Số con ban đầu", "Tỷ lệ sống (%)"],
+        flockOptions.map((f) => {
+          const rate = survivalRatePercent(f);
+          return [
+            f.code,
+            f.breedType ?? "",
+            f.ageInDays,
+            STAGE_LABELS[f.developmentStage],
+            f.currentCount,
+            f.initialCount,
+            rate !== null ? rate.toFixed(1) : "",
+          ];
+        }),
+      );
+      triggerCsvDownload(`smart-poultry-hieu-suat-dan-${stamp}.csv`, csv);
+      return;
+    }
+    if (tab === "control" && controlHistory) {
+      const csv = buildCsvContent(
+        ["Thời điểm", "Thiết bị", "Loại lệnh", "Tham số", "Nguồn lệnh", "Trạng thái"],
+        controlHistory.commands.content.map((cmd) => [
+          cmd.issuedAt ?? "",
+          deviceNames[cmd.deviceId] ?? cmd.deviceId,
+          COMMAND_TYPE_LABELS[cmd.commandType],
+          stateSummary(cmd.desiredState),
+          COMMAND_SOURCE_LABELS[cmd.sourceMode],
+          COMMAND_STATUS_LABELS[cmd.status],
+        ]),
+      );
+      triggerCsvDownload(`smart-poultry-lich-su-dieu-khien-${stamp}.csv`, csv);
+    }
+  };
+
   return (
     <div className="cine-page space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
-            Báo cáo
+            Thống kê & Báo cáo
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
-              ? "Đang xem dữ liệu mẫu — không kết nối backend."
-              : "Tổng hợp môi trường chuồng và hiệu suất đàn theo khoảng thời gian đã chọn."}
+              ? "Đang xem dữ liệu mẫu — hỗ trợ so sánh hiệu suất đa đàn và xuất báo cáo CSV."
+              : "Tổng hợp môi trường chuồng, so sánh hiệu suất đàn và xuất báo cáo CSV."}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
-          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden />
-          Làm mới
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={loading}>
+            <Download className="h-4 w-4" aria-hidden />
+            Xuất CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden />
+            Làm mới
+          </Button>
+        </div>
       </div>
 
       <SlidingTabs
@@ -652,6 +715,62 @@ export function ReportsPage() {
               <p className="text-xs text-muted-foreground">
                 Nguồn: /reports/flocks · tổng hợp từ nhật ký đàn, thức ăn, nước uống và sự kiện.
               </p>
+
+              {flockOptions.length > 1 ? (
+                <div className="overflow-x-auto rounded-md border border-border bg-card">
+                  <div className="border-b border-border px-4 py-2.5 text-xs font-semibold text-foreground">
+                    So sánh nhanh giữa các đàn ({flockOptions.length} đàn)
+                  </div>
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2.5">Mã đàn</th>
+                        <th className="px-4 py-2.5">Giống</th>
+                        <th className="px-4 py-2.5">Tuổi & Giai đoạn</th>
+                        <th className="px-4 py-2.5">Số con hiện tại</th>
+                        <th className="px-4 py-2.5">Tỷ lệ sống</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {flockOptions.map((item) => {
+                        const surv = survivalRatePercent(item);
+                        return (
+                          <tr
+                            key={item.id}
+                            className={cn(
+                              "transition-colors hover:bg-secondary/40",
+                              item.id === flockId && "bg-primary/8",
+                            )}
+                          >
+                            <td className="px-4 py-2.5 font-mono text-xs font-semibold text-primary-text">
+                              <button
+                                type="button"
+                                onClick={() => setFlockId(item.id)}
+                                className="hover:underline"
+                              >
+                                {item.code}
+                              </button>
+                            </td>
+                            <td className="px-4 py-2.5 text-muted-foreground">
+                              {item.breedType ?? "—"}
+                            </td>
+                            <td className="px-4 py-2.5 tabular">
+                              {item.ageInDays} ngày · {STAGE_LABELS[item.developmentStage]}
+                            </td>
+                            <td className="px-4 py-2.5 tabular">
+                              {formatNumber(item.currentCount, undefined, 0)} /{" "}
+                              {formatNumber(item.initialCount, undefined, 0)}
+                            </td>
+                            <td className="px-4 py-2.5 font-semibold tabular">
+                              {surv !== null ? formatNumber(surv, "%", 1) : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

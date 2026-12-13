@@ -10,11 +10,11 @@ import { captureBrandLogoRect, type LogoMorphSnapshot } from "./lib/logoMorph";
 import { isMotionReduced } from "./lib/motion";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
-import { DevicesPage } from "./pages/DevicesPage";
 import { FarmsPage } from "./pages/FarmsPage";
 import { FlockDetailPage } from "./pages/FlockDetailPage";
 import { FlocksPage } from "./pages/FlocksPage";
 import { HouseDetailPage } from "./pages/HouseDetailPage";
+import { IotMonitoringPage } from "./pages/IotMonitoringPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ReportsPage } from "./pages/ReportsPage";
 
@@ -58,7 +58,7 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
   }
 
   if (first === "iot" || first === "devices") {
-    return <DevicesPage />;
+    return <IotMonitoringPage />;
   }
 
   if (first === "alerts") {

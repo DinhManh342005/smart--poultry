@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAuthToken } from "./client";
 import {
   acceptRecommendation,
+  createControlPolicy,
+  updateControlPolicy,
   fetchControlMode,
   fetchControlPolicies,
   fetchHouseRecommendations,
@@ -47,6 +49,8 @@ describe("control api", () => {
     await fetchHouseRecommendations("h-a", 20);
     await acceptRecommendation("rec-1", "Duyệt theo dõi");
     await rejectRecommendation("rec-2", "Đang mở cửa");
+    await createControlPolicy("h-a", { name: "P1", config: {}, safetyBounds: {}, active: true });
+    await updateControlPolicy("h-a", "p1", { name: "P1", config: {}, safetyBounds: {} });
 
     expect(calls).toEqual([
       "GET /api/v1/houses/h-a/control-mode",
@@ -55,6 +59,8 @@ describe("control api", () => {
       "GET /api/v1/houses/h-a/recommendations?limit=20",
       "POST /api/v1/recommendations/rec-1/accept",
       "POST /api/v1/recommendations/rec-2/reject",
+      "POST /api/v1/houses/h-a/control-policies",
+      "PUT /api/v1/houses/h-a/control-policies/p1",
     ]);
   });
 

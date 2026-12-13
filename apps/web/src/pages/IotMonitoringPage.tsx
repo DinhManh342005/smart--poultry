@@ -1,0 +1,355 @@
+import { useEffect, useMemo, useState } from "react";
+import { Activity, Gauge, RefreshCw, Wifi } from "lucide-react";
+import {
+  buildDemoHouseDetail,
+  DEMO_HOUSES,
+  fetchHouses,
+  fetchHouseThresholds,
+} from "../api/farms";
+import { fetchLatestHouseSensors } from "../api/devices";
+import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
+import { METRIC_LABELS, METRIC_UNITS, QUALITY_LABELS } from "../api/labels";
+import type {
+  EnvironmentMetricSummary,
+  House,
+  HouseThreshold,
+  SensorReading,
+} from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { qualityTone } from "../components/badges";
+import { Sparkline } from "../components/Sparkline";
+import { SlidingTabs } from "../components/SlidingTabs";
+import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Spinner } from "../components/ui/spinner";
+import { formatNumber, formatRelative } from "../lib/format";
+import { cn } from "../lib/utils";
+import { DevicesPage } from "./DevicesPage";
+
+type Level = "normal" | "attention" | "critical" | "unknown";
+
+const LEVEL_LABEL: Record<Level, string> = {
+  normal: "Bình thường",
+  attention: "Chú ý",
+  critical: "Nguy hiểm",
+  unknown: "Chưa có ngưỡng",
+};
+
+const LEVEL_TONE: Record<Level, BadgeTone> = {
+  normal: "normal",
+  attention: "attention",
+  critical: "critical",
+  unknown: "secondary",
+};
+
+function num(raw?: string): number | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function classifyReading(value: number, threshold?: HouseThreshold): Level {
+  if (!threshold) return "unknown";
+  const minN = num(threshold.minNormal);
+  const maxN = num(threshold.maxNormal);
+  const minA = num(threshold.minAttention);
+  const maxA = num(threshold.maxAttention);
+  const inRange = (lo: number | null, hi: number | null) =>
+    (lo === null || value >= lo) && (hi === null || value <= hi);
+  if (inRange(minN, maxN)) return "normal";
+  if (inRange(minA, maxA)) return "attention";
+  return "critical";
+}
+
+/** Thước đo ngang: vùng nguy hiểm / chú ý / bình thường + vạch giá trị hiện tại. */
+function ThresholdBar({
+  value,
+  threshold,
+}: {
+  value: number;
+  threshold: HouseThreshold | undefined;
+}) {
+  if (!threshold) return null;
+  const lo = num(threshold.minCritical) ?? num(threshold.minAttention) ?? num(threshold.minNormal);
+  const hi = num(threshold.maxCritical) ?? num(threshold.maxAttention) ?? num(threshold.maxNormal);
+  if (lo === null || hi === null || hi <= lo) return null;
+  const span = hi - lo;
+  const pct = (v: number | null, fallback: number) =>
+    v === null ? fallback : Math.min(100, Math.max(0, ((v - lo) / span) * 100));
+  const aStart = pct(num(threshold.minAttention), 0);
+  const aEnd = pct(num(threshold.maxAttention), 100);
+  const nStart = pct(num(threshold.minNormal), aStart);
+  const nEnd = pct(num(threshold.maxNormal), aEnd);
+  const marker = pct(value, 50);
+
+  return (
+    <div className="mt-3">
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-critical/25">
+        <div
+          className="absolute inset-y-0 bg-attention/45"
+          style={{ left: `${aStart}%`, width: `${Math.max(0, aEnd - aStart)}%` }}
+        />
+        <div
+          className="absolute inset-y-0 bg-normal/60"
+          style={{ left: `${nStart}%`, width: `${Math.max(0, nEnd - nStart)}%` }}
+        />
+      </div>
+      <div className="relative h-0">
+        <span
+          aria-hidden
+          className="absolute -top-3 h-4 w-1 -translate-x-1/2 rounded-full bg-foreground shadow"
+          style={{ left: `${marker}%` }}
+        />
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular">
+        <span>{formatNumber(lo)}</span>
+        <span>
+          Chuẩn {threshold.minNormal ?? "—"} – {threshold.maxNormal ?? "—"}
+        </span>
+        <span>{formatNumber(hi)}</span>
+      </div>
+    </div>
+  );
+}
+
+export function IotMonitoringPage() {
+  const { isDemo } = useAuth();
+  const [houses, setHouses] = useState<House[]>(() => (isDemo ? DEMO_HOUSES : []));
+  const [houseId, setHouseId] = useState<string>(isDemo ? (DEMO_HOUSES[0]?.id ?? "") : "");
+  const [sensors, setSensors] = useState<SensorReading[]>([]);
+  const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
+  const [trends, setTrends] = useState<EnvironmentMetricSummary[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetchHouses({ page: 0, size: 100 })
+      .then((list) => {
+        if (cancelled) return;
+        setHouses(list);
+        setHouseId((current) => current || list[0]?.id || "");
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Không tải được chuồng");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
+  const queryKey = `${houseId}|${reloadKey}`;
+  const loading = !isDemo && Boolean(houseId) && loadedKey !== queryKey;
+
+  useEffect(() => {
+    if (isDemo || !houseId) return;
+    let cancelled = false;
+    Promise.all([
+      fetchLatestHouseSensors(houseId),
+      fetchHouseThresholds(houseId).catch(() => [] as HouseThreshold[]),
+      fetchEnvironmentReport(houseId, 24).catch(() => null),
+    ])
+      .then(([latest, th, env]) => {
+        if (cancelled) return;
+        setSensors(latest.sensors);
+        setThresholds(th);
+        setTrends(env?.metrics ?? []);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Không tải được telemetry chuồng");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(queryKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, houseId, queryKey]);
+
+  const demoDetail = useMemo(
+    () => (isDemo && houseId ? buildDemoHouseDetail(houseId) : null),
+    [isDemo, houseId],
+  );
+  const shownSensors = demoDetail ? demoDetail.latest.sensors : sensors;
+  const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
+  const shownTrends = isDemo ? DEMO_ENVIRONMENT.metrics : trends;
+
+  const trendFor = (metric: SensorReading["metric"]) =>
+    shownTrends.find((item) => item.metric === metric);
+
+  const levels = shownSensors.map((sensor) => {
+    const value = Number(sensor.value);
+    const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
+    return Number.isFinite(value) ? classifyReading(value, threshold) : "unknown";
+  });
+  const worst: Level = levels.includes("critical")
+    ? "critical"
+    : levels.includes("attention")
+      ? "attention"
+      : levels.includes("normal")
+        ? "normal"
+        : "unknown";
+  const latestAt = shownSensors
+    .map((s) => s.measuredAt)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .at(-1);
+
+  return (
+    <div className="cine-page space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            Giám sát IoT
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isDemo
+              ? "Đang xem dữ liệu mẫu (mô phỏng) — telemetry giả lập từ cảm biến chuồng."
+              : "Telemetry mới nhất theo chuồng, đối chiếu ngưỡng cảnh báo và tình trạng thiết bị."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {houses.length > 0 && houses.length <= 6 ? (
+            <SlidingTabs
+              role="group"
+              ariaLabel="Chọn chuồng giám sát"
+              size="sm"
+              value={houseId}
+              onChange={setHouseId}
+              items={houses.map((house) => ({ value: house.id, label: `Chuồng ${house.code}` }))}
+            />
+          ) : houses.length > 6 ? (
+            <select
+              aria-label="Chọn chuồng giám sát"
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              value={houseId}
+              onChange={(e) => setHouseId(e.target.value)}
+            >
+              {houses.map((house) => (
+                <option key={house.id} value={house.id}>
+                  {house.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {!isDemo ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading || !houseId}
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
+              <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden />
+              Làm mới
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {!houseId && !isDemo ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          Chưa có chuồng nào. Hãy tạo chuồng ở mục Trang trại & Chuồng trước.
+        </Card>
+      ) : loading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Đang đọc telemetry…
+        </div>
+      ) : (
+        <section className="space-y-3" aria-label="Telemetry mới nhất">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="size-4 text-primary-text" aria-hidden />
+              <h2 className="text-base font-semibold text-foreground">Cảm biến mới nhất</h2>
+              <StatusBadge tone={LEVEL_TONE[worst]}>Tổng thể: {LEVEL_LABEL[worst]}</StatusBadge>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Wifi className="size-3.5" aria-hidden />
+              {latestAt ? `Cập nhật ${formatRelative(latestAt)}` : "Chưa nhận dữ liệu"}
+            </span>
+          </div>
+
+          {shownSensors.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              Chuồng này chưa có dữ liệu cảm biến. Kiểm tra gateway và thiết bị IoT đã gửi
+              telemetry.
+            </Card>
+          ) : (
+            <div className="cine-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {shownSensors.map((sensor, index) => {
+                const value = Number(sensor.value);
+                const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
+                const level = levels[index] ?? "unknown";
+                const trend = trendFor(sensor.metric);
+                return (
+                  <Card key={sensor.id} className="cine-interactive p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <Gauge className="size-3.5" aria-hidden />
+                        {METRIC_LABELS[sensor.metric]}
+                      </span>
+                      <StatusBadge tone={LEVEL_TONE[level]}>{LEVEL_LABEL[level]}</StatusBadge>
+                    </div>
+                    <div className="mt-2 flex items-end justify-between gap-2">
+                      <div
+                        className={cn(
+                          "font-mono text-3xl font-bold tabular",
+                          level === "critical"
+                            ? "text-critical"
+                            : level === "attention"
+                              ? "text-attention"
+                              : level === "normal"
+                                ? "text-normal"
+                                : "text-foreground",
+                        )}
+                      >
+                        {Number.isFinite(value) ? formatNumber(value) : "—"}
+                        <span className="ml-1 text-sm font-medium text-muted-foreground">
+                          {sensor.unit ?? METRIC_UNITS[sensor.metric]}
+                        </span>
+                      </div>
+                      {trend ? (
+                        <Sparkline
+                          series={trend.series}
+                          label={`Xu hướng 24 giờ ${METRIC_LABELS[sensor.metric]}`}
+                        />
+                      ) : null}
+                    </div>
+                    {Number.isFinite(value) ? (
+                      <ThresholdBar value={value} threshold={threshold} />
+                    ) : null}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{sensor.deviceCode ?? "—"}</span>
+                      {sensor.qualityStatus ? (
+                        <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                          {QUALITY_LABELS[sensor.qualityStatus]}
+                        </StatusBadge>
+                      ) : null}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      <DevicesPage embedded />
+    </div>
+  );
+}

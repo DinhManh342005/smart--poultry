@@ -215,3 +215,39 @@ export function fetchControlHistory(houseId?: string): Promise<ControlHistoryRep
   }
   return api.get<ControlHistoryReport>(`/reports/control-history?${params.toString()}`);
 }
+
+function escapeCsvCell(cell: string | number | null | undefined): string {
+  if (cell === null || cell === undefined) {
+    return "";
+  }
+  const text = String(cell);
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+/** Tạo nội dung CSV chuẩn UTF-8 BOM để Excel hiển thị đúng dấu tiếng Việt. */
+export function buildCsvContent(
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+): string {
+  const lines = [headers.map(escapeCsvCell).join(",")];
+  for (const row of rows) {
+    lines.push(row.map(escapeCsvCell).join(","));
+  }
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+export function triggerCsvDownload(filename: string, csvContent: string): void {
+  if (typeof document === "undefined") return;
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
