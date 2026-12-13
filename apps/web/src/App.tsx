@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AiInsightsPage } from "./pages/AiInsightsPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { CareAndKnowledgePage } from "./pages/CareAndKnowledgePage";
 import { ControlPage } from "./pages/ControlPage";
 import { Layout } from "./components/Layout";
 import { SceneTransitionOverlay } from "./components/SceneTransitionOverlay";
@@ -49,7 +50,7 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
   }
 
   if (first === "care") {
-    return <FlocksPage />;
+    return <CareAndKnowledgePage />;
   }
 
   if (first === "control") {
