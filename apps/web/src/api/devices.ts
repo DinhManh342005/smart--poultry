@@ -218,11 +218,15 @@ export function fetchHouseSensorHistory(
 /** Gửi lệnh tới thiết bị chấp hành. AUTOMATIC bị chặn ở client theo DEC-015. */
 export function sendDeviceCommand(
   deviceId: string,
-  input: CreateDeviceCommandInput | (Omit<CreateDeviceCommandInput, "sourceMode"> & { sourceMode: string }),
+  input:
+    | CreateDeviceCommandInput
+    | (Omit<CreateDeviceCommandInput, "sourceMode"> & { sourceMode: string }),
 ): Promise<CommandCreatedResponse> {
   if (input.sourceMode !== "MANUAL" && input.sourceMode !== "AI_ASSISTED") {
     return Promise.reject(
-      new Error("Lệnh nguồn Tự động (AUTOMATIC) bị khoá theo DEC-015; chỉ MANUAL hoặc AI_ASSISTED."),
+      new Error(
+        "Lệnh nguồn Tự động (AUTOMATIC) bị khoá theo DEC-015; chỉ MANUAL hoặc AI_ASSISTED.",
+      ),
     );
   }
   return api.post<CommandCreatedResponse>(`/devices/${deviceId}/commands`, input);

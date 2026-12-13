@@ -51,12 +51,7 @@ import { Spinner } from "../components/ui/spinner";
 import { formatNumber } from "../lib/format";
 import { cn } from "../lib/utils";
 
-const THRESHOLD_METRICS: ThresholdMetric[] = [
-  "TEMPERATURE",
-  "HUMIDITY",
-  "NH3",
-  "LIGHT_INTENSITY",
-];
+const THRESHOLD_METRICS: ThresholdMetric[] = ["TEMPERATURE", "HUMIDITY", "NH3", "LIGHT_INTENSITY"];
 
 const HOUSE_STATUS_OPTIONS: HouseStatus[] = ["ACTIVE", "EMPTY", "MAINTENANCE", "INACTIVE"];
 const FARM_STATUS_OPTIONS: FarmStatus[] = ["ACTIVE", "INACTIVE", "ARCHIVED"];
@@ -99,9 +94,9 @@ const DEFAULT_THRESHOLDS: Record<ThresholdMetric, Omit<ThresholdDraftRow, "metri
     unit: "ppm",
     minNormal: "0",
     maxNormal: "15",
-    minAttention: "15",
+    minAttention: "0",
     maxAttention: "25",
-    minCritical: "25",
+    minCritical: "0",
     maxCritical: "35",
   },
   LIGHT_INTENSITY: {
@@ -133,6 +128,11 @@ const DEFAULT_THRESHOLDS: Record<ThresholdMetric, Omit<ThresholdDraftRow, "metri
   },
 };
 
+function toDraftStr(val: string | number | undefined, fallback: string): string {
+  if (val === undefined || val === null) return fallback;
+  return String(val);
+}
+
 function toThresholdDrafts(existing: HouseThreshold[]): ThresholdDraftRow[] {
   return THRESHOLD_METRICS.map((metric) => {
     const found = existing.find((item) => item.metric === metric);
@@ -140,18 +140,18 @@ function toThresholdDrafts(existing: HouseThreshold[]): ThresholdDraftRow[] {
     return {
       metric,
       unit: found?.unit?.trim() || METRIC_UNITS[metric] || fallback.unit,
-      minNormal: found?.minNormal ?? fallback.minNormal,
-      maxNormal: found?.maxNormal ?? fallback.maxNormal,
-      minAttention: found?.minAttention ?? fallback.minAttention,
-      maxAttention: found?.maxAttention ?? fallback.maxAttention,
-      minCritical: found?.minCritical ?? fallback.minCritical,
-      maxCritical: found?.maxCritical ?? fallback.maxCritical,
+      minNormal: toDraftStr(found?.minNormal, fallback.minNormal),
+      maxNormal: toDraftStr(found?.maxNormal, fallback.maxNormal),
+      minAttention: toDraftStr(found?.minAttention, fallback.minAttention),
+      maxAttention: toDraftStr(found?.maxAttention, fallback.maxAttention),
+      minCritical: toDraftStr(found?.minCritical, fallback.minCritical),
+      maxCritical: toDraftStr(found?.maxCritical, fallback.maxCritical),
     };
   });
 }
 
-function parseNullableNumber(raw: string): number | null {
-  const trimmed = raw.trim();
+function parseNullableNumber(raw: string | number): number | null {
+  const trimmed = String(raw).trim();
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
@@ -215,7 +215,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
     ),
   );
   const [selectedThresholdHouseId, setSelectedThresholdHouseId] = useState<string>(
-    DEMO_HOUSES[0]?.id ?? "",
+    isDemo ? (DEMO_HOUSES[0]?.id ?? "") : "",
   );
   const [thresholdDrafts, setThresholdDrafts] = useState<ThresholdDraftRow[]>(() =>
     isDemo && DEMO_HOUSES[0]
@@ -274,7 +274,9 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Không tải được dữ liệu trang trại & chuồng");
+          setError(
+            err instanceof Error ? err.message : "Không tải được dữ liệu trang trại & chuồng",
+          );
         }
       })
       .finally(() => {
@@ -421,10 +423,10 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
       code: house.code,
       name: house.name,
       capacity: String(house.capacity),
-      areaSqm: house.areaSqm ?? "",
-      lengthM: house.lengthM ?? "",
-      widthM: house.widthM ?? "",
-      heightM: house.heightM ?? "",
+      areaSqm: house.areaSqm !== undefined ? String(house.areaSqm) : "",
+      lengthM: house.lengthM !== undefined ? String(house.lengthM) : "",
+      widthM: house.widthM !== undefined ? String(house.widthM) : "",
+      heightM: house.heightM !== undefined ? String(house.heightM) : "",
       orientation: house.orientation ?? "EAST_WEST",
       status: house.status,
     });
@@ -955,7 +957,10 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                 {farms.map((farm) => {
                   const houseCount = houses.filter((h) => h.farmId === farm.id).length;
                   return (
-                    <Card key={farm.id} className="cine-interactive flex items-start justify-between gap-3 p-4">
+                    <Card
+                      key={farm.id}
+                      className="cine-interactive flex items-start justify-between gap-3 p-4"
+                    >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-primary-text">
@@ -1167,7 +1172,10 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                     Đang tải ngưỡng cảnh báo của chuồng…
                   </div>
                 ) : (
-                  <form className="space-y-4" onSubmit={(event) => void handleSaveThresholds(event)}>
+                  <form
+                    className="space-y-4"
+                    onSubmit={(event) => void handleSaveThresholds(event)}
+                  >
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="border-b border-border/70 text-left text-xs font-semibold text-muted-foreground">
@@ -1191,7 +1199,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                 <div className="flex items-center gap-1.5">
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} bình thường tối thiểu`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1203,7 +1211,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                   <span className="text-muted-foreground">–</span>
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} bình thường tối đa`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1218,7 +1226,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                 <div className="flex items-center gap-1.5">
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} chú ý tối thiểu`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1230,7 +1238,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                   <span className="text-muted-foreground">–</span>
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} chú ý tối đa`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1245,7 +1253,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                 <div className="flex items-center gap-1.5">
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} nguy hiểm tối thiểu`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1257,7 +1265,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                                   <span className="text-muted-foreground">–</span>
                                   <input
                                     type="number"
-                                    step="0.1"
+                                    step="any"
                                     disabled={!canWrite}
                                     aria-label={`${METRIC_LABELS[row.metric]} nguy hiểm tối đa`}
                                     className={cn(inputClass, "w-20 px-2 tabular")}
@@ -1280,7 +1288,11 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                         vùng an toàn.
                       </p>
                       {canWrite ? (
-                        <Button type="submit" size="sm" disabled={savingThresholds}>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={savingThresholds || !selectedThresholdHouseId}
+                        >
                           {savingThresholds ? "Đang lưu…" : "Lưu cấu hình ngưỡng"}
                         </Button>
                       ) : null}

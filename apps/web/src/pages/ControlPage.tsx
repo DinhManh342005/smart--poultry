@@ -214,9 +214,7 @@ export function ControlPage() {
         setLiveDevices(allDevices);
         setError(null);
 
-        const houseActuators = allDevices.filter(
-          (d) => d.houseId === houseId && isActuator(d),
-        );
+        const houseActuators = allDevices.filter((d) => d.houseId === houseId && isActuator(d));
         const cmdLists = await Promise.all(
           houseActuators.slice(0, 5).map((d) => fetchDeviceCommands(d.id, 0, 5).catch(() => [])),
         );
@@ -588,8 +586,8 @@ export function ControlPage() {
             Điều khiển thiết bị
           </h1>
           <p className="text-sm text-muted-foreground">
-            Quản lý chế độ vận hành, gửi lệnh thủ công tới quạt/đèn sưởi, duyệt đề xuất AI hỗ trợ
-            và thiết lập giới hạn an toàn cứng.
+            Quản lý chế độ vận hành, gửi lệnh thủ công tới quạt/đèn sưởi, duyệt đề xuất AI hỗ trợ và
+            thiết lập giới hạn an toàn cứng.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -816,7 +814,10 @@ export function ControlPage() {
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
 
                   return (
-                    <Card key={actuator.id} className="cine-interactive flex flex-col justify-between gap-3 p-4">
+                    <Card
+                      key={actuator.id}
+                      className="cine-interactive flex flex-col justify-between gap-3 p-4"
+                    >
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-sm font-bold text-foreground">

@@ -14,11 +14,7 @@ import {
 } from "lucide-react";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
 import { fetchHouses } from "../api/farms";
-import {
-  ANALYSIS_STATUS_LABELS,
-  ANALYSIS_TASK_LABELS,
-  MEDIA_SOURCE_LABELS,
-} from "../api/labels";
+import { ANALYSIS_STATUS_LABELS, ANALYSIS_TASK_LABELS, MEDIA_SOURCE_LABELS } from "../api/labels";
 import {
   createMediaAnalysisJob,
   DEMO_ANALYSIS_JOBS,
@@ -149,8 +145,7 @@ export function CameraVisionPage() {
         const first = mediaPage.content[0];
         if (first) {
           setSelectedMediaId((prev) => {
-            const target =
-              mediaPage.content.find((item) => item.id === prev) ?? first;
+            const target = mediaPage.content.find((item) => item.id === prev) ?? first;
             ensureLivePreview(target);
             return target.id;
           });
@@ -183,8 +178,7 @@ export function CameraVisionPage() {
     return houses.find((h) => h.id === id)?.name ?? id;
   };
 
-  const selectedMedia =
-    mediaFiles.find((m) => m.id === selectedMediaId) ?? mediaFiles[0] ?? null;
+  const selectedMedia = mediaFiles.find((m) => m.id === selectedMediaId) ?? mediaFiles[0] ?? null;
   const activeJob = selectedMedia ? (jobsByMedia[selectedMedia.id] ?? null) : null;
   const activePayload = selectedMedia ? (payloadsByMedia[selectedMedia.id] ?? null) : null;
   const parsed = useMemo(() => parseVisionResult(activePayload), [activePayload]);
@@ -444,7 +438,9 @@ export function CameraVisionPage() {
             </select>
           </label>
           <label className="text-xs font-semibold text-muted-foreground">
-            <span className="mb-1 block">Ngưỡng tự tin ({Math.round(confidenceThreshold * 100)}%)</span>
+            <span className="mb-1 block">
+              Ngưỡng tự tin ({Math.round(confidenceThreshold * 100)}%)
+            </span>
             <select
               className={inputClass}
               value={String(confidenceThreshold)}
@@ -485,8 +481,7 @@ export function CameraVisionPage() {
                 : "border-border bg-background/70 text-muted-foreground",
             )}
           >
-            <Layers className="size-3.5" aria-hidden />
-            3 vùng Trái/Giữa/Phải
+            <Layers className="size-3.5" aria-hidden />3 vùng Trái/Giữa/Phải
           </button>
           <button
             type="button"
@@ -520,11 +515,7 @@ export function CameraVisionPage() {
             Bấm <strong>Tải ảnh / video lên</strong> để gửi tệp media qua Backend sang FastAPI AI
             Service nhận diện YOLO.
           </p>
-          <Button
-            size="sm"
-            className="mt-4"
-            onClick={() => fileInputRef.current?.click()}
-          >
+          <Button size="sm" className="mt-4" onClick={() => fileInputRef.current?.click()}>
             <Upload className="size-4" aria-hidden />
             Tải ảnh đầu tiên
           </Button>
@@ -546,9 +537,7 @@ export function CameraVisionPage() {
                     </StatusBadge>
                   ) : null}
                   {selectedMedia?.houseId ? (
-                    <StatusBadge tone="default">
-                      {houseLabel(selectedMedia.houseId)}
-                    </StatusBadge>
+                    <StatusBadge tone="default">{houseLabel(selectedMedia.houseId)}</StatusBadge>
                   ) : null}
                 </div>
                 {activeJob ? (
@@ -572,11 +561,7 @@ export function CameraVisionPage() {
                     className="h-full w-full object-fill"
                   />
                 ) : activePreviewUrl && selectedMedia?.mediaType === "VIDEO" ? (
-                  <video
-                    src={activePreviewUrl}
-                    controls
-                    className="h-full w-full object-contain"
-                  />
+                  <video src={activePreviewUrl} controls className="h-full w-full object-contain" />
                 ) : (
                   <SyntheticCoopBackdrop detections={parsed.detections} />
                 )}
@@ -787,7 +772,9 @@ export function CameraVisionPage() {
                             "h-full rounded-full transition-[width] duration-300",
                             highSkew ? "bg-attention" : "bg-primary",
                           )}
-                          style={{ width: `${Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0))}%` }}
+                          style={{
+                            width: `${Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0))}%`,
+                          }}
                         />
                       </div>
                     </div>
@@ -848,11 +835,7 @@ export function CameraVisionPage() {
 /** Khung mô phỏng mặt sàn chuồng gà góc nhìn camera trên cao cho dữ liệu mẫu Demo. */
 function SyntheticCoopBackdrop({ detections }: { detections: ParsedVisionDetection[] }) {
   return (
-    <svg
-      viewBox="0 0 640 360"
-      className="h-full w-full select-none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 640 360" className="h-full w-full select-none" aria-hidden="true">
       <defs>
         <radialGradient id="coopLampGlow" cx="50%" cy="50%" r="58%">
           <stop offset="0%" stopColor="#3a2c1a" />

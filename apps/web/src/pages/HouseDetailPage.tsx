@@ -18,7 +18,7 @@ import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatDate, formatNumber } from "../lib/format";
 
-function formatRange(min?: string, max?: string): string {
+function formatRange(min?: string | number, max?: string | number): string {
   if (min === undefined && max === undefined) {
     return "—";
   }

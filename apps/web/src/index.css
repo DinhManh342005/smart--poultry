@@ -48,9 +48,7 @@
   --glass-chrome: rgb(255 255 255 / 0.84);
   --glass-group: rgb(247 249 251 / 0.72);
   --glass-border: rgb(15 23 42 / 0.09);
-  --glass-specular:
-    inset 0 1px 0 rgb(255 255 255 / 0.92),
-    0 10px 26px -12px rgb(15 23 42 / 0.08);
+  --glass-specular: inset 0 1px 0 rgb(255 255 255 / 0.92), 0 10px 26px -12px rgb(15 23 42 / 0.08);
   --ambient-mesh:
     radial-gradient(60% 44% at 10% 0%, rgb(217 122 36 / 0.085), transparent 68%),
     radial-gradient(52% 42% at 90% 6%, rgb(15 98 136 / 0.06), transparent 70%);
@@ -89,9 +87,7 @@
   --glass-chrome: rgb(16 24 34 / 0.8);
   --glass-group: rgb(27 40 54 / 0.44);
   --glass-border: rgb(255 255 255 / 0.085);
-  --glass-specular:
-    inset 0 1px 0 rgb(255 255 255 / 0.065),
-    0 14px 30px -14px rgb(0 0 0 / 0.52);
+  --glass-specular: inset 0 1px 0 rgb(255 255 255 / 0.065), 0 14px 30px -14px rgb(0 0 0 / 0.52);
   --ambient-mesh:
     radial-gradient(58% 44% at 12% 0%, rgb(255 157 69 / 0.095), transparent 68%),
     radial-gradient(50% 42% at 88% 8%, rgb(76 194 255 / 0.055), transparent 70%);

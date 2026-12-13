@@ -533,13 +533,7 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
   );
 }
 
-function AiRecommendationsCard({
-  model,
-  isDemo,
-}: {
-  model: DashboardModel;
-  isDemo: boolean;
-}) {
+function AiRecommendationsCard({ model, isDemo }: { model: DashboardModel; isDemo: boolean }) {
   const [liveItems, setLiveItems] = useState<Array<{ houseCode: string; rec: ControlDecision }>>(
     [],
   );
@@ -616,7 +610,9 @@ function AiRecommendationsCard({
                             : "Gợi ý"}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-muted-foreground">{recommendationSummary(rec.decision)}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {recommendationSummary(rec.decision)}
+                  </p>
                 </li>
               );
             })}

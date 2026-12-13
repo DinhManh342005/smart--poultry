@@ -276,7 +276,17 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
             Làm mới
           </Button>
           {canWrite ? (
-            <Button size="sm" onClick={() => setShowForm((open) => !open)} aria-expanded={showForm}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setForm((c) => ({
+                  ...c,
+                  houseId: c.houseId || houseOptions[0]?.id || "",
+                }));
+                setShowForm((open) => !open);
+              }}
+              aria-expanded={showForm}
+            >
               <Plus className="size-4" aria-hidden />
               Đăng ký thiết bị
             </Button>

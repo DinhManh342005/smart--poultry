@@ -73,9 +73,27 @@ const STANDARD_VACCINE_TIMELINE: Array<{
 }> = [
   { dayRange: "Ngày 1", minDay: 0, maxDay: 2, vaccine: "Marek + ND-IB", route: "Phun sương" },
   { dayRange: "Ngày 5–7", minDay: 5, maxDay: 7, vaccine: "ND-IB (Lasota)", route: "Nhỏ mắt/mũi" },
-  { dayRange: "Ngày 10–12", minDay: 10, maxDay: 12, vaccine: "Gumboro lần 1", route: "Nhỏ miệng / Nước" },
-  { dayRange: "Ngày 18–20", minDay: 18, maxDay: 20, vaccine: "Gumboro lần 2", route: "Pha nước uống" },
-  { dayRange: "Ngày 21–24", minDay: 21, maxDay: 24, vaccine: "Newcastle nhắc lại", route: "Pha nước uống" },
+  {
+    dayRange: "Ngày 10–12",
+    minDay: 10,
+    maxDay: 12,
+    vaccine: "Gumboro lần 1",
+    route: "Nhỏ miệng / Nước",
+  },
+  {
+    dayRange: "Ngày 18–20",
+    minDay: 18,
+    maxDay: 20,
+    vaccine: "Gumboro lần 2",
+    route: "Pha nước uống",
+  },
+  {
+    dayRange: "Ngày 21–24",
+    minDay: 21,
+    maxDay: 24,
+    vaccine: "Newcastle nhắc lại",
+    route: "Pha nước uống",
+  },
 ];
 
 const inputClass =
@@ -106,7 +124,9 @@ export function CareAndKnowledgePage() {
 
   // Flocks for Care tab
   const [flocks, setFlocks] = useState<Flock[]>(() => (isDemo ? DEMO_FLOCK_LIST : []));
-  const [selectedFlockId, setSelectedFlockId] = useState<string>(DEMO_FLOCK_LIST[0]?.id ?? "");
+  const [selectedFlockId, setSelectedFlockId] = useState<string>(
+    isDemo ? (DEMO_FLOCK_LIST[0]?.id ?? "") : "",
+  );
   const [loadingFlocks, setLoadingFlocks] = useState(!isDemo);
 
   // Knowledge library state
@@ -419,7 +439,7 @@ export function CareAndKnowledgePage() {
               <div className="flex items-center gap-2">
                 <Syringe className="size-4 text-primary-text" aria-hidden />
                 <h2 className="text-sm font-semibold text-foreground">
-                   Khung lịch tiêm phòng tham khảo (Gà thịt 42 ngày)
+                  Khung lịch tiêm phòng tham khảo (Gà thịt 42 ngày)
                 </h2>
               </div>
               <span className="text-xs text-muted-foreground">
@@ -488,8 +508,8 @@ export function CareAndKnowledgePage() {
                     >
                       {flocks.map((flock) => (
                         <option key={flock.id} value={flock.id}>
-                          {flock.code} ({flock.ageInDays} ngày —{" "}
-                          {FLOCK_STATUS_LABELS[flock.status]})
+                          {flock.code} ({flock.ageInDays} ngày — {FLOCK_STATUS_LABELS[flock.status]}
+                          )
                         </option>
                       ))}
                     </select>
@@ -588,7 +608,10 @@ export function CareAndKnowledgePage() {
                   disabled={loadingArticles}
                   onClick={() => setReloadKey((k) => k + 1)}
                 >
-                  <RefreshCw className={cn("size-4", loadingArticles && "animate-spin")} aria-hidden />
+                  <RefreshCw
+                    className={cn("size-4", loadingArticles && "animate-spin")}
+                    aria-hidden
+                  />
                   Làm mới
                 </Button>
               ) : null}
@@ -606,7 +629,9 @@ export function CareAndKnowledgePage() {
             <Card className="cine-panel p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">
-                  {formMode === "edit" ? "Chỉnh sửa bài viết kiến thức" : "Đăng bài viết kiến thức mới"}
+                  {formMode === "edit"
+                    ? "Chỉnh sửa bài viết kiến thức"
+                    : "Đăng bài viết kiến thức mới"}
                 </h2>
                 <Button variant="ghost" size="sm" onClick={() => setFormMode("closed")}>
                   Đóng
@@ -827,7 +852,10 @@ export function CareAndKnowledgePage() {
                         {activeArticle.title}
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Nguồn: <span className="font-medium text-foreground">{activeArticle.sourceReference}</span>
+                        Nguồn:{" "}
+                        <span className="font-medium text-foreground">
+                          {activeArticle.sourceReference}
+                        </span>
                         {" · "}
                         {KNOWLEDGE_SOURCE_LABELS[activeArticle.sourceType]}
                         {activeArticle.updatedAt

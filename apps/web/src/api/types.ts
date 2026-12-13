@@ -142,10 +142,10 @@ export interface House {
   code: string;
   name: string;
   capacity: number;
-  areaSqm?: string;
-  lengthM?: string;
-  widthM?: string;
-  heightM?: string;
+  areaSqm?: string | number;
+  lengthM?: string | number;
+  widthM?: string | number;
+  heightM?: string | number;
   orientation?: HouseOrientation;
   status: HouseStatus;
   createdAt?: string;
@@ -164,12 +164,12 @@ export interface HouseThreshold {
   id: string;
   houseId: string;
   metric: ThresholdMetric;
-  minNormal?: string;
-  maxNormal?: string;
-  minAttention?: string;
-  maxAttention?: string;
-  minCritical?: string;
-  maxCritical?: string;
+  minNormal?: string | number;
+  maxNormal?: string | number;
+  minAttention?: string | number;
+  maxAttention?: string | number;
+  minCritical?: string | number;
+  maxCritical?: string | number;
   unit?: string;
   updatedAt?: string;
 }
@@ -689,18 +689,10 @@ export interface UpsertControlPolicyInput {
 
 // ===== Knowledge Base (/api/v1/knowledge-articles) =====
 export type KnowledgeCategory =
-  | "HUSBANDRY"
-  | "DISEASE_PREVENTION"
-  | "BIOSECURITY"
-  | "NUTRITION"
-  | "VENTILATION"
-  | "EMERGENCY";
+  "HUSBANDRY" | "DISEASE_PREVENTION" | "BIOSECURITY" | "NUTRITION" | "VENTILATION" | "EMERGENCY";
 
 export type KnowledgeSourceType =
-  | "OFFICIAL_GUIDELINE"
-  | "RESEARCH_PAPER"
-  | "EXPERT_OPINION"
-  | "INTERNAL_PROCEDURE";
+  "OFFICIAL_GUIDELINE" | "RESEARCH_PAPER" | "EXPERT_OPINION" | "INTERNAL_PROCEDURE";
 
 export interface KnowledgeArticle {
   id: string;
@@ -748,20 +740,10 @@ export interface UpdateKnowledgeArticleInput {
 // ===== Media & AI Vision (/api/v1/media, /api/v1/analysis-jobs) =====
 export type MediaTypeKind = "IMAGE" | "VIDEO";
 export type MediaSourceType =
-  | "REAL_OBSERVATION"
-  | "PUBLIC_DATASET"
-  | "SIMULATED"
-  | "USER_UPLOAD"
-  | "AI_INFERENCE";
+  "REAL_OBSERVATION" | "PUBLIC_DATASET" | "SIMULATED" | "USER_UPLOAD" | "AI_INFERENCE";
 export type AnalysisTaskType = "DETECTION" | "TRACKING" | "BEHAVIOR" | "COUNTING";
 export type AnalysisJobStatus =
-  | "QUEUED"
-  | "PENDING"
-  | "RUNNING"
-  | "SUCCEEDED"
-  | "COMPLETED"
-  | "FAILED"
-  | "CANCELLED";
+  "QUEUED" | "PENDING" | "RUNNING" | "SUCCEEDED" | "COMPLETED" | "FAILED" | "CANCELLED";
 
 export interface MediaFile {
   id: string;

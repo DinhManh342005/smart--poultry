@@ -1,20 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Gauge, RefreshCw, Wifi } from "lucide-react";
-import {
-  buildDemoHouseDetail,
-  DEMO_HOUSES,
-  fetchHouses,
-  fetchHouseThresholds,
-} from "../api/farms";
+import { buildDemoHouseDetail, DEMO_HOUSES, fetchHouses, fetchHouseThresholds } from "../api/farms";
 import { fetchLatestHouseSensors } from "../api/devices";
 import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
 import { METRIC_LABELS, METRIC_UNITS, QUALITY_LABELS } from "../api/labels";
-import type {
-  EnvironmentMetricSummary,
-  House,
-  HouseThreshold,
-  SensorReading,
-} from "../api/types";
+import type { EnvironmentMetricSummary, House, HouseThreshold, SensorReading } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { qualityTone } from "../components/badges";
 import { Sparkline } from "../components/Sparkline";
@@ -43,7 +33,7 @@ const LEVEL_TONE: Record<Level, BadgeTone> = {
   unknown: "secondary",
 };
 
-function num(raw?: string): number | null {
+function num(raw?: string | number): number | null {
   if (raw === undefined || raw === null || raw === "") return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;

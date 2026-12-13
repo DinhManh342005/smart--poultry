@@ -186,11 +186,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
     };
   }, [isDemo, flockId, queryKey]);
 
-  const shownFlock = isDemo
-    ? demoFlock
-      ? { ...demoFlock, ...demoFlockPatch }
-      : null
-    : flock;
+  const shownFlock = isDemo ? (demoFlock ? { ...demoFlock, ...demoFlockPatch } : null) : flock;
   const shownRecords = isDemo
     ? [
         ...demoAddedRecords,
@@ -1031,9 +1027,7 @@ const LIFECYCLE_STEPS: Array<{ label: string; range: string; startDay: number; e
 
 function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: FlockStatus }) {
   const pct =
-    status === "COMPLETED"
-      ? 100
-      : Math.min(100, Math.max(3, Math.round((ageInDays / 42) * 100)));
+    status === "COMPLETED" ? 100 : Math.min(100, Math.max(3, Math.round((ageInDays / 42) * 100)));
 
   return (
     <Card className="p-4">
@@ -1180,7 +1174,7 @@ function MiniMetricCurve({
         {coords.map((pt, idx) => (
           <g key={`${points[idx]?.label}-${idx}`}>
             <circle cx={pt.x} cy={pt.y} r={3} fill={stroke} />
-            {(idx === 0 || idx === coords.length - 1 || coords.length <= 5) ? (
+            {idx === 0 || idx === coords.length - 1 || coords.length <= 5 ? (
               <text
                 x={pt.x}
                 y={height - 6}

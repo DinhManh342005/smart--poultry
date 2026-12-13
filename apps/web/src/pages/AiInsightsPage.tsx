@@ -637,8 +637,8 @@ export function AiInsightsPage() {
               Phân tích hình ảnh chuồng & phát hiện tụ đàn (Camera & AI Vision)
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Tải ảnh/video từ chuồng lên để chạy mô hình YOLO nhận diện cá thể, thống kê phân bố
-              3 vùng Trái / Giữa / Phải và phát hiện cụm tụ đàn dày DBSCAN.
+              Tải ảnh/video từ chuồng lên để chạy mô hình YOLO nhận diện cá thể, thống kê phân bố 3
+              vùng Trái / Giữa / Phải và phát hiện cụm tụ đàn dày DBSCAN.
             </p>
           </div>
         </div>

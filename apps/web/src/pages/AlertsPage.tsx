@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BellRing, Check, CheckCircle2, Play, RefreshCw, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  BellRing,
+  Check,
+  CheckCircle2,
+  Play,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import {
   acknowledgeAlert,
   ALERTS_CHANGED_EVENT,
@@ -50,9 +58,7 @@ function matchesStatusFilter(alertStatus: AlertStatus, filter: StatusFilter): bo
   if (filter === "ALL") return true;
   if (filter === "ACTIVE") {
     return (
-      alertStatus === "OPEN" ||
-      alertStatus === "ACKNOWLEDGED" ||
-      alertStatus === "IN_PROGRESS"
+      alertStatus === "OPEN" || alertStatus === "ACKNOWLEDGED" || alertStatus === "IN_PROGRESS"
     );
   }
   if (filter === "RESOLVED") {

@@ -100,8 +100,7 @@ export function SettingsPage() {
   const [auditReloadKey, setAuditReloadKey] = useState(0);
   const [loadedAuditKey, setLoadedAuditKey] = useState<string | null>(isDemo ? "demo" : null);
   const auditQueryKey = `${auditResourceFilter.trim()}|${auditActionFilter.trim()}|${auditReloadKey}`;
-  const loadingAudit =
-    !isDemo && isAdmin && tab === "audit" && loadedAuditKey !== auditQueryKey;
+  const loadingAudit = !isDemo && isAdmin && tab === "audit" && loadedAuditKey !== auditQueryKey;
 
   useEffect(() => {
     if (isDemo) return;
@@ -294,9 +293,7 @@ export function SettingsPage() {
     setNotice(null);
     try {
       if (isDemo) {
-        setUsers((prev) =>
-          prev.map((u) => (u.id === target.id ? { ...u, ...patch } : u)),
-        );
+        setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, ...patch } : u)));
         setNotice(`Đã cập nhật trạng thái tài khoản ${target.username} (Demo).`);
         return;
       }
@@ -316,9 +313,7 @@ export function SettingsPage() {
     setNotice(null);
     try {
       if (isDemo) {
-        setUsers((prev) =>
-          prev.map((u) => (u.id === target.id ? { ...u, roles: [nextRole] } : u)),
-        );
+        setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, roles: [nextRole] } : u)));
         setNotice(`Đã đổi vai trò ${target.username} sang ${ROLE_LABELS[nextRole]} (Demo).`);
         return;
       }
@@ -640,9 +635,7 @@ export function SettingsPage() {
                             aria-label={`Vai trò của ${item.username}`}
                             disabled={busy}
                             value={primaryRole}
-                            onChange={(e) =>
-                              void handleCycleRole(item, e.target.value as RoleCode)
-                            }
+                            onChange={(e) => void handleCycleRole(item, e.target.value as RoleCode)}
                             className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground"
                           >
                             {ALL_ROLES.map((r) => (

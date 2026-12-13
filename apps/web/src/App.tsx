@@ -9,9 +9,7 @@ import { useHashRoute } from "./hooks/useHashRoute";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 
-const FarmsPage = lazy(() =>
-  import("./pages/FarmsPage").then((m) => ({ default: m.FarmsPage })),
-);
+const FarmsPage = lazy(() => import("./pages/FarmsPage").then((m) => ({ default: m.FarmsPage })));
 const HouseDetailPage = lazy(() =>
   import("./pages/HouseDetailPage").then((m) => ({ default: m.HouseDetailPage })),
 );

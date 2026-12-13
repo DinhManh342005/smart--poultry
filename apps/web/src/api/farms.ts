@@ -148,9 +148,9 @@ export function buildDemoHouseDetail(houseId: string): {
         metric: "NH3",
         minNormal: "0",
         maxNormal: "15",
-        minAttention: "15",
+        minAttention: "0",
         maxAttention: "25",
-        minCritical: "25",
+        minCritical: "0",
         maxCritical: "35",
         unit: "ppm",
       },
@@ -224,12 +224,14 @@ export function updateFarm(farmId: string, input: UpdateFarmInput): Promise<Farm
   return api.patch<Farm>(`/farms/${farmId}`, input);
 }
 
-export function buildHousesQuery(filter: {
-  farmId?: string;
-  status?: HouseStatus | "";
-  page?: number;
-  size?: number;
-} = {}): string {
+export function buildHousesQuery(
+  filter: {
+    farmId?: string;
+    status?: HouseStatus | "";
+    page?: number;
+    size?: number;
+  } = {},
+): string {
   const params = new URLSearchParams();
   if (filter.farmId) params.set("farmId", filter.farmId);
   if (filter.status) params.set("status", filter.status);
@@ -239,12 +241,14 @@ export function buildHousesQuery(filter: {
   return search ? `/houses?${search}` : "/houses";
 }
 
-export async function fetchHouses(filter: {
-  farmId?: string;
-  status?: HouseStatus | "";
-  page?: number;
-  size?: number;
-} = { page: 0, size: 100 }): Promise<House[]> {
+export async function fetchHouses(
+  filter: {
+    farmId?: string;
+    status?: HouseStatus | "";
+    page?: number;
+    size?: number;
+  } = { page: 0, size: 100 },
+): Promise<House[]> {
   const res = await api.get<PageResponse<House>>(buildHousesQuery(filter));
   return res.content;
 }

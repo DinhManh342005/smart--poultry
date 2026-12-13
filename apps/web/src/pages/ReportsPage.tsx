@@ -256,7 +256,15 @@ export function ReportsPage() {
     }
     if (tab === "flock") {
       const csv = buildCsvContent(
-        ["Mã đàn", "Giống", "Tuổi (ngày)", "Giai đoạn", "Số con hiện tại", "Số con ban đầu", "Tỷ lệ sống (%)"],
+        [
+          "Mã đàn",
+          "Giống",
+          "Tuổi (ngày)",
+          "Giai đoạn",
+          "Số con hiện tại",
+          "Số con ban đầu",
+          "Tỷ lệ sống (%)",
+        ],
         flockOptions.map((f) => {
           const rate = survivalRatePercent(f);
           return [

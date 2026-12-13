@@ -86,8 +86,6 @@ describe("alert api", () => {
 
     const updated = mutateDemoAlertStatus("demo-alert-1", "ACKNOWLEDGED");
     expect(updated?.status).toBe("ACKNOWLEDGED");
-    expect(getDemoAlerts().find((item) => item.id === "demo-alert-1")?.status).toBe(
-      "ACKNOWLEDGED",
-    );
+    expect(getDemoAlerts().find((item) => item.id === "demo-alert-1")?.status).toBe("ACKNOWLEDGED");
   });
 });

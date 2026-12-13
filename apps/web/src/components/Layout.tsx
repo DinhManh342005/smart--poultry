@@ -270,7 +270,7 @@ export function Layout({
       {/* Sidebar (desktop) */}
       <aside
         className={cn(
-          "app-shell-sidebar glass-chrome relative hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
           collapsed ? "w-[68px]" : "w-64",
           !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
@@ -443,16 +443,11 @@ export function Layout({
             <span
               className={cn(
                 "hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline-flex",
-                isDemo
-                  ? "bg-attention/15 text-attention"
-                  : "bg-normal/15 text-normal",
+                isDemo ? "bg-attention/15 text-attention" : "bg-normal/15 text-normal",
               )}
             >
               <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  isDemo ? "bg-attention" : "bg-normal",
-                )}
+                className={cn("h-1.5 w-1.5 rounded-full", isDemo ? "bg-attention" : "bg-normal")}
                 aria-hidden
               />
               {isDemo ? "Chế độ Demo" : "Đang trực tiếp"}
