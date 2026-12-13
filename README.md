@@ -1,18 +1,18 @@
 # Smart Poultry
 A single repository for the smart broiler farm system.
 
-Read first: [`docs/README.md`](docs/README.md), then [`docs/00_PROJECT_GUIDE.md`](docs/00_PROJECT_GUIDE.md).
+Read first: [docs/README.md](docs/README.md), then [docs/00_PROJECT_GUIDE.md](docs/00_PROJECT_GUIDE.md).
 
 ## Components
-- [`services/backend`](services/backend) (Spring Boot/Maven)
-- [`services/ai`](services/ai) (FastAPI/uv)
-- [`apps/web`](apps/web) (React/TypeScript/npm)
+- [services/backend](services/backend) (Spring Boot/Maven)
+- [services/ai](services/ai) (FastAPI/uv)
+- [apps/web](apps/web) (React/TypeScript/npm)
 - `apps/android` (Kotlin/Gradle)
 - `apps/desktop` (Electron)
-- [`iot`](iot) (ESP32/Wokwi)
-- [`infra`](infra) (Docker Compose)
-- [`data`](data) (manifests and synthetic data tooling)
-- [`docs`](docs) (project source of truth)
+- [iot](iot) (ESP32/Wokwi)
+- [infra](infra) (Docker Compose)
+- [data](data) (manifests and synthetic data tooling)
+- [docs](docs) (project source of truth)
 
 ## Run everything with Docker (recommended for the whole team)
 Prerequisites: Docker + Docker Compose only. No Java/Node/Python needed on the host.
