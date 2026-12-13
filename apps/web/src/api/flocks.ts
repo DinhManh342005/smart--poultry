@@ -8,6 +8,7 @@ import type {
   FlockEvent,
   FlockStatus,
   PageResponse,
+  UpdateFlockInput,
 } from "./types";
 
 function daysAgoDate(days: number): string {
@@ -124,6 +125,32 @@ export const DEMO_DAILY_RECORDS: Record<string, FlockDailyRecord[]> = {
       cullCount: 1,
       sourceType: "SIMULATED",
     },
+    {
+      id: "demo-dr-a0b",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(4),
+      ageInDays: 8,
+      currentCount: 1994,
+      averageWeight: "218",
+      feedAmount: "54.2",
+      waterAmount: "110.0",
+      mortalityCount: 1,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-a0a",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(6),
+      ageInDays: 6,
+      currentCount: 1996,
+      averageWeight: "162",
+      feedAmount: "45.0",
+      waterAmount: "92.0",
+      mortalityCount: 2,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
   ],
   "demo-flock-b": [
     {
@@ -151,6 +178,74 @@ export const DEMO_DAILY_RECORDS: Record<string, FlockDailyRecord[]> = {
       waterAmount: "302.0",
       mortalityCount: 1,
       cullCount: 1,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-b0b",
+      flockId: "demo-flock-b",
+      recordDate: daysAgoDate(3),
+      ageInDays: 18,
+      currentCount: 1971,
+      averageWeight: "720",
+      feedAmount: "141.0",
+      waterAmount: "276.0",
+      mortalityCount: 2,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-b0a",
+      flockId: "demo-flock-b",
+      recordDate: daysAgoDate(5),
+      ageInDays: 16,
+      currentCount: 1974,
+      averageWeight: "615",
+      feedAmount: "126.0",
+      waterAmount: "248.0",
+      mortalityCount: 1,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+  ],
+  "demo-flock-c": [
+    {
+      id: "demo-dr-c3",
+      flockId: "demo-flock-c",
+      recordDate: daysAgoDate(0),
+      ageInDays: 34,
+      currentCount: 1462,
+      averageWeight: "1980",
+      feedAmount: "238.0",
+      waterAmount: "465.0",
+      mortalityCount: 1,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+      notes: "Khối lượng đạt chuẩn Ross 308 ngày 34.",
+    },
+    {
+      id: "demo-dr-c2",
+      flockId: "demo-flock-c",
+      recordDate: daysAgoDate(2),
+      ageInDays: 32,
+      currentCount: 1464,
+      averageWeight: "1820",
+      feedAmount: "226.5",
+      waterAmount: "442.0",
+      mortalityCount: 1,
+      cullCount: 1,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-c1",
+      flockId: "demo-flock-c",
+      recordDate: daysAgoDate(4),
+      ageInDays: 30,
+      currentCount: 1467,
+      averageWeight: "1655",
+      feedAmount: "212.0",
+      waterAmount: "415.0",
+      mortalityCount: 2,
+      cullCount: 0,
       sourceType: "SIMULATED",
     },
   ],
@@ -257,6 +352,10 @@ export function fetchFlock(flockId: string): Promise<Flock> {
 
 export function createFlock(input: CreateFlockInput): Promise<Flock> {
   return api.post<Flock>("/flocks", input);
+}
+
+export function updateFlock(flockId: string, input: UpdateFlockInput): Promise<Flock> {
+  return api.patch<Flock>(`/flocks/${flockId}`, input);
 }
 
 export function completeFlock(flockId: string): Promise<Flock> {

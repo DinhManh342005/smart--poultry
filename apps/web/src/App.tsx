@@ -14,7 +14,6 @@ import { FarmsPage } from "./pages/FarmsPage";
 import { FlockDetailPage } from "./pages/FlockDetailPage";
 import { FlocksPage } from "./pages/FlocksPage";
 import { HouseDetailPage } from "./pages/HouseDetailPage";
-import { HousesPage } from "./pages/HousesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ReportsPage } from "./pages/ReportsPage";
 
@@ -32,7 +31,7 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
   const first = segments[0];
 
   if (first === "farms") {
-    return <FarmsPage />;
+    return <FarmsPage initialFarmId={query.get("farmId")} />;
   }
 
   if (first === "houses") {
@@ -40,7 +39,7 @@ function renderAuthenticatedPage(segments: string[], query: URLSearchParams): Re
     return houseId ? (
       <HouseDetailPage houseId={houseId} />
     ) : (
-      <HousesPage farmId={query.get("farmId")} />
+      <FarmsPage initialFarmId={query.get("farmId")} />
     );
   }
 

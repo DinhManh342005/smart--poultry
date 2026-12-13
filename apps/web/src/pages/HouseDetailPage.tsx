@@ -96,10 +96,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
     return (
       <div className="space-y-4">
         <a
-          href="#/houses"
+          href="#/farms"
           className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
         >
-          ← Quay lại danh sách chuồng
+          ← Quay lại Trang trại & Chuồng
         </a>
         <div
           role="alert"
@@ -116,10 +116,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
   return (
     <div className="cine-page space-y-6">
       <a
-        href="#/houses"
+        href="#/farms"
         className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
       >
-        ← Quay lại danh sách chuồng
+        ← Quay lại Trang trại & Chuồng
       </a>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

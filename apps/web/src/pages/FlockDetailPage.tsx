@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   CalendarDays,
+  Check,
   CheckCircle2,
   ClipboardList,
   HeartPulse,
+  Pencil,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -20,7 +22,9 @@ import {
   fetchFlock,
   fetchFlockEvents,
   survivalRatePercent,
+  updateFlock,
 } from "../api/flocks";
+import { buildSmoothPath } from "../lib/chart";
 import {
   FLOCK_EVENT_TYPE_LABELS,
   FLOCK_SOURCE_LABELS,
@@ -32,6 +36,7 @@ import type {
   FlockDailyRecord,
   FlockEvent,
   FlockEventType,
+  FlockStatus,
   House,
   PageResponse,
 } from "../api/types";
@@ -81,9 +86,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
   const canManage =
-    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+    isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
   const canRecord =
-    !isDemo &&
+    isDemo ||
     (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER" || role === "STAFF") ??
       false);
 
@@ -94,6 +99,9 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
 
   const [tab, setTab] = useState<FlockDetailTab>("daily");
   const [flock, setFlock] = useState<Flock | null>(isDemo ? demoFlock : null);
+  const [demoFlockPatch, setDemoFlockPatch] = useState<Partial<Flock> | null>(null);
+  const [demoAddedRecords, setDemoAddedRecords] = useState<FlockDailyRecord[]>([]);
+  const [demoAddedEvents, setDemoAddedEvents] = useState<FlockEvent[]>([]);
   const [houses, setHouses] = useState<House[]>([]);
   const [dailyRecords, setDailyRecords] = useState<FlockDailyRecord[]>(
     isDemo ? (DEMO_DAILY_RECORDS[flockId] ?? DEMO_DAILY_RECORDS[demoFlock?.id ?? ""] ?? []) : [],
@@ -104,6 +112,15 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedKey, setLoadedKey] = useState<string | null>(isDemo ? `demo|${flockId}` : null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    breedType: "",
+    status: "ACTIVE" as FlockStatus,
+    notes: "",
+  });
 
   const [confirmComplete, setConfirmComplete] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -169,9 +186,23 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
     };
   }, [isDemo, flockId, queryKey]);
 
-  const shownFlock = isDemo ? demoFlock : flock;
-  const shownRecords = isDemo ? (DEMO_DAILY_RECORDS[flockId] ?? []) : dailyRecords;
-  const shownEvents = isDemo ? (DEMO_FLOCK_EVENTS[flockId] ?? []) : events;
+  const shownFlock = isDemo
+    ? demoFlock
+      ? { ...demoFlock, ...demoFlockPatch }
+      : null
+    : flock;
+  const shownRecords = isDemo
+    ? [
+        ...demoAddedRecords,
+        ...(DEMO_DAILY_RECORDS[flockId] ?? DEMO_DAILY_RECORDS[demoFlock?.id ?? ""] ?? []),
+      ]
+    : dailyRecords;
+  const shownEvents = isDemo
+    ? [
+        ...demoAddedEvents,
+        ...(DEMO_FLOCK_EVENTS[flockId] ?? DEMO_FLOCK_EVENTS[demoFlock?.id ?? ""] ?? []),
+      ]
+    : events;
 
   const houseName = (id?: string) => {
     if (!id) {
@@ -183,6 +214,50 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
     return houses.find((house) => house.id === id)?.name ?? id;
   };
 
+  const openEditFlock = () => {
+    if (!shownFlock) return;
+    setEditForm({
+      breedType: shownFlock.breedType ?? "",
+      status: shownFlock.status,
+      notes: shownFlock.notes ?? "",
+    });
+    setShowEditForm(true);
+    setNotice(null);
+  };
+
+  const handleSaveEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!shownFlock) return;
+    setSavingEdit(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (isDemo) {
+        setDemoFlockPatch((prev) => ({
+          ...prev,
+          ...(editForm.breedType.trim() ? { breedType: editForm.breedType.trim() } : {}),
+          status: editForm.status,
+          ...(editForm.notes.trim() ? { notes: editForm.notes.trim() } : {}),
+        }));
+        setShowEditForm(false);
+        setNotice("Đã cập nhật thông tin đàn (dữ liệu mẫu Demo).");
+        return;
+      }
+      const updated = await updateFlock(shownFlock.id, {
+        ...(editForm.breedType.trim() ? { breedType: editForm.breedType.trim() } : {}),
+        status: editForm.status,
+        ...(editForm.notes.trim() ? { notes: editForm.notes.trim() } : {}),
+      });
+      setFlock(updated);
+      setShowEditForm(false);
+      setNotice("Đã cập nhật thông tin đàn gà.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không cập nhật được thông tin đàn");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleComplete = async () => {
     if (!shownFlock) {
       return;
@@ -190,6 +265,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
     setCompleting(true);
     setError(null);
     try {
+      if (isDemo) {
+        setDemoFlockPatch((prev) => ({
+          ...prev,
+          status: "COMPLETED",
+          completedAt: new Date().toISOString(),
+        }));
+        setConfirmComplete(false);
+        setNotice("Đã xuất chuồng hoàn tất đàn (dữ liệu mẫu Demo).");
+        return;
+      }
       const updated = await completeFlock(shownFlock.id);
       setFlock(updated);
       setConfirmComplete(false);
@@ -218,6 +303,31 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
       const water = parseOptionalNumber(dailyForm.waterAmount);
       const mortality = parseOptionalNumber(dailyForm.mortalityCount);
       const cull = parseOptionalNumber(dailyForm.cullCount);
+      if (isDemo && shownFlock) {
+        const lost = (mortality ? Math.trunc(mortality) : 0) + (cull ? Math.trunc(cull) : 0);
+        const nextCount = Math.max(0, shownFlock.currentCount - lost);
+        const created: FlockDailyRecord = {
+          id: `demo-dr-${Date.now()}`,
+          flockId: shownFlock.id,
+          recordDate: dailyForm.recordDate,
+          ageInDays: shownFlock.ageInDays,
+          currentCount: nextCount,
+          ...(avgWeight !== undefined ? { averageWeight: String(avgWeight) } : {}),
+          ...(feed !== undefined ? { feedAmount: String(feed) } : {}),
+          ...(water !== undefined ? { waterAmount: String(water) } : {}),
+          mortalityCount: mortality !== undefined ? Math.trunc(mortality) : 0,
+          cullCount: cull !== undefined ? Math.trunc(cull) : 0,
+          sourceType: "SIMULATED",
+          ...(dailyForm.notes.trim() ? { notes: dailyForm.notes.trim() } : {}),
+        };
+        setDemoAddedRecords((prev) => [created, ...prev]);
+        if (lost > 0) {
+          setDemoFlockPatch((prev) => ({ ...prev, currentCount: nextCount }));
+        }
+        setShowDailyForm(false);
+        setNotice("Đã lưu nhật ký ngày (dữ liệu mẫu Demo).");
+        return;
+      }
       await addDailyRecord(flockId, {
         recordDate: dailyForm.recordDate,
         ...(avgWeight !== undefined ? { averageWeight: avgWeight } : {}),
@@ -257,6 +367,22 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
     setError(null);
     try {
       const occurredAt = new Date(eventForm.occurredAt).toISOString();
+      if (isDemo && shownFlock) {
+        const created: FlockEvent = {
+          id: `demo-ev-${Date.now()}`,
+          flockId: shownFlock.id,
+          eventType: eventForm.eventType,
+          quantity,
+          occurredAt,
+          ...(eventForm.reason.trim() ? { reason: eventForm.reason.trim() } : {}),
+          sourceType: "SIMULATED",
+          performedBy: "demo",
+        };
+        setDemoAddedEvents((prev) => [created, ...prev]);
+        setShowEventForm(false);
+        setNotice("Đã ghi nhận sự kiện đàn (dữ liệu mẫu Demo).");
+        return;
+      }
       await addFlockEvent(flockId, {
         eventType: eventForm.eventType,
         quantity,
@@ -344,6 +470,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         </div>
       ) : null}
 
+      {notice ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-normal/40 bg-normal/10 px-3 py-2 text-sm text-normal"
+        >
+          <Check className="size-4 shrink-0" aria-hidden />
+          <span>{notice}</span>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -369,32 +505,103 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           </p>
         </div>
 
-        {canManage && shownFlock.status === "ACTIVE" ? (
-          confirmComplete ? (
-            <div className="cine-panel flex flex-wrap items-center gap-2 rounded-md border border-attention/40 bg-attention/10 px-3 py-2 text-xs">
-              <span className="font-medium text-foreground">
-                Xác nhận xuất chuồng hoàn tất đàn này?
-              </span>
-              <Button size="sm" onClick={() => void handleComplete()} disabled={completing}>
-                {completing ? "Đang xử lý…" : "Xác nhận"}
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage ? (
+            <Button variant="outline" size="sm" onClick={openEditFlock}>
+              <Pencil className="size-3.5" aria-hidden />
+              Sửa thông tin
+            </Button>
+          ) : null}
+          {canManage && shownFlock.status === "ACTIVE" ? (
+            confirmComplete ? (
+              <div className="cine-panel flex flex-wrap items-center gap-2 rounded-md border border-attention/40 bg-attention/10 px-3 py-2 text-xs">
+                <span className="font-medium text-foreground">
+                  Xác nhận xuất chuồng hoàn tất đàn này?
+                </span>
+                <Button size="sm" onClick={() => void handleComplete()} disabled={completing}>
+                  {completing ? "Đang xử lý…" : "Xác nhận"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmComplete(false)}
+                  disabled={completing}
+                >
+                  Huỷ
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => setConfirmComplete(true)}>
+                <CheckCircle2 className="size-4" aria-hidden />
+                Hoàn thành xuất chuồng
+              </Button>
+            )
+          ) : null}
+        </div>
+      </div>
+
+      {showEditForm ? (
+        <Card className="cine-panel p-4">
+          <form
+            className="grid gap-3 sm:grid-cols-3"
+            onSubmit={(event) => void handleSaveEdit(event)}
+          >
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Giống gà</span>
+              <input
+                maxLength={100}
+                className={cn(inputClass, "w-full")}
+                value={editForm.breedType}
+                onChange={(e) => setEditForm((c) => ({ ...c, breedType: e.target.value }))}
+                placeholder="Ross 308 / Cobb 500"
+              />
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Trạng thái đàn</span>
+              <select
+                className={cn(inputClass, "w-full")}
+                value={editForm.status}
+                onChange={(e) =>
+                  setEditForm((c) => ({ ...c, status: e.target.value as FlockStatus }))
+                }
+              >
+                {(["ACTIVE", "COMPLETED", "CULLED", "DISEASE_OUTBREAK"] as FlockStatus[]).map(
+                  (st) => (
+                    <option key={st} value={st}>
+                      {FLOCK_STATUS_LABELS[st]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              <span className="mb-1 block">Ghi chú</span>
+              <input
+                maxLength={2000}
+                className={cn(inputClass, "w-full")}
+                value={editForm.notes}
+                onChange={(e) => setEditForm((c) => ({ ...c, notes: e.target.value }))}
+                placeholder="Cập nhật tình trạng lứa nuôi…"
+              />
+            </label>
+            <div className="flex gap-2 sm:col-span-3">
+              <Button type="submit" size="sm" disabled={savingEdit}>
+                {savingEdit ? "Đang lưu…" : "Lưu thay đổi"}
               </Button>
               <Button
-                size="sm"
+                type="button"
                 variant="ghost"
-                onClick={() => setConfirmComplete(false)}
-                disabled={completing}
+                size="sm"
+                onClick={() => setShowEditForm(false)}
               >
                 Huỷ
               </Button>
             </div>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setConfirmComplete(true)}>
-              <CheckCircle2 className="size-4" aria-hidden />
-              Hoàn thành xuất chuồng
-            </Button>
-          )
-        ) : null}
-      </div>
+          </form>
+        </Card>
+      ) : null}
+
+      <FlockLifecycleCard ageInDays={shownFlock.ageInDays} status={shownFlock.status} />
 
       <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="cine-interactive p-4">
@@ -602,6 +809,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
             </Card>
           ) : (
             <>
+              <FlockGrowthCharts records={shownRecords} />
               <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
                 <table className="w-full text-sm">
                   <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
@@ -809,5 +1017,183 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
         </section>
       )}
     </div>
+  );
+}
+
+const LIFECYCLE_STEPS: Array<{ label: string; range: string; startDay: number; endDay: number }> = [
+  { label: "Nhập đàn", range: "Ngày 1", startDay: 0, endDay: 1 },
+  { label: "Úm gà con", range: "Ngày 1–14", startDay: 1, endDay: 14 },
+  { label: "Tiêm phòng", range: "Ngày 7–21", startDay: 7, endDay: 21 },
+  { label: "Sinh trưởng", range: "Ngày 15–28", startDay: 15, endDay: 28 },
+  { label: "Vỗ béo", range: "Ngày 29–38", startDay: 29, endDay: 38 },
+  { label: "Xuất chuồng", range: "Ngày 39–42", startDay: 39, endDay: 42 },
+];
+
+function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: FlockStatus }) {
+  const pct =
+    status === "COMPLETED"
+      ? 100
+      : Math.min(100, Math.max(3, Math.round((ageInDays / 42) * 100)));
+
+  return (
+    <Card className="p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-foreground">
+          Tiến trình chu kỳ nuôi (Chuẩn gà thịt 42 ngày)
+        </div>
+        <span className="text-xs font-medium text-muted-foreground tabular">
+          Ngày {ageInDays} / 42 ({pct}%)
+        </span>
+      </div>
+      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-300",
+            status === "COMPLETED" ? "bg-normal" : "bg-primary",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {LIFECYCLE_STEPS.map((step) => {
+          const done = status === "COMPLETED" || ageInDays > step.endDay;
+          const current =
+            status !== "COMPLETED" && ageInDays >= step.startDay && ageInDays <= step.endDay;
+          return (
+            <div
+              key={step.label}
+              className={cn(
+                "rounded-md border px-2.5 py-2 text-xs",
+                current
+                  ? "border-primary/50 bg-primary/12 text-foreground"
+                  : done
+                    ? "border-normal/35 bg-normal/10 text-foreground"
+                    : "border-border/60 bg-secondary/35 text-muted-foreground",
+              )}
+            >
+              <div className="font-semibold">{step.label}</div>
+              <div className="mt-0.5 text-[11px] opacity-80">{step.range}</div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function FlockGrowthCharts({ records }: { records: FlockDailyRecord[] }) {
+  const ordered = useMemo(
+    () => [...records].sort((a, b) => a.recordDate.localeCompare(b.recordDate)),
+    [records],
+  );
+  const weightSeries = ordered
+    .map((r) => ({ label: `${r.ageInDays}N`, value: Number(r.averageWeight) }))
+    .filter((pt) => Number.isFinite(pt.value) && pt.value > 0);
+  const feedSeries = ordered
+    .map((r) => ({ label: `${r.ageInDays}N`, value: Number(r.feedAmount) }))
+    .filter((pt) => Number.isFinite(pt.value) && pt.value > 0);
+
+  if (weightSeries.length < 2 && feedSeries.length < 2) {
+    return null;
+  }
+
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {weightSeries.length >= 2 ? (
+        <MiniMetricCurve
+          title="Đường cong khối lượng trung bình"
+          unit="g/con"
+          stroke="var(--primary)"
+          points={weightSeries}
+        />
+      ) : null}
+      {feedSeries.length >= 2 ? (
+        <MiniMetricCurve
+          title="Lượng thức ăn tiêu thụ theo ngày"
+          unit="kg/ngày"
+          stroke="var(--normal)"
+          points={feedSeries}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function MiniMetricCurve({
+  title,
+  unit,
+  stroke,
+  points,
+}: {
+  title: string;
+  unit: string;
+  stroke: string;
+  points: Array<{ label: string; value: number }>;
+}) {
+  const width = 360;
+  const height = 132;
+  const padX = 22;
+  const padTop = 16;
+  const padBottom = 24;
+  const baseline = height - padBottom;
+  const values = points.map((p) => p.value);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const span = Math.max(1, maxVal - minVal);
+  const coords = points.map((pt, idx) => ({
+    x: padX + (idx / Math.max(1, points.length - 1)) * (width - padX * 2),
+    y: padTop + ((maxVal - pt.value) / span) * (baseline - padTop),
+  }));
+  const path = buildSmoothPath(coords);
+  const latest = points[points.length - 1]!;
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs font-semibold text-muted-foreground">{title}</span>
+        <span className="font-mono text-sm font-bold text-foreground tabular">
+          {formatNumber(latest.value)} {unit}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="mt-2 block h-32 w-full select-none"
+        role="img"
+        aria-label={`${title}: mới nhất ${latest.value} ${unit}`}
+      >
+        <line
+          x1={padX}
+          x2={width - padX}
+          y1={baseline}
+          y2={baseline}
+          stroke="var(--border)"
+          strokeWidth={1}
+        />
+        <path
+          d={path}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={2.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {coords.map((pt, idx) => (
+          <g key={`${points[idx]?.label}-${idx}`}>
+            <circle cx={pt.x} cy={pt.y} r={3} fill={stroke} />
+            {(idx === 0 || idx === coords.length - 1 || coords.length <= 5) ? (
+              <text
+                x={pt.x}
+                y={height - 6}
+                textAnchor="middle"
+                fontSize={10}
+                fill="var(--muted-foreground)"
+              >
+                {points[idx]?.label}
+              </text>
+            ) : null}
+          </g>
+        ))}
+      </svg>
+    </Card>
   );
 }

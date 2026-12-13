@@ -292,6 +292,12 @@ export interface CreateFlockInput {
   notes?: string;
 }
 
+export interface UpdateFlockInput {
+  breedType?: string;
+  status?: FlockStatus;
+  notes?: string;
+}
+
 export interface FlockDailyRecord {
   id: string;
   flockId: string;

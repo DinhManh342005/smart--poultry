@@ -7,8 +7,16 @@ import {
   Clock,
   FlaskConical,
   RefreshCw,
+  SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import {
+  DEMO_RECOMMENDATIONS,
+  fetchHouseRecommendations,
+  recommendationStatus,
+  recommendationSummary,
+} from "../api/control";
+import type { ControlDecision } from "../api/types";
 import type {
   AlertItem,
   ChartPoint,
@@ -91,6 +99,14 @@ export function DashboardPage() {
       <Reveal>
         <TempChartCard model={model} />
       </Reveal>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Reveal className="h-full">
+          <AiRecommendationsCard model={model} isDemo={source === "demo"} />
+        </Reveal>
+        <Reveal className="h-full">
+          <FlockLifecycleOverviewCard houses={model.houses} />
+        </Reveal>
+      </div>
     </div>
   );
 }
@@ -505,10 +521,191 @@ function AiJobsCard({ model }: { model: DashboardModel }) {
         <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
           <span>Trạng thái hàng đợi: sẵn sàng</span>
           <a
-            href="#/reports"
+            href="#/camera"
             className="inline-flex items-center gap-0.5 font-semibold text-primary-text underline-offset-4 hover:underline"
           >
-            Xem báo cáo
+            Camera & AI Vision
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AiRecommendationsCard({
+  model,
+  isDemo,
+}: {
+  model: DashboardModel;
+  isDemo: boolean;
+}) {
+  const [liveItems, setLiveItems] = useState<Array<{ houseCode: string; rec: ControlDecision }>>(
+    [],
+  );
+
+  useEffect(() => {
+    if (isDemo || model.houses.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      model.houses.slice(0, 4).map((house) =>
+        fetchHouseRecommendations(house.id, 3)
+          .then((list) => list.map((rec) => ({ houseCode: house.code, rec })))
+          .catch(() => [] as Array<{ houseCode: string; rec: ControlDecision }>),
+      ),
+    )
+      .then((nested) => {
+        if (!cancelled) {
+          setLiveItems(nested.flat().slice(0, 3));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, model.houses]);
+
+  const items: Array<{ houseCode: string; rec: ControlDecision }> = isDemo
+    ? [
+        ...(DEMO_RECOMMENDATIONS["h-a"] ?? []).map((rec) => ({ houseCode: "CHUỒNG A", rec })),
+        ...(DEMO_RECOMMENDATIONS["h-b"] ?? []).map((rec) => ({ houseCode: "CHUỒNG B", rec })),
+      ].slice(0, 3)
+    : liveItems;
+
+  return (
+    <Card className="flex h-full flex-col">
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>Đề xuất điều khiển (AI hỗ trợ)</CardTitle>
+        <Badge variant="attention">
+          <SlidersHorizontal className="h-3 w-3" aria-hidden />
+          AI_ASSISTED
+        </Badge>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col justify-between gap-3">
+        {items.length === 0 ? (
+          <p className="py-2 text-xs leading-relaxed text-muted-foreground">
+            Chưa có đề xuất điều khiển mới từ AI. Hệ thống chỉ gợi ý và chờ con người phê duyệt
+            (không tự động chạy theo quy tắc DEC-015).
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {items.map(({ houseCode, rec }) => {
+              const st = recommendationStatus(rec.decision);
+              return (
+                <li
+                  key={rec.id}
+                  className="rounded-md border border-border/60 bg-secondary/45 px-3 py-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{houseCode}</span>
+                    <Badge
+                      variant={
+                        st === "PENDING_APPROVAL"
+                          ? "attention"
+                          : st === "ACCEPTED"
+                            ? "normal"
+                            : "outline"
+                      }
+                    >
+                      {st === "PENDING_APPROVAL"
+                        ? "Chờ duyệt"
+                        : st === "ACCEPTED"
+                          ? "Đã duyệt"
+                          : st === "REJECTED"
+                            ? "Đã từ chối"
+                            : "Gợi ý"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{recommendationSummary(rec.decision)}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+          <span>Con người phê duyệt trước khi phát lệnh</span>
+          <a
+            href="#/control"
+            className="inline-flex items-center gap-0.5 font-semibold text-primary-text underline-offset-4 hover:underline"
+          >
+            Duyệt đề xuất
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
+  const activeFlocks = houses
+    .filter((house) => house.flock !== null)
+    .map((house) => ({ houseCode: house.code, flock: house.flock! }));
+
+  return (
+    <Card className="flex h-full flex-col">
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>Tiến độ đàn đang nuôi (Chu kỳ 42 ngày)</CardTitle>
+        <Badge variant="outline">{activeFlocks.length} đàn</Badge>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col justify-between gap-3">
+        {activeFlocks.length === 0 ? (
+          <p className="py-2 text-xs text-muted-foreground">
+            Hiện chưa có đàn gà nào ở trạng thái đang nuôi.
+          </p>
+        ) : (
+          <ul className="space-y-2.5">
+            {activeFlocks.map(({ houseCode, flock }) => {
+              const pct = Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)));
+              const survival =
+                flock.initialCount > 0
+                  ? formatVn((flock.currentCount / flock.initialCount) * 100, 1)
+                  : "—";
+              return (
+                <li
+                  key={flock.id}
+                  className="rounded-md border border-border/60 bg-secondary/45 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      {houseCode} · <span className="font-mono">{flock.code}</span>
+                    </span>
+                    <span className="text-muted-foreground tabular">
+                      {STAGE_LABELS[flock.stage]} · {flock.ageInDays}/42 ngày
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className={cn(
+                        "h-full rounded-full",
+                        flock.stage === "BROODING"
+                          ? "bg-attention"
+                          : flock.stage === "GROWING"
+                            ? "bg-cold"
+                            : "bg-primary",
+                      )}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground tabular">
+                    <span>
+                      {flock.currentCount.toLocaleString("vi-VN")} /{" "}
+                      {flock.initialCount.toLocaleString("vi-VN")} con
+                    </span>
+                    <span>Tỷ lệ sống {survival}%</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+          <span>Theo dõi tăng trưởng & nhật ký cám/nước</span>
+          <a
+            href="#/flocks"
+            className="inline-flex items-center gap-0.5 font-semibold text-primary-text underline-offset-4 hover:underline"
+          >
+            Quản lý đàn gà
             <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           </a>
         </div>

@@ -1,4 +1,18 @@
-import type { Farm, House, HouseOverview, HouseThreshold, LatestHouseSensors } from "./types";
+import { api } from "./client";
+import type {
+  CreateFarmInput,
+  CreateHouseInput,
+  Farm,
+  House,
+  HouseOverview,
+  HouseStatus,
+  HouseThreshold,
+  LatestHouseSensors,
+  PageResponse,
+  UpdateFarmInput,
+  UpdateHouseInput,
+  UpsertHouseThresholdInput,
+} from "./types";
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
@@ -9,7 +23,9 @@ export const DEMO_FARMS: Farm[] = [
     id: "f-1",
     code: "TR-DUCHOA",
     name: "Trại Đức Hoà",
-    address: "Đức Hoà, Long An",
+    address: "Ấp Bình Tiền, Đức Hoà, Long An",
+    latitude: "10.8792",
+    longitude: "106.4158",
     status: "ACTIVE",
   },
 ];
@@ -21,8 +37,12 @@ export const DEMO_HOUSES: House[] = [
     farmCode: "TR-DUCHOA",
     farmName: "Trại Đức Hoà",
     code: "A",
-    name: "Chuồng A",
+    name: "Chuồng A — Khu Úm",
     capacity: 2000,
+    areaSqm: "1200",
+    lengthM: "80",
+    widthM: "15",
+    heightM: "3.8",
     orientation: "EAST_WEST",
     status: "ACTIVE",
   },
@@ -32,8 +52,12 @@ export const DEMO_HOUSES: House[] = [
     farmCode: "TR-DUCHOA",
     farmName: "Trại Đức Hoà",
     code: "B",
-    name: "Chuồng B",
+    name: "Chuồng B — Khu Sinh trưởng",
     capacity: 2000,
+    areaSqm: "1200",
+    lengthM: "80",
+    widthM: "15",
+    heightM: "3.8",
     orientation: "EAST_WEST",
     status: "ACTIVE",
   },
@@ -43,8 +67,12 @@ export const DEMO_HOUSES: House[] = [
     farmCode: "TR-DUCHOA",
     farmName: "Trại Đức Hoà",
     code: "C",
-    name: "Chuồng C",
+    name: "Chuồng C — Khu Vỗ béo",
     capacity: 1500,
+    areaSqm: "960",
+    lengthM: "64",
+    widthM: "15",
+    heightM: "3.6",
     orientation: "NORTH_SOUTH",
     status: "ACTIVE",
   },
@@ -54,8 +82,12 @@ export const DEMO_HOUSES: House[] = [
     farmCode: "TR-DUCHOA",
     farmName: "Trại Đức Hoà",
     code: "D",
-    name: "Chuồng D",
+    name: "Chuồng D — Cách ly & Vệ sinh",
     capacity: 1800,
+    areaSqm: "1080",
+    lengthM: "72",
+    widthM: "15",
+    heightM: "3.6",
     orientation: "NORTH_SOUTH",
     status: "EMPTY",
   },
@@ -122,6 +154,18 @@ export function buildDemoHouseDetail(houseId: string): {
         maxCritical: "35",
         unit: "ppm",
       },
+      {
+        id: `demo-th-l-${house.id}`,
+        houseId: house.id,
+        metric: "LIGHT_INTENSITY",
+        minNormal: "15",
+        maxNormal: "35",
+        minAttention: "5",
+        maxAttention: "60",
+        minCritical: "0",
+        maxCritical: "90",
+        unit: "lux",
+      },
     ],
     latest: {
       houseId: house.id,
@@ -165,4 +209,64 @@ export function buildDemoHouseDetail(houseId: string): {
       ],
     },
   };
+}
+
+export async function fetchFarms(page = 0, size = 100): Promise<Farm[]> {
+  const res = await api.get<PageResponse<Farm>>(`/farms?page=${page}&size=${size}`);
+  return res.content;
+}
+
+export function createFarm(input: CreateFarmInput): Promise<Farm> {
+  return api.post<Farm>("/farms", input);
+}
+
+export function updateFarm(farmId: string, input: UpdateFarmInput): Promise<Farm> {
+  return api.patch<Farm>(`/farms/${farmId}`, input);
+}
+
+export function buildHousesQuery(filter: {
+  farmId?: string;
+  status?: HouseStatus | "";
+  page?: number;
+  size?: number;
+} = {}): string {
+  const params = new URLSearchParams();
+  if (filter.farmId) params.set("farmId", filter.farmId);
+  if (filter.status) params.set("status", filter.status);
+  if (filter.page !== undefined) params.set("page", String(filter.page));
+  if (filter.size !== undefined) params.set("size", String(filter.size));
+  const search = params.toString();
+  return search ? `/houses?${search}` : "/houses";
+}
+
+export async function fetchHouses(filter: {
+  farmId?: string;
+  status?: HouseStatus | "";
+  page?: number;
+  size?: number;
+} = { page: 0, size: 100 }): Promise<House[]> {
+  const res = await api.get<PageResponse<House>>(buildHousesQuery(filter));
+  return res.content;
+}
+
+export function createHouse(input: CreateHouseInput): Promise<House> {
+  return api.post<House>("/houses", input);
+}
+
+export function updateHouse(houseId: string, input: UpdateHouseInput): Promise<House> {
+  return api.patch<House>(`/houses/${houseId}`, input);
+}
+
+export function fetchHouseThresholds(houseId: string): Promise<HouseThreshold[]> {
+  return api.get<HouseThreshold[]>(`/houses/${houseId}/thresholds`);
+}
+
+export function upsertHouseThresholds(
+  houseId: string,
+  thresholds: UpsertHouseThresholdInput[],
+): Promise<HouseThreshold[]> {
+  if (thresholds.length === 0) {
+    return Promise.reject(new Error("Danh sách ngưỡng cấu hình không được để trống."));
+  }
+  return api.put<HouseThreshold[]>(`/houses/${houseId}/thresholds`, thresholds);
 }

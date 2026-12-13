@@ -10,6 +10,7 @@ import {
   fetchFlocks,
   filterFlocks,
   survivalRatePercent,
+  updateFlock,
 } from "./flocks";
 
 function jsonResponse(body: unknown): Response {
@@ -90,11 +91,13 @@ describe("flocks api", () => {
       quantity: 1000,
       occurredAt: "2026-12-12T08:00:00Z",
     });
+    await updateFlock("f1", { breedType: "Cobb 500", notes: "Đổi cám vỗ béo" });
     await completeFlock("f1");
 
     expect(urls.map((c) => `${c.method ?? "GET"} ${c.url}`)).toEqual([
       "POST /api/v1/flocks/f1/daily-records",
       "POST /api/v1/flocks/f1/events",
+      "PATCH /api/v1/flocks/f1",
       "POST /api/v1/flocks/f1/complete",
     ]);
   });

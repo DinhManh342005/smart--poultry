@@ -38,7 +38,7 @@ export function FlocksPage() {
   const { token, user } = useAuth();
   const isDemo = token === "demo";
   const canWrite =
-    !isDemo && (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
+    isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
   const [flocks, setFlocks] = useState<Flock[]>(isDemo ? DEMO_FLOCK_LIST : []);
   const [houses, setHouses] = useState<House[]>([]);
@@ -145,6 +145,40 @@ export function FlocksPage() {
     setSaving(true);
     setError(null);
     try {
+      if (isDemo) {
+        const startMs = new Date(`${form.startDate}T00:00:00`).getTime();
+        const ageInDays = Number.isFinite(startMs)
+          ? Math.max(0, Math.floor((Date.now() - startMs) / 86_400_000))
+          : 1;
+        const developmentStage =
+          ageInDays <= 14 ? "BROODING" : ageInDays <= 28 ? "GROWING" : "FINISHING";
+        const created: Flock = {
+          id: `demo-flock-${Date.now()}`,
+          houseId: form.houseId || houseOptions[0]?.id || "h-a",
+          code: form.code.trim(),
+          ...(form.breedType.trim() ? { breedType: form.breedType.trim() } : {}),
+          startDate: form.startDate,
+          initialCount,
+          currentCount: initialCount,
+          ageInDays,
+          developmentStage,
+          status: "ACTIVE",
+          sourceType: "SIMULATED",
+          ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+        };
+        setFlocks((prev) => [created, ...prev]);
+        setShowForm(false);
+        setForm({
+          houseId: "",
+          code: "",
+          breedType: "Ross 308",
+          startDate: todayDateString(),
+          initialCount: "1000",
+          notes: "",
+        });
+        return;
+      }
+
       await createFlock({
         houseId: form.houseId || houseOptions[0]?.id || "",
         code: form.code.trim(),
@@ -176,12 +210,12 @@ export function FlocksPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
-            Đàn gà
+            Đàn gà & Lứa nuôi
           </h1>
           <p className="text-sm text-muted-foreground">
             {isDemo
-              ? "Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend."
-              : `${visible.length} đàn${status || houseId ? " (đã lọc)" : ""} · theo dõi tuổi đàn, giai đoạn và tỷ lệ sống.`}
+              ? "Đang xem dữ liệu mẫu — theo dõi chu kỳ nuôi 42 ngày, giai đoạn và tỷ lệ sống."
+              : `${visible.length} đàn${status || houseId ? " (đã lọc)" : ""} · theo dõi tuổi đàn, chu kỳ 42 ngày và tỷ lệ sống.`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -431,6 +465,28 @@ export function FlocksPage() {
                           <StatusBadge tone={flockStageTone(flock.developmentStage)}>
                             {FLOCK_STAGE_LABELS[flock.developmentStage]}
                           </StatusBadge>
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-secondary">
+                            <div
+                              className={cn(
+                                "h-full rounded-full",
+                                flock.status === "COMPLETED"
+                                  ? "bg-normal"
+                                  : flock.developmentStage === "BROODING"
+                                    ? "bg-attention"
+                                    : flock.developmentStage === "GROWING"
+                                      ? "bg-cold"
+                                      : "bg-primary",
+                              )}
+                              style={{
+                                width: `${Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)))}%`,
+                              }}
+                            />
+                          </div>
+                          <span className="text-[11px] text-muted-foreground tabular">
+                            {Math.min(42, flock.ageInDays)}/42N
+                          </span>
                         </div>
                       </td>
                       <td className="px-4 py-3 tabular">
