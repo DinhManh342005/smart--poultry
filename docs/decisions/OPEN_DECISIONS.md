@@ -8,9 +8,9 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 
 | ID | Decision | Current proposal | Why it matters | Status |
 |---|---|---|---|---|
-| DEC-001 | Primary key strategy | UUID/ULID or numeric ID; choose once | DB/API consistency | OPEN |
+| DEC-001 | Primary key strategy | UUID v7 (`ADR-001`) | DB/API consistency | APPROVED |
 | DEC-002 | Authentication token lifecycle | Access + refresh strategy to be specified | Security and client behavior | OPEN |
-| DEC-003 | Database migration tool | Flyway or Liquibase | Schema lifecycle | OPEN |
+| DEC-003 | Database migration tool | Flyway SQL migrations (`ADR-003`) | Schema lifecycle | APPROVED |
 | DEC-004 | File storage | Backblaze B2 (S3-compatible) via `MediaStorage` abstraction + local fallback (`ADR-004`) | Media upload and 2-phase deployment | APPROVED |
 | DEC-005 | AI job execution | In-process worker initially; queue if needed later | Async reliability | OPEN |
 | DEC-006 | Device communication | HTTP initially vs MQTT | Simulator and future hardware | OPEN |
@@ -20,12 +20,12 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 | DEC-010 | Flock daily records | One aggregate/day vs multiple shifts | Reporting and data model | OPEN |
 | DEC-011 | Simulation clock | Global demo clock vs per-flock simulation date | Reproducible demo | OPEN |
 | DEC-012 | Model choice | Select after dataset/license/hardware evaluation | AI feasibility | OPEN |
-| DEC-013 | CV region overlap | Center-point assignment recommended as simple default | Region count consistency | OPEN |
-| DEC-014 | Forecast horizon | 5–15 minutes stated in baseline; exact horizons TBD | Model input/output | OPEN |
+| DEC-013 | CV region overlap | Center-point assignment (`ADR-013`) | Region count consistency | APPROVED |
+| DEC-014 | Forecast horizon | 10-min horizon, 1-min sampling, 60-min history (`ADR-014`) | Model input/output | APPROVED |
 | DEC-015 | Automatic safe state | Define per actuator and failure mode | Control safety | OPEN |
 | DEC-016 | Threshold source | Versioned, cited husbandry configuration; no hardcoded universal values | Animal welfare and control | OPEN |
 | DEC-017 | Android/Desktop delivery | Web first; confirm whether both are mandatory for final evaluation | Scope and workload | OPEN |
-| DEC-018 | Alert lifecycle enums | Proposed enum in [Backend Spec](../specifications/backend/BACKEND_SPECIFICATION.md) | API/UI consistency | OPEN |
+| DEC-018 | Alert lifecycle enums | 3 severity levels (`ADR-018`) and lifecycle enums in [Backend Spec](../specifications/backend/BACKEND_SPECIFICATION.md) | API/UI consistency | APPROVED |
 | DEC-019 | Data retention | Raw telemetry/media/AI artifact retention | Storage and performance | OPEN |
 | DEC-020 | User scope model | Role + farm/house assignment | Authorization model | OPEN |
 
