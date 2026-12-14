@@ -1,14 +1,18 @@
 package com.example.poultry.media.controller;
 
+import java.net.URI;
 import java.time.Instant;
 
 import com.example.poultry.common.response.ApiResponse;
 import com.example.poultry.common.response.PageResponse;
 import com.example.poultry.media.domain.MediaSourceType;
 import com.example.poultry.media.domain.MediaTypeKind;
+import com.example.poultry.media.dto.request.CreateUploadTicketRequest;
 import com.example.poultry.media.dto.response.MediaFileResponse;
+import com.example.poultry.media.dto.response.UploadTicketResponse;
 import com.example.poultry.media.service.MediaService;
 import com.example.poultry.media.service.MediaService.StoredMediaResource;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.core.io.Resource;
@@ -24,6 +28,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -40,6 +45,19 @@ public class MediaController {
 
 	public MediaController(MediaService mediaService) {
 		this.mediaService = mediaService;
+	}
+
+	@PostMapping("/upload-ticket")
+	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasAnyRole('ADMIN', 'FARM_MANAGER', 'STAFF')")
+	public ApiResponse<UploadTicketResponse> createUploadTicket(@Valid @RequestBody CreateUploadTicketRequest request) {
+		return ApiResponse.ok(this.mediaService.createUploadTicket(request));
+	}
+
+	@PostMapping("/{mediaId}/complete")
+	@PreAuthorize("hasAnyRole('ADMIN', 'FARM_MANAGER', 'STAFF')")
+	public ApiResponse<MediaFileResponse> completeUpload(@PathVariable String mediaId) {
+		return ApiResponse.ok(this.mediaService.completeUpload(mediaId));
 	}
 
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -71,6 +89,9 @@ public class MediaController {
 	@GetMapping("/{mediaId}/content")
 	public ResponseEntity<Resource> downloadMediaContent(@PathVariable String mediaId) {
 		StoredMediaResource stored = this.mediaService.loadMediaContent(mediaId);
+		if (stored.redirectUrl() != null) {
+			return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(stored.redirectUrl())).build();
+		}
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(stored.mimeType()))
 			.header(HttpHeaders.CONTENT_DISPOSITION,

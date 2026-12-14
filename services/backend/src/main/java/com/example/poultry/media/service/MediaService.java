@@ -4,9 +4,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -28,13 +27,19 @@ import com.example.poultry.flock.service.FlockCatalogService;
 import com.example.poultry.media.config.MediaProperties;
 import com.example.poultry.media.domain.MediaFileEntity;
 import com.example.poultry.media.domain.MediaSourceType;
+import com.example.poultry.media.domain.MediaStorageProvider;
 import com.example.poultry.media.domain.MediaTypeKind;
+import com.example.poultry.media.domain.MediaUploadStatus;
+import com.example.poultry.media.dto.request.CreateUploadTicketRequest;
 import com.example.poultry.media.dto.response.MediaFileResponse;
+import com.example.poultry.media.dto.response.UploadTicketResponse;
 import com.example.poultry.media.repository.MediaFileRepository;
+import com.example.poultry.media.storage.MediaStorage;
+import com.example.poultry.media.storage.MediaStorage.ObjectMetadata;
+import com.example.poultry.media.storage.MediaStorage.PresignedUpload;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -64,16 +69,84 @@ public class MediaService implements MediaCatalogService {
 
 	private final MediaProperties mediaProperties;
 
+	private final MediaStorage mediaStorage;
+
 	private final HouseCatalogService houseCatalogService;
 
 	private final FlockCatalogService flockCatalogService;
 
 	public MediaService(MediaFileRepository mediaFileRepository, MediaProperties mediaProperties,
-			HouseCatalogService houseCatalogService, FlockCatalogService flockCatalogService) {
+			MediaStorage mediaStorage, HouseCatalogService houseCatalogService,
+			FlockCatalogService flockCatalogService) {
 		this.mediaFileRepository = mediaFileRepository;
 		this.mediaProperties = mediaProperties;
+		this.mediaStorage = mediaStorage;
 		this.houseCatalogService = houseCatalogService;
 		this.flockCatalogService = flockCatalogService;
+	}
+
+	@Transactional
+	public UploadTicketResponse createUploadTicket(CreateUploadTicketRequest request) {
+		if (request.fileSize() > this.mediaProperties.maxFileSizeBytes()) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+					"File size exceeds maximum limit (" + this.mediaProperties.maxFileSizeBytes() + " bytes)");
+		}
+
+		String sanitizedOriginal = sanitizeOriginalFilename(request.originalFilename());
+		AllowedFormat format = resolveAndValidateFormat(sanitizedOriginal, request.contentType());
+
+		String normalizedHouseId = validateHouseId(request.houseId());
+		String normalizedFlockId = validateFlockId(request.flockId());
+
+		String mediaId = UuidV7Generator.generate();
+		String objectKey = "media/" + mediaId + "/original." + format.extension();
+
+		Duration putTtl = Duration.ofSeconds(this.mediaProperties.s3().effectivePutExpirySeconds());
+		PresignedUpload presigned = this.mediaStorage.presignPut(objectKey, format.canonicalMime(), putTtl);
+
+		String actorId = SecurityUtils.requireCurrentUser().userId();
+		MediaFileEntity entity = new MediaFileEntity(mediaId, objectKey, sanitizedOriginal, format.mediaType(),
+				request.fileSize(), format.canonicalMime(), null, null, null, normalizedHouseId, normalizedFlockId,
+				request.sourceType() == null ? MediaSourceType.REAL_OBSERVATION : request.sourceType(),
+				trimOrNull(request.sourceDataset()), request.capturedAt(), actorId, this.mediaStorage.provider(),
+				MediaUploadStatus.PENDING);
+		this.mediaFileRepository.save(entity);
+
+		log.info("Issued upload ticket for media {} (provider={}, key={})", mediaId, this.mediaStorage.provider(),
+				objectKey);
+		return new UploadTicketResponse(mediaId, objectKey, presigned.url(), presigned.requiredHeaders(),
+				presigned.expiresAt(), MediaUploadStatus.PENDING);
+	}
+
+	@Transactional
+	public MediaFileResponse completeUpload(String mediaId) {
+		MediaFileEntity entity = findMediaOrThrow(mediaId);
+		if (entity.getUploadStatus() == MediaUploadStatus.READY) {
+			return MediaFileResponse.from(entity);
+		}
+
+		ObjectMetadata metadata = this.mediaStorage.headObject(entity.getStorageKey())
+			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+					"Uploaded media object not found in storage"));
+
+		if (metadata.contentLength() == 0) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Uploaded media object must not be empty");
+		}
+		if (metadata.contentLength() > this.mediaProperties.maxFileSizeBytes()) {
+			this.mediaStorage.deleteObject(entity.getStorageKey());
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Uploaded media object exceeds maximum limit ("
+					+ this.mediaProperties.maxFileSizeBytes() + " bytes)");
+		}
+
+		long verifiedSize = metadata.contentLength() > 0 ? metadata.contentLength() : entity.getFileSize();
+		String verifiedMime = (metadata.contentType() != null && !metadata.contentType().isBlank())
+				? metadata.contentType() : entity.getMimeType();
+		entity.markReady(verifiedSize, verifiedMime);
+		this.mediaFileRepository.save(entity);
+
+		log.info("Completed media upload {} (size={}, provider={})", mediaId, verifiedSize,
+				entity.getStorageProvider());
+		return MediaFileResponse.from(entity);
 	}
 
 	@Transactional
@@ -90,44 +163,39 @@ public class MediaService implements MediaCatalogService {
 		String sanitizedOriginal = sanitizeOriginalFilename(file.getOriginalFilename());
 		AllowedFormat format = resolveAndValidateFormat(sanitizedOriginal, file.getContentType());
 
-		String normalizedHouseId = trimOrNull(houseId);
-		if (normalizedHouseId != null) {
-			this.houseCatalogService.requireHouseExists(normalizedHouseId);
-		}
-		String normalizedFlockId = trimOrNull(flockId);
-		if (normalizedFlockId != null) {
-			this.flockCatalogService.requireFlockExists(normalizedFlockId);
-		}
+		String normalizedHouseId = validateHouseId(houseId);
+		String normalizedFlockId = validateFlockId(flockId);
 
 		String mediaId = UuidV7Generator.generate();
-		String folder = LocalDate.now(ZoneOffset.UTC).format(MONTH_FOLDER);
-		String storageKey = folder + "/" + mediaId + "." + format.extension();
+		MediaStorageProvider provider = this.mediaStorage.provider();
+		String storageKey = (provider == MediaStorageProvider.S3)
+				? "media/" + mediaId + "/original." + format.extension()
+				: LocalDate.now(ZoneOffset.UTC).format(MONTH_FOLDER) + "/" + mediaId + "." + format.extension();
 
-		Path targetPath = resolveSafeStoragePath(storageKey);
-		try {
-			Files.createDirectories(targetPath.getParent());
-			try (InputStream in = file.getInputStream()) {
-				Files.copy(in, targetPath, StandardCopyOption.REPLACE_EXISTING);
-			}
+		try (InputStream in = file.getInputStream()) {
+			this.mediaStorage.putObject(storageKey, in, file.getSize(), format.canonicalMime());
 		}
 		catch (IOException ex) {
-			log.error("Failed to store media file {}", storageKey, ex);
+			log.error("Failed to read uploaded multipart stream for {}", storageKey, ex);
 			throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to store uploaded media");
 		}
 
 		Integer width = null;
 		Integer height = null;
 		if (format.mediaType() == MediaTypeKind.IMAGE) {
-			try {
-				BufferedImage img = ImageIO.read(targetPath.toFile());
-				if (img != null) {
-					width = img.getWidth();
-					height = img.getHeight();
+			Path localPath = this.mediaStorage.resolveLocalPath(storageKey).orElse(null);
+			if (localPath != null) {
+				try {
+					BufferedImage img = ImageIO.read(localPath.toFile());
+					if (img != null) {
+						width = img.getWidth();
+						height = img.getHeight();
+					}
 				}
-			}
-			catch (IOException ignored) {
-				// Codec-optional image dimensions; AI VisionService will populate
-				// width/height
+				catch (IOException ignored) {
+					// Codec-optional image dimensions; AI VisionService will populate
+					// width/height
+				}
 			}
 		}
 
@@ -135,9 +203,10 @@ public class MediaService implements MediaCatalogService {
 		MediaFileEntity entity = new MediaFileEntity(mediaId, storageKey, sanitizedOriginal, format.mediaType(),
 				file.getSize(), format.canonicalMime(), width, height, null, normalizedHouseId, normalizedFlockId,
 				sourceType == null ? MediaSourceType.REAL_OBSERVATION : sourceType, trimOrNull(sourceDataset),
-				capturedAt, actorId);
+				capturedAt, actorId, provider, MediaUploadStatus.READY);
 		this.mediaFileRepository.save(entity);
-		log.info("Stored media {} (type={}, size={}, key={})", mediaId, format.mediaType(), file.getSize(), storageKey);
+		log.info("Stored media {} (provider={}, type={}, size={}, key={})", mediaId, provider, format.mediaType(),
+				file.getSize(), storageKey);
 		return MediaFileResponse.from(entity);
 	}
 
@@ -171,11 +240,19 @@ public class MediaService implements MediaCatalogService {
 	@Transactional(readOnly = true)
 	public StoredMediaResource loadMediaContent(String mediaId) {
 		MediaFileEntity entity = findMediaOrThrow(mediaId);
-		Path filePath = resolveSafeStoragePath(entity.getStorageKey());
-		if (!Files.isRegularFile(filePath)) {
-			throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Stored media content not found");
+		if (entity.getUploadStatus() != MediaUploadStatus.READY) {
+			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Media upload is not completed yet");
 		}
-		return new StoredMediaResource(new FileSystemResource(filePath),
+		if (entity.getStorageProvider() == MediaStorageProvider.S3) {
+			Duration getTtl = Duration.ofSeconds(this.mediaProperties.s3().effectiveGetExpirySeconds());
+			String redirectUrl = this.mediaStorage.presignGet(entity.getStorageKey(), getTtl);
+			return new StoredMediaResource(null, redirectUrl,
+					entity.getMimeType() == null ? "application/octet-stream" : entity.getMimeType(),
+					entity.getOriginalFilename() == null ? entity.getId() : entity.getOriginalFilename());
+		}
+		Resource resource = this.mediaStorage.loadAsResource(entity.getStorageKey())
+			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Stored media content not found"));
+		return new StoredMediaResource(resource, null,
 				entity.getMimeType() == null ? "application/octet-stream" : entity.getMimeType(),
 				entity.getOriginalFilename() == null ? entity.getId() : entity.getOriginalFilename());
 	}
@@ -184,9 +261,21 @@ public class MediaService implements MediaCatalogService {
 	@Transactional(readOnly = true)
 	public MediaSummary getMediaSummary(String mediaId) {
 		MediaFileEntity entity = findMediaOrThrow(mediaId);
-		Path filePath = resolveSafeStoragePath(entity.getStorageKey());
-		return new MediaSummary(entity.getId(), entity.getStorageKey(), filePath, entity.getMediaType(),
-				entity.getHouseId(), entity.getFlockId(), entity.getSourceType());
+		Path localPath = this.mediaStorage.resolveLocalPath(entity.getStorageKey()).orElse(null);
+		return new MediaSummary(entity.getId(), entity.getStorageKey(), localPath, entity.getMediaType(),
+				entity.getStorageProvider(), entity.getUploadStatus(), entity.getHouseId(), entity.getFlockId(),
+				entity.getSourceType());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public String generatePresignedGetUrl(String mediaId) {
+		MediaFileEntity entity = findMediaOrThrow(mediaId);
+		if (entity.getUploadStatus() != MediaUploadStatus.READY) {
+			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Media upload is not completed yet");
+		}
+		Duration getTtl = Duration.ofSeconds(this.mediaProperties.s3().effectiveGetExpirySeconds());
+		return this.mediaStorage.presignGet(entity.getStorageKey(), getTtl);
 	}
 
 	@Override
@@ -203,13 +292,20 @@ public class MediaService implements MediaCatalogService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Media file not found"));
 	}
 
-	private Path resolveSafeStoragePath(String storageKey) {
-		Path root = Path.of(this.mediaProperties.storageDir()).toAbsolutePath().normalize();
-		Path resolved = root.resolve(storageKey).normalize();
-		if (!resolved.startsWith(root)) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Invalid storage key");
+	private String validateHouseId(String houseId) {
+		String normalized = trimOrNull(houseId);
+		if (normalized != null) {
+			this.houseCatalogService.requireHouseExists(normalized);
 		}
-		return resolved;
+		return normalized;
+	}
+
+	private String validateFlockId(String flockId) {
+		String normalized = trimOrNull(flockId);
+		if (normalized != null) {
+			this.flockCatalogService.requireFlockExists(normalized);
+		}
+		return normalized;
 	}
 
 	private String sanitizeOriginalFilename(String rawName) {
@@ -249,7 +345,7 @@ public class MediaService implements MediaCatalogService {
 	private record AllowedFormat(String extension, String canonicalMime, MediaTypeKind mediaType) {
 	}
 
-	public record StoredMediaResource(Resource resource, String mimeType, String filename) {
+	public record StoredMediaResource(Resource resource, String redirectUrl, String mimeType, String filename) {
 	}
 
 }
