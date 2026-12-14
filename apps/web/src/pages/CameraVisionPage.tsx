@@ -522,10 +522,10 @@ export function CameraVisionPage() {
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
-          {/* Left: 16:9 Vision Viewport + Media Strip */}
-          <div className="space-y-4">
-            <Card className="overflow-hidden p-0">
+        <div className="space-y-4">
+          <div className="grid items-stretch gap-4 xl:grid-cols-[1.55fr_1fr]">
+            {/* Left: 16:9 Vision Viewport */}
+            <Card className="flex flex-col overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
@@ -550,375 +550,388 @@ export function CameraVisionPage() {
                 )}
               </div>
 
-              {/* 16:9 Annotated Frame */}
-              <div
-                className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
-                aria-label="Khung hình phân tích AI Vision"
-                onMouseMove={
-                  showZones && selectedMedia?.mediaType !== "VIDEO"
-                    ? (event) => {
-                        const rect = event.currentTarget.getBoundingClientRect();
-                        if (rect.width <= 0) return;
-                        const relX = (event.clientX - rect.left) / rect.width;
-                        const zoneIdx = relX < 1 / 3 ? 0 : relX < 2 / 3 ? 1 : 2;
-                        setHoveredZoneIdx((prev) => (prev === zoneIdx ? prev : zoneIdx));
-                      }
-                    : undefined
-                }
-                onMouseLeave={showZones ? () => setHoveredZoneIdx(null) : undefined}
-              >
-                {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
-                  <img
-                    src={activePreviewUrl}
-                    alt={selectedMedia?.originalFilename ?? "Khung hình chuồng"}
-                    className="h-full w-full object-fill"
-                  />
-                ) : activePreviewUrl && selectedMedia?.mediaType === "VIDEO" ? (
-                  <video src={activePreviewUrl} controls className="h-full w-full object-contain" />
-                ) : (
-                  <SyntheticCoopBackdrop detections={parsed.detections} />
-                )}
+              {/* 16:9 Annotated Frame (căn giữa trong vùng nền tối để đáy 2 cột luôn khớp phẳng) */}
+              <div className="flex flex-1 items-center bg-[#161b22]">
+                <div
+                  className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
+                  aria-label="Khung hình phân tích AI Vision"
+                  onMouseMove={
+                    showZones && selectedMedia?.mediaType !== "VIDEO"
+                      ? (event) => {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          if (rect.width <= 0) return;
+                          const relX = (event.clientX - rect.left) / rect.width;
+                          const zoneIdx = relX < 1 / 3 ? 0 : relX < 2 / 3 ? 1 : 2;
+                          setHoveredZoneIdx((prev) => (prev === zoneIdx ? prev : zoneIdx));
+                        }
+                      : undefined
+                  }
+                  onMouseLeave={showZones ? () => setHoveredZoneIdx(null) : undefined}
+                >
+                  {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
+                    <img
+                      src={activePreviewUrl}
+                      alt={selectedMedia?.originalFilename ?? "Khung hình chuồng"}
+                      className="h-full w-full object-fill"
+                    />
+                  ) : activePreviewUrl && selectedMedia?.mediaType === "VIDEO" ? (
+                    <video
+                      src={activePreviewUrl}
+                      controls
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <SyntheticCoopBackdrop detections={parsed.detections} />
+                  )}
 
-                {/* 3-Zone Dividers & 2-Way Hover Highlight (TRÁI / GIỮA / PHẢI) */}
-                {showZones ? (
-                  <div className="pointer-events-none absolute inset-0">
-                    {[0, 1, 2].map((zoneIdx) => {
-                      const activeZone = hoveredZoneIdx === zoneIdx;
-                      const dimmedZone = hoveredZoneIdx !== null && hoveredZoneIdx !== zoneIdx;
-                      return (
-                        <div
-                          key={`zone-slice-${zoneIdx}`}
-                          style={{
-                            left: `${(zoneIdx * 100) / 3}%`,
-                            width: "33.3334%",
-                          }}
-                          className={cn(
-                            "absolute inset-y-0 transition-[background-color,box-shadow,opacity] duration-200",
-                            activeZone
-                              ? "bg-amber-400/15 shadow-[inset_0_0_0_1.5px_rgba(251,191,36,0.75)]"
-                              : dimmedZone
-                                ? "bg-black/35"
-                                : "bg-transparent",
+                  {/* 3-Zone Dividers & 2-Way Hover Highlight (TRÁI / GIỮA / PHẢI) */}
+                  {showZones ? (
+                    <div className="pointer-events-none absolute inset-0">
+                      {[0, 1, 2].map((zoneIdx) => {
+                        const activeZone = hoveredZoneIdx === zoneIdx;
+                        const dimmedZone = hoveredZoneIdx !== null && hoveredZoneIdx !== zoneIdx;
+                        return (
+                          <div
+                            key={`zone-slice-${zoneIdx}`}
+                            style={{
+                              left: `${(zoneIdx * 100) / 3}%`,
+                              width: "33.3334%",
+                            }}
+                            className={cn(
+                              "absolute inset-y-0 transition-[background-color,box-shadow,opacity] duration-200",
+                              activeZone
+                                ? "bg-amber-400/15 shadow-[inset_0_0_0_1.5px_rgba(251,191,36,0.75)]"
+                                : dimmedZone
+                                  ? "bg-black/35"
+                                  : "bg-transparent",
+                            )}
+                          />
+                        );
+                      })}
+                      <div
+                        className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
+                        style={{ left: "33.333%" }}
+                      />
+                      <div
+                        className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
+                        style={{ left: "66.667%" }}
+                      />
+                      <span
+                        className={cn(
+                          "absolute left-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                          hoveredZoneIdx === 0
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-black/70 text-amber-200",
+                        )}
+                      >
+                        KHU TRÁI
+                      </span>
+                      <span
+                        className={cn(
+                          "absolute left-1/2 top-2 -translate-x-1/2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                          hoveredZoneIdx === 1
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-black/70 text-amber-200",
+                        )}
+                      >
+                        KHU GIỮA
+                      </span>
+                      <span
+                        className={cn(
+                          "absolute right-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                          hoveredZoneIdx === 2
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-black/70 text-amber-200",
+                        )}
+                      >
+                        KHU PHẢI
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {/* DBSCAN Dense Piling Clusters */}
+                  {showClusters
+                    ? parsed.clusters.map((cluster) => {
+                        const diameterPct = Math.max(14, Math.min(48, cluster.spreadRadius * 200));
+                        return (
+                          <div
+                            key={`cluster-${cluster.clusterId}`}
+                            style={{
+                              left: `${(cluster.centroidX * 100).toFixed(2)}%`,
+                              top: `${(cluster.centroidY * 100).toFixed(2)}%`,
+                              width: `${diameterPct.toFixed(1)}%`,
+                              height: `${(diameterPct * 1.45).toFixed(1)}%`,
+                            }}
+                            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-red-400 bg-red-500/18"
+                          >
+                            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-700 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow">
+                              Tụ đàn dày ({cluster.memberCount} con)
+                            </span>
+                          </div>
+                        );
+                      })
+                    : null}
+
+                  {/* YOLO Center-Normalized Bounding Boxes */}
+                  {showBoxes
+                    ? parsed.detections.map((det) => {
+                        const leftPct = Math.max(0, (det.bbox.x - det.bbox.w / 2) * 100);
+                        const topPct = Math.max(0, (det.bbox.y - det.bbox.h / 2) * 100);
+                        const widthPct = Math.min(100 - leftPct, det.bbox.w * 100);
+                        const heightPct = Math.min(100 - topPct, det.bbox.h * 100);
+                        return (
+                          <div
+                            key={det.id}
+                            style={{
+                              left: `${leftPct.toFixed(2)}%`,
+                              top: `${topPct.toFixed(2)}%`,
+                              width: `${widthPct.toFixed(2)}%`,
+                              height: `${heightPct.toFixed(2)}%`,
+                            }}
+                            className="pointer-events-none absolute rounded-[4px] border-2 border-amber-400 bg-amber-400/10"
+                          >
+                            <span className="absolute -top-[18px] left-0 rounded bg-amber-400 px-1 py-0.5 font-mono text-[11px] font-bold leading-none text-slate-950">
+                              {Math.round(det.confidence * 100)}%
+                            </span>
+                          </div>
+                        );
+                      })
+                    : null}
+                </div>
+              </div>
+            </Card>
+
+            {/* Right: Detection KPIs, 3-Zone Distribution, Cluster Alert & Provenance */}
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3.5">
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Cá thể trong khung
+                  </div>
+                  <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                    <CountUpValue
+                      key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
+                      value={parsed.totalCount}
+                      unit="con"
+                    />
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    Đếm trên {parsed.framesProcessed} khung hình
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Độ tự tin trung bình
+                  </div>
+                  <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                    {parsed.avgConfidence !== null
+                      ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
+                      : "—"}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    Thời gian xử lý: {parsed.processingTimeMs ?? "—"} ms
+                  </div>
+                </Card>
+              </div>
+
+              {parsed.clusters.length > 0 ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
+                >
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                  <div>
+                    <div className="font-semibold">
+                      Phát hiện {parsed.clusters.length} cụm tụ đàn mật độ cao (DBSCAN)
+                    </div>
+                    <p className="mt-0.5">
+                      Có {parsed.clusters[0]?.memberCount ?? 0} cá thể tụ sát nhau ở toạ độ (
+                      {Math.round((parsed.clusters[0]?.centroidX ?? 0) * 100)}%,{" "}
+                      {Math.round((parsed.clusters[0]?.centroidY ?? 0) * 100)}%). Khuyến nghị kiểm
+                      tra nhiệt độ cục bộ hoặc luồng gió lùa tại chuồng.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Phân bố mật độ 3 vùng */}
+              <Card className="p-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Phân bố mật độ theo vùng khung hình
+                  </h2>
+                  <span className="text-xs text-muted-foreground">Chuẩn DEC-013 (tâm bbox)</span>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {parsed.regions.map((region, regionIdx) => {
+                    const pct = Math.round(region.ratio * 100);
+                    const fillPct = Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0));
+                    const highSkew = pct >= 55 && parsed.totalCount >= 5;
+                    const isHovered = hoveredZoneIdx === regionIdx;
+                    return (
+                      <div
+                        key={region.regionId}
+                        tabIndex={0}
+                        onMouseEnter={() => setHoveredZoneIdx(regionIdx)}
+                        onMouseLeave={() =>
+                          setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))
+                        }
+                        onFocus={() => setHoveredZoneIdx(regionIdx)}
+                        onBlur={() =>
+                          setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))
+                        }
+                        className={cn(
+                          "-mx-2 space-y-1.5 rounded-sm px-2 py-1.5 text-xs transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                          isHovered ? "bg-primary/10" : "hover:bg-secondary/45",
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={cn(
+                              "font-medium transition-colors duration-200",
+                              isHovered ? "text-primary-text" : "text-foreground",
+                            )}
+                          >
+                            {region.regionName}
+                          </span>
+                          <span className="font-mono text-muted-foreground tabular">
+                            <SmoothNumber
+                              value={region.count}
+                              duration={1050}
+                              reactiveDuration={780}
+                              delay={regionIdx * 110}
+                            />{" "}
+                            con (
+                            <SmoothNumber
+                              value={pct}
+                              suffix="%"
+                              duration={1050}
+                              reactiveDuration={780}
+                              delay={regionIdx * 110}
+                            />
+                            )
+                          </span>
+                        </div>
+                        <AnimatedProgressBar
+                          percent={fillPct}
+                          delayMs={regionIdx * 110}
+                          durationMs={1050}
+                          reactiveDurationMs={780}
+                          sheen={highSkew}
+                          trackClassName="h-2 w-full"
+                          barClassName={cn(
+                            "transition-[background-color,filter] duration-200",
+                            highSkew ? "bg-attention" : "bg-primary",
+                            isHovered && "brightness-110",
                           )}
                         />
-                      );
-                    })}
-                    <div
-                      className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
-                      style={{ left: "33.333%" }}
-                    />
-                    <div
-                      className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
-                      style={{ left: "66.667%" }}
-                    />
-                    <span
-                      className={cn(
-                        "absolute left-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
-                        hoveredZoneIdx === 0
-                          ? "bg-amber-400 text-slate-950"
-                          : "bg-black/70 text-amber-200",
-                      )}
-                    >
-                      KHU TRÁI
-                    </span>
-                    <span
-                      className={cn(
-                        "absolute left-1/2 top-2 -translate-x-1/2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
-                        hoveredZoneIdx === 1
-                          ? "bg-amber-400 text-slate-950"
-                          : "bg-black/70 text-amber-200",
-                      )}
-                    >
-                      KHU GIỮA
-                    </span>
-                    <span
-                      className={cn(
-                        "absolute right-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
-                        hoveredZoneIdx === 2
-                          ? "bg-amber-400 text-slate-950"
-                          : "bg-black/70 text-amber-200",
-                      )}
-                    >
-                      KHU PHẢI
-                    </span>
-                  </div>
-                ) : null}
-
-                {/* DBSCAN Dense Piling Clusters */}
-                {showClusters
-                  ? parsed.clusters.map((cluster) => {
-                      const diameterPct = Math.max(14, Math.min(48, cluster.spreadRadius * 200));
-                      return (
-                        <div
-                          key={`cluster-${cluster.clusterId}`}
-                          style={{
-                            left: `${(cluster.centroidX * 100).toFixed(2)}%`,
-                            top: `${(cluster.centroidY * 100).toFixed(2)}%`,
-                            width: `${diameterPct.toFixed(1)}%`,
-                            height: `${(diameterPct * 1.45).toFixed(1)}%`,
-                          }}
-                          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-red-400 bg-red-500/18"
-                        >
-                          <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-700 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow">
-                            Tụ đàn dày ({cluster.memberCount} con)
-                          </span>
-                        </div>
-                      );
-                    })
-                  : null}
-
-                {/* YOLO Center-Normalized Bounding Boxes */}
-                {showBoxes
-                  ? parsed.detections.map((det) => {
-                      const leftPct = Math.max(0, (det.bbox.x - det.bbox.w / 2) * 100);
-                      const topPct = Math.max(0, (det.bbox.y - det.bbox.h / 2) * 100);
-                      const widthPct = Math.min(100 - leftPct, det.bbox.w * 100);
-                      const heightPct = Math.min(100 - topPct, det.bbox.h * 100);
-                      return (
-                        <div
-                          key={det.id}
-                          style={{
-                            left: `${leftPct.toFixed(2)}%`,
-                            top: `${topPct.toFixed(2)}%`,
-                            width: `${widthPct.toFixed(2)}%`,
-                            height: `${heightPct.toFixed(2)}%`,
-                          }}
-                          className="pointer-events-none absolute rounded-[4px] border-2 border-amber-400 bg-amber-400/10"
-                        >
-                          <span className="absolute -top-[18px] left-0 rounded bg-amber-400 px-1 py-0.5 font-mono text-[11px] font-bold leading-none text-slate-950">
-                            {Math.round(det.confidence * 100)}%
-                          </span>
-                        </div>
-                      );
-                    })
-                  : null}
-              </div>
-            </Card>
-
-            {/* Media Gallery Selector */}
-            <Card className="p-3.5">
-              <div className="mb-2.5 flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  Danh sách tệp media ({mediaFiles.length})
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Chọn khung hình để xem hoặc chạy lại AI
-                </span>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {mediaFiles.map((item) => {
-                  const active = selectedMedia?.id === item.id;
-                  const itemJob = jobsByMedia[item.id];
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectMedia(item)}
-                      className={cn(
-                        "flex flex-col items-start gap-1 rounded-md border p-2.5 text-left text-xs transition-colors",
-                        active
-                          ? "border-primary/60 bg-primary/12 text-foreground"
-                          : "border-border/70 bg-secondary/35 text-muted-foreground hover:bg-secondary/65",
-                      )}
-                    >
-                      <div className="flex w-full items-center justify-between gap-1.5">
-                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono font-semibold text-foreground">
-                          <FileImage className="size-3.5 shrink-0 text-primary-text" aria-hidden />
-                          <span className="truncate">{item.originalFilename}</span>
-                        </span>
                       </div>
-                      <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                        <span>{houseLabel(item.houseId)}</span>
-                        <span className="tabular">{formatBytes(item.fileSize)}</span>
-                      </div>
-                      <div className="flex w-full items-center justify-between text-xs">
-                        <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
-                        {itemJob ? (
-                          <span className="font-semibold text-normal">
-                            {ANALYSIS_STATUS_LABELS[itemJob.status]}
-                          </span>
-                        ) : (
-                          <span>{formatRelative(item.createdAt)}</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          </div>
-
-          {/* Right: Detection KPIs, 3-Zone Distribution, Cluster Alert & Provenance */}
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="p-3.5">
-                <div className="text-xs font-semibold text-muted-foreground">
-                  Cá thể trong khung
-                </div>
-                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
-                  <CountUpValue
-                    key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
-                    value={parsed.totalCount}
-                    unit="con"
-                  />
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  Đếm trên {parsed.framesProcessed} khung hình
+                    );
+                  })}
                 </div>
               </Card>
-              <Card className="p-3.5">
-                <div className="text-xs font-semibold text-muted-foreground">
-                  Độ tự tin trung bình
-                </div>
-                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
-                  {parsed.avgConfidence !== null
-                    ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
-                    : "—"}
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  Thời gian xử lý: {parsed.processingTimeMs ?? "—"} ms
-                </div>
+
+              {/* Truy xuất nguồn gốc media & Job AI */}
+              <Card className="flex-1 p-4">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Truy xuất nguồn gốc & Thông tin Job AI
+                </h2>
+                {selectedMedia ? (
+                  <dl className="mt-3 divide-y divide-border/60 text-xs">
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Tệp gốc</dt>
+                      <dd className="truncate font-mono text-foreground">
+                        {selectedMedia.originalFilename}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Nguồn media</dt>
+                      <dd className="font-medium text-foreground">
+                        {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
+                        {selectedMedia.sourceDataset ? ` (${selectedMedia.sourceDataset})` : ""}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Mô hình suy luận</dt>
+                      <dd className="font-mono text-foreground">
+                        {activeJob?.modelName ?? "—"}
+                        {activeJob?.modelVersion ? ` v${activeJob.modelVersion}` : ""}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Mã job gần nhất</dt>
+                      <dd className="truncate font-mono text-foreground">
+                        {activeJob?.id ?? "Chưa chạy"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Thời điểm chụp / tải lên</dt>
+                      <dd className="text-foreground tabular">
+                        {formatDate(selectedMedia.capturedAt ?? selectedMedia.createdAt)}
+                      </dd>
+                    </div>
+                  </dl>
+                ) : null}
               </Card>
             </div>
-
-            {parsed.clusters.length > 0 ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
-              >
-                <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                <div>
-                  <div className="font-semibold">
-                    Phát hiện {parsed.clusters.length} cụm tụ đàn mật độ cao (DBSCAN)
-                  </div>
-                  <p className="mt-0.5">
-                    Có {parsed.clusters[0]?.memberCount ?? 0} cá thể tụ sát nhau ở toạ độ (
-                    {Math.round((parsed.clusters[0]?.centroidX ?? 0) * 100)}%,{" "}
-                    {Math.round((parsed.clusters[0]?.centroidY ?? 0) * 100)}%). Khuyến nghị kiểm tra
-                    nhiệt độ cục bộ hoặc luồng gió lùa tại chuồng.
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Phân bố mật độ 3 vùng */}
-            <Card className="p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Phân bố mật độ theo vùng khung hình
-                </h2>
-                <span className="text-xs text-muted-foreground">Chuẩn DEC-013 (tâm bbox)</span>
-              </div>
-              <div className="mt-3 space-y-2">
-                {parsed.regions.map((region, regionIdx) => {
-                  const pct = Math.round(region.ratio * 100);
-                  const fillPct = Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0));
-                  const highSkew = pct >= 55 && parsed.totalCount >= 5;
-                  const isHovered = hoveredZoneIdx === regionIdx;
-                  return (
-                    <div
-                      key={region.regionId}
-                      tabIndex={0}
-                      onMouseEnter={() => setHoveredZoneIdx(regionIdx)}
-                      onMouseLeave={() =>
-                        setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))
-                      }
-                      onFocus={() => setHoveredZoneIdx(regionIdx)}
-                      onBlur={() => setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))}
-                      className={cn(
-                        "-mx-2 space-y-1.5 rounded-sm px-2 py-1.5 text-xs transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                        isHovered ? "bg-primary/10" : "hover:bg-secondary/45",
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "font-medium transition-colors duration-200",
-                            isHovered ? "text-primary-text" : "text-foreground",
-                          )}
-                        >
-                          {region.regionName}
-                        </span>
-                        <span className="font-mono text-muted-foreground tabular">
-                          <SmoothNumber
-                            value={region.count}
-                            duration={1050}
-                            reactiveDuration={780}
-                            delay={regionIdx * 110}
-                          />{" "}
-                          con (
-                          <SmoothNumber
-                            value={pct}
-                            suffix="%"
-                            duration={1050}
-                            reactiveDuration={780}
-                            delay={regionIdx * 110}
-                          />
-                          )
-                        </span>
-                      </div>
-                      <AnimatedProgressBar
-                        percent={fillPct}
-                        delayMs={regionIdx * 110}
-                        durationMs={1050}
-                        reactiveDurationMs={780}
-                        sheen={highSkew}
-                        trackClassName="h-2 w-full"
-                        barClassName={cn(
-                          "transition-[background-color,filter] duration-200",
-                          highSkew ? "bg-attention" : "bg-primary",
-                          isHovered && "brightness-110",
-                        )}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-
-            {/* Truy xuất nguồn gốc media & Job AI */}
-            <Card className="p-4">
-              <h2 className="text-sm font-semibold text-foreground">
-                Truy xuất nguồn gốc & Thông tin Job AI
-              </h2>
-              {selectedMedia ? (
-                <dl className="mt-3 divide-y divide-border/60 text-xs">
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt className="text-muted-foreground">Tệp gốc</dt>
-                    <dd className="truncate font-mono text-foreground">
-                      {selectedMedia.originalFilename}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt className="text-muted-foreground">Nguồn media</dt>
-                    <dd className="font-medium text-foreground">
-                      {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
-                      {selectedMedia.sourceDataset ? ` (${selectedMedia.sourceDataset})` : ""}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt className="text-muted-foreground">Mô hình suy luận</dt>
-                    <dd className="font-mono text-foreground">
-                      {activeJob?.modelName ?? "—"}
-                      {activeJob?.modelVersion ? ` v${activeJob.modelVersion}` : ""}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt className="text-muted-foreground">Mã job gần nhất</dt>
-                    <dd className="truncate font-mono text-foreground">
-                      {activeJob?.id ?? "Chưa chạy"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt className="text-muted-foreground">Thời điểm chụp / tải lên</dt>
-                    <dd className="text-foreground tabular">
-                      {formatDate(selectedMedia.capturedAt ?? selectedMedia.createdAt)}
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
-            </Card>
           </div>
+
+          {/* Media Gallery Selector (full-width dưới 2 cột, cân bố cục không còn góc chết) */}
+          <Card className="p-3.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">
+                Danh sách tệp media ({mediaFiles.length})
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Chọn khung hình để xem hoặc chạy lại AI
+              </span>
+            </div>
+            <div
+              className={cn(
+                "grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3",
+                mediaFiles.length > 3 && "xl:grid-cols-4",
+              )}
+            >
+              {mediaFiles.map((item) => {
+                const active = selectedMedia?.id === item.id;
+                const itemJob = jobsByMedia[item.id];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectMedia(item)}
+                    className={cn(
+                      "flex flex-col items-start gap-1 rounded-md border p-2.5 text-left text-xs transition-colors",
+                      active
+                        ? "border-primary/60 bg-primary/12 text-foreground"
+                        : "border-border/70 bg-secondary/35 text-muted-foreground hover:bg-secondary/65",
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1.5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono font-semibold text-foreground">
+                        <FileImage className="size-3.5 shrink-0 text-primary-text" aria-hidden />
+                        <span className="truncate">{item.originalFilename}</span>
+                      </span>
+                    </div>
+                    <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
+                      <span>{houseLabel(item.houseId)}</span>
+                      <span className="tabular">{formatBytes(item.fileSize)}</span>
+                    </div>
+                    <div className="flex w-full items-center justify-between text-xs">
+                      <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
+                      {itemJob ? (
+                        <span className="font-semibold text-normal">
+                          {ANALYSIS_STATUS_LABELS[itemJob.status]}
+                        </span>
+                      ) : (
+                        <span>{formatRelative(item.createdAt)}</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
         </div>
       )}
     </div>
