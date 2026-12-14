@@ -31,8 +31,16 @@ public class MediaFileEntity {
 	@Column(name = "media_type", length = 20, nullable = false, updatable = false)
 	private MediaTypeKind mediaType;
 
-	@Column(name = "file_size", nullable = false, updatable = false)
+	@Column(name = "file_size", nullable = false)
 	private long fileSize;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "storage_provider", length = 20, nullable = false, updatable = false)
+	private MediaStorageProvider storageProvider = MediaStorageProvider.LOCAL;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "upload_status", length = 20, nullable = false)
+	private MediaUploadStatus uploadStatus = MediaUploadStatus.READY;
 
 	@Column(name = "mime_type", length = 100)
 	private String mimeType;
@@ -77,6 +85,15 @@ public class MediaFileEntity {
 	public MediaFileEntity(String id, String storageKey, String originalFilename, MediaTypeKind mediaType,
 			long fileSize, String mimeType, Integer width, Integer height, BigDecimal durationSeconds, String houseId,
 			String flockId, MediaSourceType sourceType, String sourceDataset, Instant capturedAt, String uploadedBy) {
+		this(id, storageKey, originalFilename, mediaType, fileSize, mimeType, width, height, durationSeconds, houseId,
+				flockId, sourceType, sourceDataset, capturedAt, uploadedBy, MediaStorageProvider.LOCAL,
+				MediaUploadStatus.READY);
+	}
+
+	public MediaFileEntity(String id, String storageKey, String originalFilename, MediaTypeKind mediaType,
+			long fileSize, String mimeType, Integer width, Integer height, BigDecimal durationSeconds, String houseId,
+			String flockId, MediaSourceType sourceType, String sourceDataset, Instant capturedAt, String uploadedBy,
+			MediaStorageProvider storageProvider, MediaUploadStatus uploadStatus) {
 		this.id = Objects.requireNonNull(id, "id must not be null");
 		this.storageKey = Objects.requireNonNull(storageKey, "storageKey must not be null");
 		this.originalFilename = originalFilename;
@@ -92,6 +109,8 @@ public class MediaFileEntity {
 		this.sourceDataset = sourceDataset;
 		this.capturedAt = capturedAt;
 		this.uploadedBy = uploadedBy;
+		this.storageProvider = storageProvider == null ? MediaStorageProvider.LOCAL : storageProvider;
+		this.uploadStatus = uploadStatus == null ? MediaUploadStatus.READY : uploadStatus;
 	}
 
 	@PrePersist
@@ -106,6 +125,16 @@ public class MediaFileEntity {
 	@PreUpdate
 	void onUpdate() {
 		this.updatedAt = Instant.now();
+	}
+
+	public void markReady(long verifiedFileSize, String verifiedMimeType) {
+		if (verifiedFileSize >= 0) {
+			this.fileSize = verifiedFileSize;
+		}
+		if (verifiedMimeType != null && !verifiedMimeType.isBlank()) {
+			this.mimeType = verifiedMimeType;
+		}
+		this.uploadStatus = MediaUploadStatus.READY;
 	}
 
 	public void updateDimensions(Integer newWidth, Integer newHeight, BigDecimal newDurationSeconds) {
@@ -138,6 +167,14 @@ public class MediaFileEntity {
 
 	public long getFileSize() {
 		return this.fileSize;
+	}
+
+	public MediaStorageProvider getStorageProvider() {
+		return this.storageProvider;
+	}
+
+	public MediaUploadStatus getUploadStatus() {
+		return this.uploadStatus;
 	}
 
 	public String getMimeType() {
