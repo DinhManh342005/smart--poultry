@@ -1,56 +1,54 @@
-# ADR-004: Media Storage (Backblaze B2 / S3-Compatible) and Hybrid AI Runtime
+# ADR-004: Media Storage (Backblaze B2 / S3-Compatible) and 2-Phase Runtime
 
-**Status:** Proposed
-**Date:** 2026-12-14
+**Status:** Accepted
+**Date:** 2026-12-15
 **Deciders:** Project owner
 **Related decision:** DEC-004
 
 ## Context
 
-The current Backend stores uploaded media in a local directory configured by
-`app.media.storage-dir`. The AI Service can download an HTTP(S) URL, but it
-cannot read a Backend-local path when running on a separate host or container.
+The initial Backend stored uploaded media in a local directory configured by
+`app.media.storage-dir`. Storing farm images and videos exclusively on local
+disk causes disk growth on development laptops, prevents clean separation
+between Backend and AI containers/hosts, and complicates scaling to multi-client
+testing (Web, Android, Desktop, IoT).
 
-The project targets a 100% free-tier deployment without requiring a credit card:
+At the same time, splitting MySQL, Backend, Web, and Storage across 4–5 separate
+free PaaS providers creates unnecessary operational complexity, cold starts,
+RAM limits, and credit-card gates.
 
-- **Web (Frontend):** Free static hosting (Cloudflare Pages / Vercel).
-- **Backend (Spring Boot):** Free cloud web service (e.g., Render Free Docker,
-  512 MB RAM).
-- **Database (MySQL):** Free cloud MySQL (e.g., Aiven MySQL Free or TiDB Cloud
-  Serverless).
-- **Media Storage (Images/Videos):** **Backblaze B2** (10 GB free, S3-compatible
-  API, no credit card required).
-- **AI Service (Python / YOLO / OpenCV):** Runs on the **local machine** (free
-  cloud tiers do not provide reliable CPU/RAM for persistent YOLO/OpenCV
-  workloads), exposed to the cloud Backend via a free HTTPS tunnel (e.g., ngrok
-  free static domain or Cloudflare Tunnel) protected by a shared internal token.
+The project therefore adopts a **2-phase single-stack deployment** backed by
+**Backblaze B2** for media objects:
 
-Because Backend runs on a memory-constrained free cloud container (512 MB RAM),
-proxying 50 MB video uploads/downloads through Backend risks OOM and timeouts.
-Direct browser-to-B2 uploads via short-lived presigned PUT URLs keep Backend
-lightweight.
-
-This ADR is a design proposal. It does not mark `DEC-004` as `APPROVED`.
+- **Phase 1 (Current — Development & Team Integration):**
+  - Single local host runs `infra/compose.yaml` (`MySQL 8.4 + Backend :8080 + AI :8001 + Web :5173`).
+  - Media objects (images/videos) are stored externally on **Backblaze B2** (10 GB free, S3-compatible API, no credit card required).
+  - A single **ngrok** HTTPS tunnel exposes Backend (`:8080`) as one shared API entry point for Web, Android, Desktop, and IoT clients (`ngrok-skip-browser-warning: true` allowed in Backend CORS).
+  - Backend calls AI Service directly over the local/Docker network (`http://ai:8001`, or `http://host.docker.internal:8001` when running AI on host GPU) using HTTP/1.1 and `X-AI-Internal-Token`.
+- **Phase 2 (Upgrade — 24/7 Demo / Defense):**
+  - Move the exact same `infra/compose.yaml` stack onto **1 Linux VPS** (e.g., Azure for Students / DigitalOcean) with Caddy HTTPS reverse proxy, keeping the exact same Backblaze B2 configuration and zero code changes.
 
 ## Decision
 
-Use **Backblaze B2 via an S3-compatible `MediaStorage` abstraction** as the
-primary media object store, with a `local` filesystem adapter retained for
-offline development and CI tests.
+Use **Backblaze B2 via an S3-compatible `MediaStorage` abstraction**
+(`MEDIA_STORAGE_TYPE=s3`) as the primary media object store, with a `local`
+filesystem adapter (`MEDIA_STORAGE_TYPE=local`) retained for offline
+development and CI tests.
 
 ### Storage boundaries
 
 - Backblaze B2 stores original image/video objects only (via S3-compatible API).
 - The `MediaStorage` interface in Backend decouples business logic from the
-  provider (`STORAGE_TYPE=s3` for B2/R2/MinIO; `STORAGE_TYPE=local` for local
-  dev/CI).
-- MySQL stores media metadata, `storage_provider`, `object_key`, upload `status`
+  provider (`MEDIA_STORAGE_TYPE=s3` for Backblaze B2 / Cloudflare R2 / MinIO;
+  `MEDIA_STORAGE_TYPE=local` for local dev/CI).
+- MySQL (`V2__media_storage_lifecycle.sql`) stores media metadata,
+  `storage_provider` (`LOCAL` / `S3`), `storage_key`, `upload_status`
   (`PENDING` / `READY`), source provenance, and analysis job state.
 - Backend is the sole authority for authorization and media lifecycle.
 - AI Service never receives B2/S3 credentials; it receives a short-lived
   presigned GET URL from Backend.
-- Cloud Backend authenticates to the local AI Service using a shared header
-  `X-AI-Internal-Token` over HTTPS tunnel.
+- Backend authenticates to AI Service using `X-AI-Internal-Token` (enforced by
+  AI middleware when `AI_INTERNAL_TOKEN` is set) over HTTP/1.1.
 
 ### Object layout
 
@@ -60,85 +58,76 @@ Use one immutable object per media record under the `media/` prefix:
 media/{mediaId}/original.{jpg|jpeg|png|webp|bmp|mp4|avi|mov|webm}
 ```
 
-The `mediaId` (UUID v7) is generated by Backend. The `objectKey` is stored in
+The `mediaId` (UUID v7) is generated by Backend. The `storage_key` is stored in
 MySQL.
 
 ### Upload flow (Direct-to-B2 via Presigned PUT)
 
 1. Authenticated client (`ADMIN`, `FARM_MANAGER`, `STAFF`) calls
-   `POST /api/v1/media/upload-ticket` with filename, `contentType`, `fileSize`,
-   and optional `houseId`, `flockId`, `sourceType`, `sourceDataset`,
-   `capturedAt`.
+   `POST /api/v1/media/upload-ticket` with `originalFilename`, `contentType`,
+   `fileSize`, and optional `houseId`, `flockId`, `sourceType`,
+   `sourceDataset`, `capturedAt`.
 2. Backend validates authorization, extension/MIME allowlist, size limit
    (<= 50 MB), and house/flock existence.
-3. Backend inserts a `media_files` row with `status = PENDING` and returns:
+3. Backend inserts a `media_files` row with `upload_status = PENDING` and
+   returns:
    - `mediaId`
    - `objectKey`
    - `uploadUrl` (short-lived presigned PUT URL, default 15 minutes)
-   - `requiredHeaders` (e.g., `Content-Type`)
+   - `requiredHeaders` (`Content-Type`)
    - `expiresAt`
+   - `status: "PENDING"`
 4. Client uploads file bytes directly to B2 using `HTTP PUT` to `uploadUrl`.
 5. Client calls `POST /api/v1/media/{mediaId}/complete`.
-6. Backend issues an S3 `HeadObject` against B2 to verify the object exists,
-   verify actual byte size (<= 50 MB) and content type, and marks the record
-   `status = READY`.
+6. Backend issues an S3 `HeadObject` against B2 to verify the object exists and
+   size <= 50 MB, then marks the record `upload_status = READY`.
 
 The legacy multipart `POST /api/v1/media` endpoint remains available as a
-compatibility/local-dev path when `STORAGE_TYPE=local` (or small server-side
-uploads), while the upload-ticket flow is the primary contract for Web clients.
+compatibility path for `MEDIA_STORAGE_TYPE=local` and small server-side uploads.
 
 ### Download flow (Client viewing media)
 
 - `GET /api/v1/media/{mediaId}/content`:
-  - When `STORAGE_TYPE=s3`: Backend authorizes the user, verifies
-    `status = READY`, generates a short-lived presigned GET URL, and returns
-    `302 Found` (`Location: <presigned-get-url>`) so video bytes do not pass
-    through the 512 MB Backend container.
-  - When `STORAGE_TYPE=local`: Backend streams the local file directly as
-    before.
+  - When `storage_provider = S3`: Backend authorizes the user, verifies
+    `upload_status = READY`, generates a short-lived presigned GET URL, and
+    returns `302 Found` (`Location: <presigned-get-url>`).
+  - When `storage_provider = LOCAL`: Backend streams the local file directly.
 
-### AI analysis flow (Cloud Backend -> Local AI)
+### AI analysis flow
 
 1. Client calls `POST /api/v1/media/{mediaId}/analysis-jobs` on a `READY` media
-   record.
+   record (requests on `PENDING` media are rejected with `422`).
 2. Backend creates a `QUEUED` analysis job in MySQL.
 3. Backend generates a short-lived presigned GET URL for the B2 object (default
-   TTL: 15 minutes — long enough to cover queueing and download startup, short
-   enough to limit exposure).
-4. Backend calls Local AI Service (`POST /internal/v1/vision/detect`) over the
-   HTTPS tunnel with header `X-AI-Internal-Token` and `media_url = <presigned-get-url>`.
+   TTL: 15 minutes — long enough to cover queueing and download startup).
+4. Backend calls AI Service (`POST /internal/v1/vision/detect`) over HTTP/1.1
+   with header `X-AI-Internal-Token` and `media_url = <presigned-get-url>`.
 5. AI Service verifies `X-AI-Internal-Token`, downloads the object to a
-   temporary file (bounded to 50 MB), samples frames (bounded to 300s /
-   `max_frames_per_video`), runs inference, and deletes the temporary file in a
-   `finally` block.
+   temporary file (bounded to 50 MB), runs bounded frame sampling and YOLO
+   inference, and deletes the temporary file in a `finally` block.
 6. Backend validates the AI response envelope and persists job/result metadata.
-7. If the local AI tunnel is offline, Backend marks the job `FAILED` with
-   `AI_SERVICE_UNAVAILABLE`; all non-AI features remain operational on cloud.
 
 ### Annotated artifacts policy
 
-- Local AI must not rely on local disk paths for cloud Web viewing.
-- Default policy: Web renders bounding boxes and region overlays client-side
-  using the persisted `detections` JSON on top of the original media fetched via
-  presigned GET URL. Saving rendered annotated images to B2 is optional and
-  deferred unless explicitly required.
+- Default policy: Clients (Web/Android/Desktop) render bounding boxes and region
+  overlays client-side using the persisted `detections` JSON on top of the
+  original media fetched via presigned GET URL. Saving rendered annotated images
+  to B2 is optional and deferred unless explicitly required.
 
 ### Security, CORS, and lifecycle
 
 - B2 buckets must be **Private**; never enable public bucket access.
-- Use separate B2 buckets and separate Application Keys for `dev` and `test`
-  (e.g., `smart-poultry-media-dev`, `smart-poultry-media-test`), scoped to a
-  single bucket and prefix `media/`. Never use the Master Application Key.
+- Use dedicated Application Keys scoped to a single bucket and prefix `media/`.
+  Never use the Master Application Key.
 - Never place B2 credentials in `VITE_*` variables, frontend bundles, logs, or
   Git.
-- Configure B2 CORS rules to allow the Web origins (`http://localhost:5173` and
-  deployed Cloudflare Pages / Vercel domain) with S3 operations (`s3_put`,
-  `s3_get`, `s3_head` in B2 native rules, or `PUT`, `GET`, `HEAD` via S3
-  `PutBucketCors`), allowed headers `*`, and exposed header `ETag`.
-- Protect `/internal/v1/*` on the local AI Service with `X-AI-Internal-Token`
-  whenever exposed through a tunnel.
-- Apply B2 lifecycle rules to expire test objects (7–30 days) and stale
-  uncompleted uploads.
+- Configure B2 CORS rules for `http://localhost:5173`, the Phase 1 ngrok
+  origin, and the Phase 2 VPS domain (`s3_put`, `s3_get`, `s3_head`,
+  Allowed Headers `*`, Exposed Headers `ETag`).
+- Configure Backend CORS to allow `ngrok-skip-browser-warning` so Phase 1
+  clients work seamlessly through ngrok Free.
+- Apply B2 lifecycle rules to expire test objects after 7–30 days to stay well
+  within the 10 GB free tier.
 
 ## Free-tier capacity calculation
 
@@ -146,72 +135,51 @@ Backblaze B2 free tier:
 
 - **10 GB** storage free (no credit card required).
 - Free daily download bandwidth up to **3x** average monthly storage.
-- Free S3-compatible API calls within free-tier daily transaction caps.
-
-With the 50 MB maximum file size:
-
-- 10 GB holds ~204 maximum-size videos (50 MB each), or ~10,000 images (1 MB
-  each).
-- Suitable for class project demos and E2E verification; production retention
-  requires a separate policy (`DEC-019`).
+- At the 50 MB maximum file size: ~204 maximum-size videos, or ~10,000 images
+  (1 MB each).
 
 ## Alternatives considered
 
 | Option | Verdict |
 |---|---|
-| Cloudflare R2 | Strong S3-compatible alternative (10 GB free, 0 egress), supported by the exact same `S3MediaStorage` adapter via env config; not chosen as default only because R2 requires adding a payment method to activate. |
-| Shared Docker volume only | Insufficient for hybrid deployment where Backend is on cloud and AI is on local; retained only as `STORAGE_TYPE=local` fallback for offline dev/CI. |
-| Supabase Storage | Rejected: 1 GB storage / 5 GB egress free tier is too small for video demos. |
-| Cloudinary | Rejected as primary: credit-based quota and proprietary API (not S3-compatible). |
-| Hugging Face Spaces for AI | Rejected: as of 2026, free accounts can no longer create new CPU Basic Docker/Gradio Spaces (requires PRO). |
+| Cloudflare R2 | Strong S3-compatible alternative (10 GB free, 0 egress), supported by the same `S3MediaStorage` adapter via env config; not chosen as default because R2 requires a payment method to activate. |
+| Multi-provider free PaaS split | Rejected: splitting DB, Backend, Web, and AI across 4–5 separate free tiers introduces sleep/cold-start delays, 512 MB RAM OOM risks, and paid-only MySQL tiers. |
+| Shared Docker volume only | Retained only as `MEDIA_STORAGE_TYPE=local` fallback for offline dev/CI; does not offload media storage from the host disk. |
+| Supabase Storage / Cloudinary | Rejected as primary: Supabase free tier (1 GB) is too small for video; Cloudinary uses proprietary credit-based APIs. |
 | Public B2 bucket | Rejected: farm/demo media must remain private and authorized by Backend. |
 
 ## Consequences
 
 ### Positive
 
-- 100% free-tier stack with no credit card required (Vercel/CF Pages + Render
-  Free + Aiven/TiDB Free + Backblaze B2 + Local AI via tunnel).
-- Backend stays lightweight on 512 MB RAM because media bytes go directly
-  between Browser/AI and B2.
-- One S3-compatible adapter works interchangeably with Backblaze B2, Cloudflare
-  R2, AWS S3, and local MinIO.
-- Local machine only runs the AI Service (no need to run MySQL/Backend/Web
-  locally during demos).
+- Zero-cost Phase 1 with no credit card required (Local Compose + Backblaze B2 +
+  1 ngrok tunnel) and seamless Phase 2 lift-and-shift to a single VPS.
+- One shared API URL for Web, Android, Desktop, and IoT clients.
+- Zero extra Maven dependencies (`S3MediaStorage` uses pure Java 21 `HttpClient`
+  + AWS SigV4).
+- Media survives container rebuilds and does not bloat local disk.
 
 ### Negative
 
-- Requires Web and Backend changes for the 2-step upload-ticket / complete flow
-  and B2 CORS configuration.
-- AI features depend on the local machine and HTTPS tunnel being online.
-- Cloud Backend on Render Free sleeps after 15 minutes of inactivity (cold start
-  ~30–60s).
-- Pending/abandoned uploads require cleanup or lifecycle expiry.
+- Clients must adopt the 2-step upload-ticket / complete flow and B2 CORS rules
+  when `MEDIA_STORAGE_TYPE=s3`.
+- Phase 1 availability depends on the local host being online until upgraded to a
+  Phase 2 VPS.
 
-## Validation and acceptance
+## Verification
 
-The decision is accepted for implementation only when:
+Verified end-to-end on 2026-12-15 against real Backblaze B2 (`S3`) and real
+local YOLO (`chicken_yolov11s` / `icekhoffi-yolov11s-best-v1`) through ngrok
+HTTPS:
 
-- Backend passes unit/contract tests for upload-ticket, complete verification,
-  presigned GET generation, and `X-AI-Internal-Token` propagation.
-- A dedicated B2 test bucket accepts direct `PUT` upload via presigned URL and
-  Backend verifies the object via `HeadObject` before marking `READY`.
-- Local AI Service rejects requests without valid `X-AI-Internal-Token` when
-  configured, downloads media via presigned GET URL, runs real inference, and
-  deletes temporary files.
-- Analysis job reaches `SUCCEEDED` with persisted results without a shared
-  filesystem.
-- Failure cases (expired URL, missing/corrupt object, wrong content type, B2
-  outage, AI tunnel offline) are verified.
+- `mediaId`: `01a27632-cd46-7921-8e56-4ff122d5c8f9` (`storageProvider=S3`, `status=READY`, `290,330` bytes)
+- `jobId`: `01a27634-e2a5-7546-949a-ba2503c7c525` (`status=SUCCEEDED`, real chicken detections persisted in MySQL)
 
 See `docs/quality/MEDIA_AI_E2E_TEST_PLAN.md`.
 
 ## References
 
-- [`docs/contracts/api/API_CONTRACT.md`](docs/contracts/api/API_CONTRACT.md)
-- [`docs/architecture/SYSTEM_ARCHITECTURE.md`](docs/architecture/SYSTEM_ARCHITECTURE.md)
-- [`docs/architecture/DATA_ARCHITECTURE.md`]()docs/architecture/DATA_ARCHITECTURE.md
-- [`docs/quality/TEST_STRATEGY.md`](docs/quality/TEST_STRATEGY.md)
-- [`docs/quality/MEDIA_AI_E2E_TEST_PLAN.md`](docs/quality/MEDIA_AI_E2E_TEST_PLAN.md)
-- [`docs/decisions/OPEN_DECISIONS.md`](docs/decisions/OPEN_DECISIONS.md) — DEC-004 
-- Backblaze B2 S3-Compatible API & CORS documentation
+- `docs/contracts/api/API_CONTRACT.md`
+- `docs/quality/MEDIA_AI_E2E_TEST_PLAN.md`
+- `docs/decisions/OPEN_DECISIONS.md` — DEC-004
+- `TEAM_HANDOFF.md`

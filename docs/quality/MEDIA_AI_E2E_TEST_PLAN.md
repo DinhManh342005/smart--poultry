@@ -4,13 +4,12 @@
 
 Verify that an authenticated user can upload an image or video directly to
 Backblaze B2 (S3-compatible object storage), finalize media metadata in Backend,
-start an AI analysis job, let the local AI Service (reachable directly or via
-HTTPS tunnel with `X-AI-Internal-Token`) download the object through a
-short-lived presigned GET URL, and persist a validated analysis result without a
-shared filesystem.
+start an AI analysis job, let the AI Service (authenticated via
+`X-AI-Internal-Token`) download the object through a short-lived presigned GET
+URL, and persist a validated analysis result without a shared filesystem.
 
-This plan covers the selected Backblaze B2 + Hybrid Cloud/Local AI architecture
-from `docs/decisions/ADR-004-media-storage.md`.
+This plan covers the selected Backblaze B2 + 2-Phase Runtime architecture from
+`docs/decisions/ADR-004-media-storage.md`.
 
 ## Scope
 
@@ -51,13 +50,13 @@ Out of scope:
 - Never use production/dev credentials.
 - Clean up uploaded test objects after each run.
 
-### 3. Hybrid / Local E2E test (Real B2 + Real AI)
+### 3. Local Compose / VPS E2E test (Real B2 + Real AI)
 
-- Run Backend (local or cloud staging) configured with `STORAGE_TYPE=s3`
-  pointing to the test B2 bucket.
-- Run AI Service locally with real YOLO weights and `AI_INTERNAL_TOKEN` set
-  (optionally via HTTPS tunnel to verify hybrid connectivity).
-- Do not mount a shared media volume between Backend and AI.
+- Run Backend, MySQL, and AI from `infra/compose.yaml` with
+  `MEDIA_STORAGE_TYPE=s3` pointing to the Backblaze B2 bucket (optionally
+  exposed via ngrok `:8080` in Phase 1 or Caddy HTTPS on a single VPS in Phase 2).
+- Run AI Service with real YOLO weights and `AI_INTERNAL_TOKEN` set.
+- Do not rely on a shared media volume between Backend and AI.
 - Use a real image and a real short video fixture.
 
 ## Required test data
@@ -206,4 +205,4 @@ For each real E2E run, record:
 | Contract | Mock | Mock | JSON schema & error envelope |
 | S3/B2 integration | Real B2 test bucket (or MinIO) | Mock | Presigned PUT/GET, `HeadObject`, expiry |
 | AI integration | Local HTTP fixture URL | Real AI | Download, inference, temp cleanup, token check |
-| Hybrid E2E | Real B2 test bucket | Real Local AI (direct or via tunnel) | Full upload → job → persisted result |
+| Real B2 + AI E2E | Real B2 bucket | Real AI (Compose / host GPU / VPS) | Full upload → job → persisted result |
