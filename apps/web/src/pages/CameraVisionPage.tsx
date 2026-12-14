@@ -5,8 +5,10 @@ import {
   Check,
   Eye,
   FileImage,
+  FileVideo,
   Info,
   Layers,
+  Pause,
   Play,
   RefreshCw,
   Sparkles,
@@ -42,6 +44,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { useMotionPreference } from "../lib/motion";
 import { cn } from "../lib/utils";
 
 const TASK_OPTIONS: AnalysisTaskType[] = ["DETECTION", "COUNTING", "BEHAVIOR"];
@@ -69,8 +72,43 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function formatDurationClock(totalSec: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSec) ? totalSec : 0));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  return [hrs, mins, secs].map((v) => String(v).padStart(2, "0")).join(":");
+}
+
+function formatCaptureClock(iso?: string): string {
+  if (!iso) return "--:--:--";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "--:--:--";
+  return d.toLocaleTimeString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+function cameraCodeForHouse(houseId: string | undefined, houses: House[], isDemo: boolean): string {
+  if (!houseId) return "CAM-01";
+  if (isDemo) {
+    const suffix = houseId.replace(/^h-/i, "").toUpperCase();
+    return suffix ? `CAM-${suffix}-01` : "CAM-01";
+  }
+  const found = houses.find((h) => h.id === houseId);
+  if (found?.code) {
+    const clean = found.code.replace(/[^a-zA-Z0-9]+/g, "").toUpperCase();
+    return clean ? `CAM-${clean}-01` : "CAM-01";
+  }
+  return "CAM-01";
+}
+
 export function CameraVisionPage() {
   const { isDemo } = useAuth();
+  const { reduced } = useMotionPreference();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const blobUrlMapRef = useRef<Record<string, string>>({});
 
@@ -94,6 +132,8 @@ export function CameraVisionPage() {
   const [showZones, setShowZones] = useState(true);
   const [showClusters, setShowClusters] = useState(true);
   const [hoveredZoneIdx, setHoveredZoneIdx] = useState<number | null>(null);
+  const [demoVideoPlaying, setDemoVideoPlaying] = useState(true);
+  const [videoSecByMedia, setVideoSecByMedia] = useState<Record<string, number>>({});
 
   // Jobs & parsed results by mediaId
   const [jobsByMedia, setJobsByMedia] = useState<Record<string, AnalysisJob>>(() =>
@@ -184,6 +224,24 @@ export function CameraVisionPage() {
   const activePayload = selectedMedia ? (payloadsByMedia[selectedMedia.id] ?? null) : null;
   const parsed = useMemo(() => parseVisionResult(activePayload), [activePayload]);
   const activePreviewUrl = selectedMedia ? previewUrls[selectedMedia.id] : undefined;
+  const isSyntheticDemoVideo = Boolean(
+    selectedMedia && selectedMedia.mediaType === "VIDEO" && !activePreviewUrl,
+  );
+  const videoDurationSec = Math.max(1, Number(selectedMedia?.durationSeconds ?? 30) || 30);
+  const currentVideoSec = selectedMedia ? (videoSecByMedia[selectedMedia.id] ?? 0) : 0;
+  const activeCamCode = cameraCodeForHouse(selectedMedia?.houseId, houses, isDemo);
+
+  useEffect(() => {
+    if (!isSyntheticDemoVideo || !demoVideoPlaying || !selectedMedia) return;
+    const mediaId = selectedMedia.id;
+    const timer = window.setInterval(() => {
+      setVideoSecByMedia((prev) => ({
+        ...prev,
+        [mediaId]: ((prev[mediaId] ?? 0) + 1) % (videoDurationSec + 1),
+      }));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isSyntheticDemoVideo, demoVideoPlaying, selectedMedia, videoDurationSec]);
 
   const handleSelectMedia = (media: MediaFile) => {
     setSelectedMediaId(media.id);
@@ -197,6 +255,9 @@ export function CameraVisionPage() {
     setNotice(null);
     try {
       if (isDemo) {
+        if (!reduced) {
+          await new Promise((resolve) => window.setTimeout(resolve, 620));
+        }
         const nowIso = new Date().toISOString();
         const fallbackPayload =
           payloadsByMedia[media.id] ?? DEMO_VISION_PAYLOADS["demo-media-a1"] ?? {};
@@ -210,7 +271,7 @@ export function CameraVisionPage() {
         const nextPayload = {
           ...fallbackPayload,
           detections: filteredDetections,
-          processingTimeMs: 36,
+          processingTimeMs: media.mediaType === "VIDEO" ? 295 : 36,
         };
         const job: AnalysisJob = {
           id: makeVisionUid("demo-job"),
@@ -578,6 +639,15 @@ export function CameraVisionPage() {
                     <video
                       src={activePreviewUrl}
                       controls
+                      onTimeUpdate={(event) => {
+                        if (!selectedMedia) return;
+                        const sec = Math.floor(event.currentTarget.currentTime);
+                        setVideoSecByMedia((prev) =>
+                          prev[selectedMedia.id] === sec
+                            ? prev
+                            : { ...prev, [selectedMedia.id]: sec },
+                        );
+                      }}
                       className="h-full w-full object-contain"
                     />
                   ) : (
@@ -697,6 +767,87 @@ export function CameraVisionPage() {
                         );
                       })
                     : null}
+
+                  {/* Hiệu ứng tia quét khi YOLO đang suy luận */}
+                  {analyzing ? (
+                    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden bg-black/45">
+                      <div className="vision-scan-beam absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-transparent via-amber-400/35 to-amber-300/75" />
+                      <div className="flex h-full items-center justify-center">
+                        <span className="inline-flex items-center gap-2 rounded-md border border-amber-300/50 bg-black/80 px-3 py-1.5 font-mono text-xs font-semibold text-amber-200 shadow-lg">
+                          <Spinner />
+                          YOLO đang suy luận…
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Thanh HUD góc dưới trái: mã Camera + mốc thời gian chụp / bộ đếm video */}
+                  {selectedMedia ? (
+                    <div
+                      className={cn(
+                        "absolute left-2.5 z-10 inline-flex items-center gap-2 rounded bg-black/75 px-2 py-1 font-mono text-[11px] font-semibold text-white shadow",
+                        activePreviewUrl && selectedMedia.mediaType === "VIDEO"
+                          ? "bottom-12"
+                          : "bottom-2.5",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "h-2 w-2 shrink-0 rounded-full",
+                          selectedMedia.mediaType === "VIDEO"
+                            ? cn("bg-red-500", demoVideoPlaying && "timeline-due-dot")
+                            : "bg-amber-400",
+                        )}
+                      />
+                      <span>
+                        {activeCamCode} •{" "}
+                        {selectedMedia.mediaType === "VIDEO"
+                          ? `${formatDurationClock(currentVideoSec)}${selectedMedia.durationSeconds ? ` / ${formatDurationClock(videoDurationSec)}` : ""}`
+                          : formatCaptureClock(selectedMedia.capturedAt ?? selectedMedia.createdAt)}
+                      </span>
+                      {isSyntheticDemoVideo ? (
+                        <button
+                          type="button"
+                          onClick={() => setDemoVideoPlaying((v) => !v)}
+                          aria-label={
+                            demoVideoPlaying ? "Tạm dừng mô phỏng video" : "Phát mô phỏng video"
+                          }
+                          className="ml-0.5 inline-flex items-center justify-center rounded bg-white/15 p-0.5 text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                        >
+                          {demoVideoPlaying ? (
+                            <Pause className="size-3" aria-hidden />
+                          ) : (
+                            <Play className="size-3" aria-hidden />
+                          )}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {/* Chú thích góc dưới phải (chỉ hiện trên khung mô phỏng đồ hoạ Demo) */}
+                  {!activePreviewUrl ? (
+                    <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 hidden items-center gap-2.5 rounded bg-black/75 px-2.5 py-1 text-[11px] text-slate-100 shadow sm:inline-flex">
+                      <span className="font-medium">Mô phỏng đồ hoạ từ trên cao</span>
+                      <span aria-hidden className="text-slate-400">
+                        ·
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          aria-hidden
+                          className="h-2 w-2 rounded-full border border-[#d99b4e] bg-[#8d5b24]"
+                        />
+                        Máng ăn
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          aria-hidden
+                          className="h-2 w-2 rounded-full border border-[#62b0e8] bg-[#1e3a5f]"
+                        />
+                        Máng uống
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </Card>
@@ -909,9 +1060,18 @@ export function CameraVisionPage() {
                   >
                     <div className="flex w-full items-center justify-between gap-1.5">
                       <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono font-semibold text-foreground">
-                        <FileImage className="size-3.5 shrink-0 text-primary-text" aria-hidden />
+                        {item.mediaType === "VIDEO" ? (
+                          <FileVideo className="size-3.5 shrink-0 text-primary-text" aria-hidden />
+                        ) : (
+                          <FileImage className="size-3.5 shrink-0 text-primary-text" aria-hidden />
+                        )}
                         <span className="truncate">{item.originalFilename}</span>
                       </span>
+                      {item.mediaType === "VIDEO" ? (
+                        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-text">
+                          Video
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
                       <span>{houseLabel(item.houseId)}</span>
@@ -959,6 +1119,18 @@ function SyntheticCoopBackdrop({ detections }: { detections: ParsedVisionDetecti
     glow.addColorStop(1, "#14181f");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
+
+    // Lưới vân chéo 45° mờ tạo chiều sâu nền cảm biến camera trên cao (chỉ dùng cho bản Demo)
+    ctx.save();
+    ctx.strokeStyle = "rgba(180, 148, 108, 0.085)";
+    ctx.lineWidth = 1;
+    for (let x = -h; x < w + h; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h, h);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Đường ống máng ăn & máng uống
     ctx.strokeStyle = "#52412c";

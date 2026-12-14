@@ -1109,14 +1109,37 @@
   .timeline-due-dot {
     animation: timeline-due-breathe 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
+
+  .vision-scan-beam {
+    animation: vision-scan-sweep 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes vision-scan-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10%, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 1100%, 0);
+  }
 }
 
 :root[data-motion="reduce"] .progress-bar-sheen::after,
-:root[data-motion="reduce"] .timeline-due-dot {
+:root[data-motion="reduce"] .timeline-due-dot,
+:root[data-motion="reduce"] .vision-scan-beam {
   animation: none !important;
   opacity: 1;
 }
 
-:root[data-motion="reduce"] .progress-bar-sheen::after {
+:root[data-motion="reduce"] .progress-bar-sheen::after,
+:root[data-motion="reduce"] .vision-scan-beam {
   opacity: 0 !important;
 }

@@ -72,12 +72,13 @@ export const DEMO_MEDIA_FILES: MediaFile[] = [
   },
   {
     id: "demo-media-b1",
-    originalFilename: "cam_chuong_b_goc_quat_1410.jpg",
-    mediaType: "IMAGE",
-    mimeType: "image/jpeg",
-    fileSize: 462_910,
+    originalFilename: "cam_chuong_b_goc_quat_1410.mp4",
+    mediaType: "VIDEO",
+    mimeType: "video/mp4",
+    fileSize: 4_820_400,
     width: 1280,
     height: 720,
+    durationSeconds: 30,
     houseId: "h-b",
     flockId: "demo-flock-b",
     sourceType: "PUBLIC_DATASET",
@@ -156,8 +157,8 @@ export const DEMO_VISION_PAYLOADS: Record<string, Record<string, unknown>> = {
     denseClusters: [],
   },
   "demo-media-b1": {
-    processingTimeMs: 48,
-    framesProcessed: 1,
+    processingTimeMs: 312,
+    framesProcessed: 15,
     detections: [
       { className: "chicken", confidence: 0.9, bbox: { x: 0.16, y: 0.48, w: 0.075, h: 0.12 } },
       { className: "chicken", confidence: 0.88, bbox: { x: 0.47, y: 0.44, w: 0.078, h: 0.122 } },
