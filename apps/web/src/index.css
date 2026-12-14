@@ -32,6 +32,7 @@
   --normal: #0a5c36;
   --attention: #6b4512;
   --critical: #b42323;
+  --critical-foreground: #ffffff;
   --cold: #0f6288;
 
   /* brand (logo) — tile/lamp/frame đổi theo theme; màu chính cố định */
@@ -76,6 +77,7 @@
   --normal: #35d07f;
   --attention: #f5b843;
   --critical: #ff5d5d;
+  --critical-foreground: #140707;
   --cold: #4cc2ff;
 
   --brand-tile: #0e141b;
@@ -111,6 +113,7 @@
   --color-normal: var(--normal);
   --color-attention: var(--attention);
   --color-critical: var(--critical);
+  --color-critical-foreground: var(--critical-foreground);
   --color-cold: var(--cold);
 
   /* radius 1 thang: 0 / 6 / 10 / 16 / 999 */

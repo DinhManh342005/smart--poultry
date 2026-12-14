@@ -446,39 +446,39 @@ export function CareAndKnowledgePage() {
                 Đối chiếu theo tuổi đàn đang chọn
               </span>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               {STANDARD_VACCINE_TIMELINE.map((slot) => {
                 const age = selectedFlock?.ageInDays ?? -1;
                 const dueNow = age >= slot.minDay && age <= slot.maxDay;
                 const passed = age > slot.maxDay;
                 return (
-                  <div
+                  <li
                     key={slot.dayRange}
                     className={cn(
-                      "rounded-md border p-2.5 text-xs",
+                      "border-t-2 px-2.5 pb-2 pt-2.5 text-xs",
                       dueNow
-                        ? "border-primary/55 bg-primary/12 text-foreground"
+                        ? "border-primary bg-primary/10 text-foreground"
                         : passed
-                          ? "border-normal/35 bg-normal/10 text-foreground"
-                          : "border-border/60 bg-secondary/40 text-muted-foreground",
+                          ? "border-normal bg-normal/8 text-foreground"
+                          : "border-border/80 bg-secondary/35 text-muted-foreground",
                     )}
                   >
                     <div className="flex items-center justify-between gap-1 font-semibold">
                       <span>{slot.dayRange}</span>
                       {dueNow ? (
-                        <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary-text">
+                        <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[11px] font-bold text-primary-text">
                           Đến cữ
                         </span>
                       ) : passed ? (
-                        <span className="text-[10px] font-medium text-normal">Đã qua mốc</span>
+                        <span className="text-[11px] font-medium text-normal">Đã qua mốc</span>
                       ) : null}
                     </div>
                     <div className="mt-1 font-medium text-foreground">{slot.vaccine}</div>
-                    <div className="mt-0.5 text-[11px] opacity-80">{slot.route}</div>
-                  </div>
+                    <div className="mt-0.5 text-xs opacity-80">{slot.route}</div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </Card>
 
           {/* Chọn đàn & FlockCarePanel */}

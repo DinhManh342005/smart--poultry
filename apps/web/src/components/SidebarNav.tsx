@@ -156,28 +156,28 @@ export function SidebarNav({
         <section
           key={group.label}
           aria-label={group.label}
-          className="glass-group overflow-hidden rounded-md border p-1.5"
+          className="glass-group overflow-hidden rounded-md border p-1"
         >
           <div
             aria-hidden={collapsed || undefined}
             className={cn(
-              "overflow-hidden whitespace-nowrap px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+              "overflow-hidden whitespace-nowrap px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
               smooth &&
                 "transition-[max-height,opacity,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              collapsed ? "max-h-0 pb-0 pt-0 opacity-0" : "max-h-6 pb-1.5 pt-0.5 opacity-100",
+              collapsed ? "max-h-0 pb-0 pt-0 opacity-0" : "max-h-6 pb-1.5 pt-1 opacity-100",
             )}
           >
             {group.label}
           </div>
           <ul
             ref={setListNode(groupIndex)}
-            className="relative space-y-0.5 overflow-hidden rounded-md"
+            className="relative space-y-0.5 overflow-hidden rounded-sm"
           >
             <span
               ref={setIndicatorNode(groupIndex)}
               aria-hidden
               style={{ opacity: 0 }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-0 rounded-md bg-primary/15 before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-0.5 before:rounded-full before:bg-primary"
+              className="pointer-events-none absolute inset-x-0 top-0 z-0 rounded-sm bg-primary/15 before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-0.5 before:rounded-full before:bg-primary"
             />
             {group.items.map((item) => {
               const Icon = item.icon;
@@ -193,7 +193,7 @@ export function SidebarNav({
                 return (
                   <li key={item.path}>
                     <span
-                      className="relative z-10 flex cursor-not-allowed items-center rounded-md px-[9px] py-2 text-sm text-muted-foreground/60"
+                      className="relative z-10 flex cursor-not-allowed items-center rounded-sm px-2.5 py-2 text-sm text-muted-foreground/60"
                       aria-disabled="true"
                       aria-label={collapsed ? `${item.label} (chưa khả dụng)` : undefined}
                       onMouseEnter={
@@ -233,7 +233,7 @@ export function SidebarNav({
                     }
                     onBlur={collapsed ? onHideTip : undefined}
                     className={cn(
-                      "relative z-10 flex items-center rounded-md px-[9px] py-2 text-sm font-medium transition-colors duration-200",
+                      "relative z-10 flex items-center rounded-sm px-2.5 py-2 text-sm font-medium transition-colors duration-200",
                       active
                         ? "text-primary-text"
                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",

@@ -1048,29 +1048,29 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {LIFECYCLE_STEPS.map((step) => {
           const done = status === "COMPLETED" || ageInDays > step.endDay;
           const current =
             status !== "COMPLETED" && ageInDays >= step.startDay && ageInDays <= step.endDay;
           return (
-            <div
+            <li
               key={step.label}
               className={cn(
-                "rounded-md border px-2.5 py-2 text-xs",
+                "border-t-2 px-2.5 py-2 text-xs",
                 current
-                  ? "border-primary/50 bg-primary/12 text-foreground"
+                  ? "border-primary bg-primary/10 text-foreground"
                   : done
-                    ? "border-normal/35 bg-normal/10 text-foreground"
-                    : "border-border/60 bg-secondary/35 text-muted-foreground",
+                    ? "border-normal bg-normal/8 text-foreground"
+                    : "border-border/80 bg-secondary/35 text-muted-foreground",
               )}
             >
               <div className="font-semibold">{step.label}</div>
-              <div className="mt-0.5 text-[11px] opacity-80">{step.range}</div>
-            </div>
+              <div className="mt-0.5 text-xs opacity-80">{step.range}</div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </Card>
   );
 }

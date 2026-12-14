@@ -332,7 +332,7 @@ export function Layout({
         />
 
         <div className="overflow-hidden border-t border-border/70 px-2.5 py-2.5">
-          <div className="glass-group space-y-1 overflow-hidden rounded-md border p-1.5">
+          <div className="glass-group space-y-1 overflow-hidden rounded-md border p-1">
             {user ? (
               <a
                 href="#/settings"
@@ -351,7 +351,7 @@ export function Layout({
                 }
                 onBlur={collapsed ? hideTip : undefined}
                 className={cn(
-                  "flex items-center rounded-md px-[9px] py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                  "flex items-center rounded-sm px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                   settingsActive
                     ? "bg-primary/15 text-primary-text"
                     : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -384,7 +384,7 @@ export function Layout({
               onMouseLeave={collapsed ? hideTip : undefined}
               onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
               onBlur={collapsed ? hideTip : undefined}
-              className="flex h-9 w-full items-center rounded-md px-[9px] text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="flex h-9 w-full items-center rounded-sm px-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden />
               <span
@@ -585,7 +585,7 @@ function NotificationBell({
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[10px] font-bold leading-none text-white tabular"
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[11px] font-bold leading-none text-critical-foreground tabular"
           >
             {count > 9 ? "9+" : count}
           </span>

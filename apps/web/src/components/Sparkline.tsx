@@ -5,7 +5,7 @@ import { usePathDraw } from "../lib/usePathDraw";
 
 function sparklineCoords(
   series: SensorReading[],
-  width = 140,
+  width = 144,
   height = 36,
 ): Array<{ x: number; y: number }> {
   const values = series
@@ -17,22 +17,23 @@ function sparklineCoords(
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const padX = 4;
+  const padLeft = 4;
+  const padRight = 2.5;
   const padY = 5;
-  const innerW = Math.max(1, width - padX * 2);
+  const innerW = Math.max(1, width - padLeft - padRight);
   const innerH = Math.max(1, height - padY * 2);
 
   return values.map((value, index) => ({
-    x: padX + (index / (values.length - 1)) * innerW,
+    x: padLeft + (index / (values.length - 1)) * innerW,
     y: height - padY - ((value - min) / span) * innerH,
   }));
 }
 
 export function Sparkline({
   series,
-  width = 140,
+  width = 144,
   height = 36,
-  className = "h-9 w-36",
+  className = "h-9 w-36 overflow-visible",
   label = "Xu hướng theo thời gian",
 }: {
   series: SensorReading[];

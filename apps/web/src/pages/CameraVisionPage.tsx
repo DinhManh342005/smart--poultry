@@ -363,7 +363,7 @@ export function CameraVisionPage() {
 
       {/* Domain Safety Disclaimer */}
       <div className="flex items-start gap-2.5 rounded-md border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <Info className="size-4 shrink-0" aria-hidden />
         <div>
           <span className="font-semibold">Lưu ý phạm vi đếm & nhãn nguồn dữ liệu (DEC-002):</span>{" "}
           Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không
@@ -524,8 +524,8 @@ export function CameraVisionPage() {
         <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
           {/* Left: 16:9 Vision Viewport + Media Strip */}
           <div className="space-y-4">
-            <Card className="overflow-hidden p-3">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <Card className="overflow-hidden p-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
                     <Camera className="size-3.5 text-primary-text" aria-hidden />
@@ -551,7 +551,7 @@ export function CameraVisionPage() {
 
               {/* 16:9 Annotated Frame */}
               <div
-                className="relative aspect-video w-full overflow-hidden rounded-md border border-border bg-[#161b22]"
+                className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
                 aria-label="Khung hình phân tích AI Vision"
               >
                 {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
@@ -577,13 +577,13 @@ export function CameraVisionPage() {
                       className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
                       style={{ left: "66.667%" }}
                     />
-                    <span className="absolute left-2 top-2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    <span className="absolute left-2 top-2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
                       KHU TRÁI
                     </span>
-                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
                       KHU GIỮA
                     </span>
-                    <span className="absolute right-2 top-2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    <span className="absolute right-2 top-2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
                       KHU PHẢI
                     </span>
                   </div>
@@ -604,7 +604,7 @@ export function CameraVisionPage() {
                           }}
                           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-red-400 bg-red-500/18"
                         >
-                          <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow">
+                          <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-700 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow">
                             Tụ đàn dày ({cluster.memberCount} con)
                           </span>
                         </div>
@@ -630,7 +630,7 @@ export function CameraVisionPage() {
                           }}
                           className="pointer-events-none absolute rounded-[4px] border-2 border-amber-400 bg-amber-400/10"
                         >
-                          <span className="absolute -top-4 left-0 rounded bg-amber-400 px-1 py-0 font-mono text-[9px] font-bold leading-tight text-slate-950">
+                          <span className="absolute -top-[18px] left-0 rounded bg-amber-400 px-1 py-0.5 font-mono text-[11px] font-bold leading-none text-slate-950">
                             {Math.round(det.confidence * 100)}%
                           </span>
                         </div>
@@ -672,11 +672,11 @@ export function CameraVisionPage() {
                           <span className="truncate">{item.originalFilename}</span>
                         </span>
                       </div>
-                      <div className="flex w-full items-center justify-between text-[11px] text-muted-foreground">
+                      <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
                         <span>{houseLabel(item.houseId)}</span>
                         <span className="tabular">{formatBytes(item.fileSize)}</span>
                       </div>
-                      <div className="flex w-full items-center justify-between text-[11px]">
+                      <div className="flex w-full items-center justify-between text-xs">
                         <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
                         {itemJob ? (
                           <span className="font-semibold text-normal">
@@ -707,7 +707,7 @@ export function CameraVisionPage() {
                     unit="con"
                   />
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   Đếm trên {parsed.framesProcessed} khung hình
                 </div>
               </Card>
@@ -720,7 +720,7 @@ export function CameraVisionPage() {
                     ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
                     : "—"}
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   Thời gian xử lý: {parsed.processingTimeMs ?? "—"} ms
                 </div>
               </Card>
@@ -731,7 +731,7 @@ export function CameraVisionPage() {
                 role="alert"
                 className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
               >
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <AlertTriangle className="size-4 shrink-0" aria-hidden />
                 <div>
                   <div className="font-semibold">
                     Phát hiện {parsed.clusters.length} cụm tụ đàn mật độ cao (DBSCAN)
@@ -832,40 +832,102 @@ export function CameraVisionPage() {
   );
 }
 
-/** Khung mô phỏng mặt sàn chuồng gà góc nhìn camera trên cao cho dữ liệu mẫu Demo. */
+/** Khung mô phỏng mặt sàn chuồng gà góc nhìn camera trên cao cho dữ liệu mẫu Demo (canvas). */
 function SyntheticCoopBackdrop({ detections }: { detections: ParsedVisionDetection[] }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = 640;
+    const h = 360;
+    ctx.clearRect(0, 0, w, h);
+
+    // Ánh đèn úm trên nền trấu chuồng gà
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.58);
+    glow.addColorStop(0, "#3a2c1a");
+    glow.addColorStop(0.65, "#221c15");
+    glow.addColorStop(1, "#14181f");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Đường ống máng ăn & máng uống
+    ctx.strokeStyle = "#52412c";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 112);
+    ctx.lineTo(w, 112);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#334e68";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 248);
+    ctx.lineTo(w, 248);
+    ctx.stroke();
+
+    for (const cx of [90, 210, 330, 450, 560]) {
+      ctx.beginPath();
+      ctx.arc(cx, 112, 13, 0, Math.PI * 2);
+      ctx.fillStyle = "#8d5b24";
+      ctx.fill();
+      ctx.strokeStyle = "#d99b4e";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, 248, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e3a5f";
+      ctx.fill();
+      ctx.strokeStyle = "#62b0e8";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Vẽ thân gà con tại đúng tâm bbox để khung YOLO khớp trực quan
+    for (const det of detections) {
+      const cx = det.bbox.x * w;
+      const cy = det.bbox.y * h;
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 14, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#f4cf8b";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(8, -4, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#fae2b4";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(14, -4);
+      ctx.lineTo(19, -2);
+      ctx.lineTo(14, 0);
+      ctx.closePath();
+      ctx.fillStyle = "#e67e22";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(10, -5.5, 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#111827";
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }, [detections]);
+
   return (
-    <svg viewBox="0 0 640 360" className="h-full w-full select-none" aria-hidden="true">
-      <defs>
-        <radialGradient id="coopLampGlow" cx="50%" cy="50%" r="58%">
-          <stop offset="0%" stopColor="#3a2c1a" />
-          <stop offset="65%" stopColor="#221c15" />
-          <stop offset="100%" stopColor="#14181f" />
-        </radialGradient>
-      </defs>
-      <rect width="640" height="360" fill="url(#coopLampGlow)" />
-      {/* Đường ống máng ăn & máng uống */}
-      <line x1="0" y1="112" x2="640" y2="112" stroke="#52412c" strokeWidth="6" />
-      <line x1="0" y1="248" x2="640" y2="248" stroke="#334e68" strokeWidth="5" />
-      {[90, 210, 330, 450, 560].map((cx) => (
-        <g key={`feeder-${cx}`}>
-          <circle cx={cx} cy={112} r="13" fill="#8d5b24" stroke="#d99b4e" strokeWidth="2" />
-          <circle cx={cx} cy={248} r="8" fill="#1e3a5f" stroke="#62b0e8" strokeWidth="1.5" />
-        </g>
-      ))}
-      {/* Vẽ thân gà con tại đúng tâm bbox để khung YOLO khớp trực quan */}
-      {detections.map((det) => {
-        const cx = det.bbox.x * 640;
-        const cy = det.bbox.y * 360;
-        return (
-          <g key={`bird-${det.id}`} transform={`translate(${cx.toFixed(1)} ${cy.toFixed(1)})`}>
-            <ellipse cx="0" cy="2" rx="14" ry="11" fill="#f4cf8b" />
-            <circle cx="8" cy="-4" r="6.5" fill="#fae2b4" />
-            <polygon points="14,-4 19,-2 14,0" fill="#e67e22" />
-            <circle cx="10" cy="-5.5" r="1.2" fill="#111827" />
-          </g>
-        );
-      })}
-    </svg>
+    <canvas
+      ref={canvasRef}
+      width={640}
+      height={360}
+      className="block h-full w-full select-none"
+      aria-hidden="true"
+    />
   );
 }
