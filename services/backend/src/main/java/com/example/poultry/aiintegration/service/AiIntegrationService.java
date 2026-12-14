@@ -43,6 +43,8 @@ import com.example.poultry.iot.domain.SensorMetric;
 import com.example.poultry.iot.service.TelemetryQueryService;
 import com.example.poultry.iot.service.TelemetryQueryService.LatestSensorSnapshot;
 import com.example.poultry.iot.service.TelemetryQueryService.SensorPoint;
+import com.example.poultry.media.domain.MediaStorageProvider;
+import com.example.poultry.media.domain.MediaUploadStatus;
 import com.example.poultry.media.service.MediaCatalogService;
 import com.example.poultry.media.service.MediaCatalogService.MediaSummary;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -108,6 +110,10 @@ public class AiIntegrationService {
 
 	public AnalysisJobCreatedResponse createAnalysisJob(String mediaId, CreateAnalysisJobRequest request) {
 		MediaSummary media = this.mediaCatalogService.getMediaSummary(mediaId);
+		if (media.uploadStatus() != MediaUploadStatus.READY) {
+			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+					"Media upload is not completed yet (status=" + media.uploadStatus() + ")");
+		}
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 
 		// Short transaction: commit QUEUED job before any AI network call
@@ -470,10 +476,16 @@ public class AiIntegrationService {
 	}
 
 	private String resolveMediaUrlForAi(MediaSummary media) {
+		if (media.storageProvider() == MediaStorageProvider.S3) {
+			return this.mediaCatalogService.generatePresignedGetUrl(media.id());
+		}
 		String base = this.aiProperties.mediaAccessBaseUrl();
 		if (base != null && !base.isBlank()) {
 			String trimmed = base.endsWith("/") ? base.substring(0, base.length() - 1) : base.trim();
 			return trimmed + "/api/v1/media/" + media.id() + "/content";
+		}
+		if (media.absolutePath() == null) {
+			throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Local media path is unavailable for AI analysis");
 		}
 		return media.absolutePath().toString();
 	}

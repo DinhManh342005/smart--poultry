@@ -104,8 +104,8 @@ public class SecurityConfig {
 		List<String> origins = securityProperties.corsAllowedOrigins();
 		config.setAllowedOrigins((origins == null || origins.isEmpty()) ? List.of("http://localhost:5173") : origins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-		config.setAllowedHeaders(
-				List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id", "X-Device-Token"));
+		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id",
+				"X-Device-Token", "ngrok-skip-browser-warning"));
 		config.setAllowCredentials(true);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", config);
