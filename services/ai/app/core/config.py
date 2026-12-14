@@ -98,8 +98,12 @@ class Settings(BaseSettings):
         default_factory=lambda: {k: dict(v) for k, v in DEFAULT_FALLBACK_THRESHOLDS.items()}
     )
 
-    # External
+    # External & inter-service security (ADR-004)
     backend_base_url: str = "http://backend:8080/api/v1"
+    ai_internal_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("AI_INTERNAL_TOKEN", "ai_internal_token"),
+    )
 
     # Evaluation
     eval_data_dir: Path = Path("./artifacts/eval_data")

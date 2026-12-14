@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,16 @@ if TYPE_CHECKING:
 logger = get_logger("frame_sampler")
 
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".webp"}
+_MIME_TO_EXTENSION = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/bmp": ".bmp",
+    "video/mp4": ".mp4",
+    "video/x-msvideo": ".avi",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm",
+}
 _MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024  # 50 MB media bound
 
 
@@ -30,22 +41,26 @@ def _resolve_local_or_remote(media_url: str) -> tuple[Path, Path | None]:
     """
     parsed = urlparse(media_url)
     if parsed.scheme in {"http", "https"}:
-        suffix = Path(parsed.path).suffix.lower() or ".jpg"
         req = urllib.request.Request(
             media_url,
             headers={"User-Agent": "SmartPoultryAI/0.1"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
+            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
+                content_type = resp.headers.get_content_type()
                 data = resp.read(_MAX_DOWNLOAD_BYTES + 1)
+        except urllib.error.HTTPError as exc:
+            msg = f"Failed to download media URL (HTTP {exc.code})"
+            raise MediaProcessingError(msg) from exc
         except Exception as exc:
-            msg = f"Failed to download media URL: {exc}"
+            msg = f"Failed to download media URL: {exc.__class__.__name__}"
             raise MediaProcessingError(msg) from exc
 
         if len(data) > _MAX_DOWNLOAD_BYTES:
             msg = f"Media exceeds maximum allowed size ({_MAX_DOWNLOAD_BYTES} bytes)"
             raise MediaProcessingError(msg)
 
+        suffix = Path(parsed.path).suffix.lower() or _MIME_TO_EXTENSION.get(content_type, ".jpg")
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
             tmp.write(data)
             tmp_path = Path(tmp.name)

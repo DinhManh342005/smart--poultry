@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -53,6 +54,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def verify_internal_token(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Enforce `X-AI-Internal-Token` on `/internal/v1/*` (except `/health`) when configured."""
+    expected = settings.ai_internal_token.strip()
+    path = request.url.path
+    if expected and path.startswith("/internal/v1/") and path != "/internal/v1/health":
+        provided = request.headers.get("X-AI-Internal-Token", "").strip()
+        if not provided or not hmac.compare_digest(provided, expected):
+            request_id = request.headers.get("X-Request-ID", "unknown")
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "success": False,
+                    "error_code": "UNAUTHORIZED",
+                    "message": "Invalid or missing X-AI-Internal-Token",
+                    "details": {},
+                    "request_id": request_id,
+                },
+            )
+    return await call_next(request)
 
 
 @app.middleware("http")
