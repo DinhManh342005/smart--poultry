@@ -736,7 +736,7 @@ export function CameraVisionPage() {
                   <div className="font-semibold">
                     Phát hiện {parsed.clusters.length} cụm tụ đàn mật độ cao (DBSCAN)
                   </div>
-                  <p className="mt-0.5 opacity-90">
+                  <p className="mt-0.5">
                     Có {parsed.clusters[0]?.memberCount ?? 0} cá thể tụ sát nhau ở toạ độ (
                     {Math.round((parsed.clusters[0]?.centroidX ?? 0) * 100)}%,{" "}
                     {Math.round((parsed.clusters[0]?.centroidY ?? 0) * 100)}%). Khuyến nghị kiểm tra

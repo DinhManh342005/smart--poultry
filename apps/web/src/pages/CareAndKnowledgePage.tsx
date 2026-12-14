@@ -474,7 +474,7 @@ export function CareAndKnowledgePage() {
                       ) : null}
                     </div>
                     <div className="mt-1 font-medium text-foreground">{slot.vaccine}</div>
-                    <div className="mt-0.5 text-xs opacity-80">{slot.route}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{slot.route}</div>
                   </li>
                 );
               })}

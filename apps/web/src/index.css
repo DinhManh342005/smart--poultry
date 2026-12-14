@@ -16,11 +16,11 @@
   --muted-foreground: #4a5866;
   --border: #d8dee6;
   --input: #d8dee6;
-  --ring: #d97a24;
-  --primary: #d97a24;
+  --ring: #b45309;
+  --primary: #b45309;
   --primary-foreground: #ffffff;
-  /* chữ nhấn trên nền tint sáng (nav active) — đủ 4.5:1 */
-  --primary-text: #9a4f0f;
+  /* chữ nhấn trên nền tint sáng (nav active, badge 20%) — đủ ≥ 5.5:1 */
+  --primary-text: #7c3504;
   /* nền sáng: vàng đậm hơn để icon control đạt 3:1 */
   --icon-sun: #a8620a;
   /* nền sáng: đậm hơn #9db8d9 để đạt 3:1 cho control (spec gốc dùng cho dark) */

@@ -1066,7 +1066,7 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
               )}
             >
               <div className="font-semibold">{step.label}</div>
-              <div className="mt-0.5 text-xs opacity-80">{step.range}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{step.range}</div>
             </li>
           );
         })}
