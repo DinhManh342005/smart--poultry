@@ -379,7 +379,14 @@ Response: chi tiết thiết bị, trạng thái kết nối, lastSeen.
 
 ### Media / AI
 
-**POST /media** — multipart upload.
+**POST /media/upload-ticket** *(đề xuất theo ADR-004 cho S3/Backblaze B2)* — xin URL upload trực tiếp.
+Request: `{ originalFilename, contentType, fileSize, houseId?, flockId?, sourceType?, sourceDataset?, capturedAt? }`.
+Response data: `{ mediaId, objectKey, uploadUrl, requiredHeaders, expiresAt, status: "PENDING" }`.
+
+**POST /media/{mediaId}/complete** *(đề xuất theo ADR-004)* — xác nhận đã upload lên B2/S3; Backend kiểm tra `HeadObject` (tồn tại, dung lượng <= 50 MB, `Content-Type` hợp lệ) và chuyển trạng thái `PENDING -> READY`.
+Response data: `MediaFileResponse` (`status: "READY"`).
+
+**POST /media** — multipart upload (đường tương thích cho `STORAGE_TYPE=local` / dev).
 Request fields: file, houseId?, flockId?, sourceType, sourceDataset?.
 Response data: `{ id, storageKey, mediaType, fileSize, sourceType, createdAt }`.
 
@@ -390,7 +397,7 @@ Response: danh sách media metadata.
 Response: metadata chi tiết.
 
 **GET /media/{mediaId}/content**
-Response: luồng byte file ảnh/video kèm `Content-Type` tương ứng.
+Response: khi `STORAGE_TYPE=s3` (Backblaze B2 / R2) trả `302 Found` redirect sang presigned GET URL ngắn hạn; khi `STORAGE_TYPE=local` trả luồng byte file ảnh/video kèm `Content-Type` tương ứng.
 
 **POST /media/{mediaId}/analysis-jobs**
 Request: `{ taskType, modelName?, modelVersion?, parameters? }`.
@@ -417,6 +424,8 @@ Response: `{ houseId, flockId?, flockAgeDays?, flockStage?, level, evidence[], r
 ### Inter-service AI (Backend → AI Service)
 
 Base path nội bộ: `/internal/v1` (JSON sử dụng `snake_case` theo `AI_SPECIFICATION.md`).
+
+Xác thực liên dịch vụ (bắt buộc khi AI chạy local qua HTTPS tunnel theo ADR-004): mọi request từ Backend tới `/internal/v1/*` (trừ `/internal/v1/health`) gửi header `X-AI-Internal-Token` khớp biến môi trường `AI_INTERNAL_TOKEN` của AI Service. Request thiếu hoặc sai token trả `401 Unauthorized`.
 
 Mọi endpoint suy luận đều trả envelope `BaseAIResponse`:
 `{ request_id, task_type, model_name, model_version, generated_at, result_schema_version, result, warnings[] }`.

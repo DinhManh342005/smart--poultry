@@ -11,7 +11,7 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 | DEC-001 | Primary key strategy | UUID/ULID or numeric ID; choose once | DB/API consistency | OPEN |
 | DEC-002 | Authentication token lifecycle | Access + refresh strategy to be specified | Security and client behavior | OPEN |
 | DEC-003 | Database migration tool | Flyway or Liquibase | Schema lifecycle | OPEN |
-| DEC-004 | File storage | Local storage for demo; abstraction for later object storage | Media upload and deployment | PROPOSED |
+| DEC-004 | File storage | Backblaze B2 (S3-compatible) via `MediaStorage` abstraction + local fallback (`ADR-004`) | Media upload and hybrid deployment | PROPOSED |
 | DEC-005 | AI job execution | In-process worker initially; queue if needed later | Async reliability | OPEN |
 | DEC-006 | Device communication | HTTP initially vs MQTT | Simulator and future hardware | OPEN |
 | DEC-007 | Device authentication | Per-device credential/token strategy | Prevent spoofed telemetry | OPEN |
