@@ -723,6 +723,11 @@
   .cine-rows > tr {
     animation: cine-up 220ms cubic-bezier(0.2, 0, 0, 1) backwards;
   }
+
+  /* Tránh thanh cuộn dọc Windows (~15px) chớp tắt gây giật bảng sang phải khi tr dịch translateY(8px) */
+  .overflow-x-auto:has(table) {
+    overflow-y: hidden;
+  }
   .cine-rows > tr:nth-child(1) {
     animation-delay: 40ms;
   }
