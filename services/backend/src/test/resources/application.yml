@@ -31,10 +31,21 @@ app:
   alert:
     dedup-cooldown-seconds: 300
   media:
+    storage-type: local
     storage-dir: ${java.io.tmpdir}/smart-poultry-test-uploads
     max-file-size-bytes: 52428800
+    s3:
+      endpoint: ""
+      region: us-west-004
+      bucket: ""
+      access-key-id: ""
+      secret-access-key: ""
+      path-style-access: true
+      presign-put-expiry-seconds: 900
+      presign-get-expiry-seconds: 900
   ai:
     base-url: http://127.0.0.1:8000
+    internal-token: ""
     connect-timeout-ms: 2000
     read-timeout-ms: 5000
     async-vision-enabled: true
