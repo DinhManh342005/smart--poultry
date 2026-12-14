@@ -36,7 +36,7 @@ import type {
   MediaSourceType,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { AnimatedProgressBar, CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -89,10 +89,11 @@ export function CameraVisionPage() {
   const [taskType, setTaskType] = useState<AnalysisTaskType>("DETECTION");
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.25);
 
-  // Overlay toggles
+  // Overlay toggles & 2-way region hover highlight
   const [showBoxes, setShowBoxes] = useState(true);
   const [showZones, setShowZones] = useState(true);
   const [showClusters, setShowClusters] = useState(true);
+  const [hoveredZoneIdx, setHoveredZoneIdx] = useState<number | null>(null);
 
   // Jobs & parsed results by mediaId
   const [jobsByMedia, setJobsByMedia] = useState<Record<string, AnalysisJob>>(() =>
@@ -553,6 +554,18 @@ export function CameraVisionPage() {
               <div
                 className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
                 aria-label="Khung hình phân tích AI Vision"
+                onMouseMove={
+                  showZones && selectedMedia?.mediaType !== "VIDEO"
+                    ? (event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        if (rect.width <= 0) return;
+                        const relX = (event.clientX - rect.left) / rect.width;
+                        const zoneIdx = relX < 1 / 3 ? 0 : relX < 2 / 3 ? 1 : 2;
+                        setHoveredZoneIdx((prev) => (prev === zoneIdx ? prev : zoneIdx));
+                      }
+                    : undefined
+                }
+                onMouseLeave={showZones ? () => setHoveredZoneIdx(null) : undefined}
               >
                 {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
                   <img
@@ -566,9 +579,30 @@ export function CameraVisionPage() {
                   <SyntheticCoopBackdrop detections={parsed.detections} />
                 )}
 
-                {/* 3-Zone Dividers (TRÁI / GIỮA / PHẢI) */}
+                {/* 3-Zone Dividers & 2-Way Hover Highlight (TRÁI / GIỮA / PHẢI) */}
                 {showZones ? (
                   <div className="pointer-events-none absolute inset-0">
+                    {[0, 1, 2].map((zoneIdx) => {
+                      const activeZone = hoveredZoneIdx === zoneIdx;
+                      const dimmedZone = hoveredZoneIdx !== null && hoveredZoneIdx !== zoneIdx;
+                      return (
+                        <div
+                          key={`zone-slice-${zoneIdx}`}
+                          style={{
+                            left: `${(zoneIdx * 100) / 3}%`,
+                            width: "33.3334%",
+                          }}
+                          className={cn(
+                            "absolute inset-y-0 transition-[background-color,box-shadow,opacity] duration-200",
+                            activeZone
+                              ? "bg-amber-400/15 shadow-[inset_0_0_0_1.5px_rgba(251,191,36,0.75)]"
+                              : dimmedZone
+                                ? "bg-black/35"
+                                : "bg-transparent",
+                          )}
+                        />
+                      );
+                    })}
                     <div
                       className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
                       style={{ left: "33.333%" }}
@@ -577,13 +611,34 @@ export function CameraVisionPage() {
                       className="absolute inset-y-0 border-l border-dashed border-amber-300/65"
                       style={{ left: "66.667%" }}
                     />
-                    <span className="absolute left-2 top-2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                    <span
+                      className={cn(
+                        "absolute left-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                        hoveredZoneIdx === 0
+                          ? "bg-amber-400 text-slate-950"
+                          : "bg-black/70 text-amber-200",
+                      )}
+                    >
                       KHU TRÁI
                     </span>
-                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                    <span
+                      className={cn(
+                        "absolute left-1/2 top-2 -translate-x-1/2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                        hoveredZoneIdx === 1
+                          ? "bg-amber-400 text-slate-950"
+                          : "bg-black/70 text-amber-200",
+                      )}
+                    >
                       KHU GIỮA
                     </span>
-                    <span className="absolute right-2 top-2 rounded bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                    <span
+                      className={cn(
+                        "absolute right-2 top-2 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors duration-200",
+                        hoveredZoneIdx === 2
+                          ? "bg-amber-400 text-slate-950"
+                          : "bg-black/70 text-amber-200",
+                      )}
+                    >
                       KHU PHẢI
                     </span>
                   </div>
@@ -754,29 +809,67 @@ export function CameraVisionPage() {
                 </h2>
                 <span className="text-xs text-muted-foreground">Chuẩn DEC-013 (tâm bbox)</span>
               </div>
-              <div className="mt-3 space-y-3">
-                {parsed.regions.map((region) => {
+              <div className="mt-3 space-y-2">
+                {parsed.regions.map((region, regionIdx) => {
                   const pct = Math.round(region.ratio * 100);
+                  const fillPct = Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0));
                   const highSkew = pct >= 55 && parsed.totalCount >= 5;
+                  const isHovered = hoveredZoneIdx === regionIdx;
                   return (
-                    <div key={region.regionId} className="space-y-1 text-xs">
+                    <div
+                      key={region.regionId}
+                      tabIndex={0}
+                      onMouseEnter={() => setHoveredZoneIdx(regionIdx)}
+                      onMouseLeave={() =>
+                        setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))
+                      }
+                      onFocus={() => setHoveredZoneIdx(regionIdx)}
+                      onBlur={() => setHoveredZoneIdx((prev) => (prev === regionIdx ? null : prev))}
+                      className={cn(
+                        "-mx-2 space-y-1.5 rounded-sm px-2 py-1.5 text-xs transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                        isHovered ? "bg-primary/10" : "hover:bg-secondary/45",
+                      )}
+                    >
                       <div className="flex items-center justify-between">
-                        <span className="font-medium text-foreground">{region.regionName}</span>
+                        <span
+                          className={cn(
+                            "font-medium transition-colors duration-200",
+                            isHovered ? "text-primary-text" : "text-foreground",
+                          )}
+                        >
+                          {region.regionName}
+                        </span>
                         <span className="font-mono text-muted-foreground tabular">
-                          {region.count} con ({pct}%)
+                          <SmoothNumber
+                            value={region.count}
+                            duration={540}
+                            reactiveDuration={420}
+                            delay={regionIdx * 70}
+                          />{" "}
+                          con (
+                          <SmoothNumber
+                            value={pct}
+                            suffix="%"
+                            duration={540}
+                            reactiveDuration={420}
+                            delay={regionIdx * 70}
+                          />
+                          )
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                        <div
-                          className={cn(
-                            "h-full rounded-full transition-[width] duration-300",
-                            highSkew ? "bg-attention" : "bg-primary",
-                          )}
-                          style={{
-                            width: `${Math.min(100, Math.max(pct, region.count > 0 ? 4 : 0))}%`,
-                          }}
-                        />
-                      </div>
+                      <AnimatedProgressBar
+                        percent={fillPct}
+                        delayMs={regionIdx * 70}
+                        durationMs={540}
+                        reactiveDurationMs={420}
+                        sheen={highSkew}
+                        trackClassName="h-2 w-full"
+                        barClassName={cn(
+                          "transition-[background-color,filter] duration-200",
+                          highSkew ? "bg-attention" : "bg-primary",
+                          isHovered && "brightness-110",
+                        )}
+                      />
                     </div>
                   );
                 })}

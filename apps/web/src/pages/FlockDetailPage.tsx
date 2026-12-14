@@ -43,7 +43,12 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { flockEventTone, flockStageTone, flockStatusTone } from "../components/badges";
 import { FlockCarePanel } from "../components/FlockCarePanel";
-import { CountUpValue, Reveal } from "../components/MotionPrimitives";
+import {
+  AnimatedProgressBar,
+  CountUpValue,
+  Reveal,
+  TimelineAccentBar,
+} from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
@@ -1039,17 +1044,15 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
           Ngày {ageInDays} / 42 ({pct}%)
         </span>
       </div>
-      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
-        <div
-          className={cn(
-            "h-full rounded-full transition-[width] duration-300",
-            status === "COMPLETED" ? "bg-normal" : "bg-primary",
-          )}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      <AnimatedProgressBar
+        percent={pct}
+        durationMs={700}
+        sheen
+        trackClassName="mt-2.5 h-2 w-full"
+        barClassName={status === "COMPLETED" ? "bg-normal" : "bg-primary"}
+      />
       <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {LIFECYCLE_STEPS.map((step) => {
+        {LIFECYCLE_STEPS.map((step, stepIdx) => {
           const done = status === "COMPLETED" || ageInDays > step.endDay;
           const current =
             status !== "COMPLETED" && ageInDays >= step.startDay && ageInDays <= step.endDay;
@@ -1057,15 +1060,28 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
             <li
               key={step.label}
               className={cn(
-                "border-t-2 px-2.5 py-2 text-xs",
+                "relative px-2.5 py-2 text-xs transition-colors duration-300",
                 current
-                  ? "border-primary bg-primary/10 text-foreground"
+                  ? "bg-primary/10 text-foreground"
                   : done
-                    ? "border-normal bg-normal/8 text-foreground"
-                    : "border-border/80 bg-secondary/35 text-muted-foreground",
+                    ? "bg-normal/8 text-foreground"
+                    : "bg-secondary/35 text-muted-foreground",
               )}
             >
-              <div className="font-semibold">{step.label}</div>
+              <TimelineAccentBar
+                filled={current || done}
+                delayMs={stepIdx * 65}
+                barClassName={current ? "bg-primary" : "bg-normal"}
+              />
+              <div className="flex items-center gap-1.5 font-semibold">
+                {current ? (
+                  <span
+                    aria-hidden
+                    className="timeline-due-dot h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                  />
+                ) : null}
+                <span>{step.label}</span>
+              </div>
               <div className="mt-0.5 text-xs text-muted-foreground">{step.range}</div>
             </li>
           );

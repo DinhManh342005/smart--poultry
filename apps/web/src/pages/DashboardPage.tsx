@@ -40,7 +40,7 @@ import {
 } from "../lib/useCountUp";
 import { useMotionPreference } from "../lib/motion";
 import { Badge } from "../components/ui/badge";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { AnimatedProgressBar, CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -634,6 +634,7 @@ function AiRecommendationsCard({ model, isDemo }: { model: DashboardModel; isDem
 }
 
 function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
+  const [listRef, listInView] = useInViewOnce<HTMLUListElement>(0.2);
   const activeFlocks = houses
     .filter((house) => house.flock !== null)
     .map((house) => ({ houseCode: house.code, flock: house.flock! }));
@@ -650,46 +651,71 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
             Hiện chưa có đàn gà nào ở trạng thái đang nuôi.
           </p>
         ) : (
-          <ul className="space-y-2.5">
-            {activeFlocks.map(({ houseCode, flock }) => {
+          <ul ref={listRef} className="space-y-2.5">
+            {activeFlocks.map(({ houseCode, flock }, index) => {
               const pct = Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)));
-              const survival =
-                flock.initialCount > 0
-                  ? formatVn((flock.currentCount / flock.initialCount) * 100, 1)
-                  : "—";
+              const survivalNum =
+                flock.initialCount > 0 ? (flock.currentCount / flock.initialCount) * 100 : null;
+              const delayMs = index * 95;
               return (
-                <li
-                  key={flock.id}
-                  className="rounded-md border border-border/60 bg-secondary/45 px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">
-                      {houseCode} · <span className="font-mono">{flock.code}</span>
-                    </span>
-                    <span className="text-muted-foreground tabular">
-                      {STAGE_LABELS[flock.stage]} · {flock.ageInDays}/42 ngày
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
+                <li key={flock.id}>
+                  <a
+                    href={`#/flocks/${flock.id}`}
+                    className="group block rounded-md border border-border/60 bg-secondary/45 px-3 py-2 text-xs transition-colors duration-200 hover:border-primary/45 hover:bg-secondary/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground transition-colors duration-200 group-hover:text-primary-text">
+                        {houseCode} · <span className="font-mono">{flock.code}</span>
+                      </span>
+                      <span className="text-muted-foreground tabular">
+                        {STAGE_LABELS[flock.stage]} ·{" "}
+                        <SmoothNumber
+                          value={flock.ageInDays}
+                          active={listInView}
+                          delay={delayMs}
+                          duration={720}
+                        />
+                        /42 ngày
+                      </span>
+                    </div>
+                    <AnimatedProgressBar
+                      percent={pct}
+                      active={listInView}
+                      delayMs={delayMs}
+                      durationMs={720}
+                      sheen
+                      trackClassName="mt-1.5 h-1.5 w-full"
+                      barClassName={cn(
+                        "transition-[filter] duration-200 group-hover:brightness-110",
                         flock.stage === "BROODING"
                           ? "bg-attention"
                           : flock.stage === "GROWING"
                             ? "bg-cold"
                             : "bg-primary",
                       )}
-                      style={{ width: `${pct}%` }}
                     />
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground tabular">
-                    <span>
-                      {flock.currentCount.toLocaleString("vi-VN")} /{" "}
-                      {flock.initialCount.toLocaleString("vi-VN")} con
-                    </span>
-                    <span>Tỷ lệ sống {survival}%</span>
-                  </div>
+                    <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground tabular">
+                      <span>
+                        {flock.currentCount.toLocaleString("vi-VN")} /{" "}
+                        {flock.initialCount.toLocaleString("vi-VN")} con
+                      </span>
+                      <span>
+                        Tỷ lệ sống{" "}
+                        {survivalNum !== null ? (
+                          <SmoothNumber
+                            value={survivalNum}
+                            decimals={1}
+                            suffix="%"
+                            active={listInView}
+                            delay={delayMs}
+                            duration={720}
+                          />
+                        ) : (
+                          "—"
+                        )}
+                      </span>
+                    </div>
+                  </a>
                 </li>
               );
             })}

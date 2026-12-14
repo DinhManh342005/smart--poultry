@@ -36,6 +36,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { flockStageTone, flockStatusTone } from "../components/badges";
 import { FlockCarePanel } from "../components/FlockCarePanel";
+import { TimelineAccentBar } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
@@ -447,7 +448,7 @@ export function CareAndKnowledgePage() {
               </span>
             </div>
             <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {STANDARD_VACCINE_TIMELINE.map((slot) => {
+              {STANDARD_VACCINE_TIMELINE.map((slot, slotIdx) => {
                 const age = selectedFlock?.ageInDays ?? -1;
                 const dueNow = age >= slot.minDay && age <= slot.maxDay;
                 const passed = age > slot.maxDay;
@@ -455,18 +456,27 @@ export function CareAndKnowledgePage() {
                   <li
                     key={slot.dayRange}
                     className={cn(
-                      "border-t-2 px-2.5 pb-2 pt-2.5 text-xs",
+                      "relative px-2.5 pb-2 pt-2.5 text-xs transition-colors duration-300",
                       dueNow
-                        ? "border-primary bg-primary/10 text-foreground"
+                        ? "bg-primary/10 text-foreground"
                         : passed
-                          ? "border-normal bg-normal/8 text-foreground"
-                          : "border-border/80 bg-secondary/35 text-muted-foreground",
+                          ? "bg-normal/8 text-foreground"
+                          : "bg-secondary/35 text-muted-foreground",
                     )}
                   >
+                    <TimelineAccentBar
+                      filled={dueNow || passed}
+                      delayMs={slotIdx * 75}
+                      barClassName={dueNow ? "bg-primary" : "bg-normal"}
+                    />
                     <div className="flex items-center justify-between gap-1 font-semibold">
                       <span>{slot.dayRange}</span>
                       {dueNow ? (
-                        <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[11px] font-bold text-primary-text">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-1.5 py-0.5 text-[11px] font-bold text-primary-text">
+                          <span
+                            aria-hidden
+                            className="timeline-due-dot h-1.5 w-1.5 rounded-full bg-primary"
+                          />
                           Đến cữ
                         </span>
                       ) : passed ? (

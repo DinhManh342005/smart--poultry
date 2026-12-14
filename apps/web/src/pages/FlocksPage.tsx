@@ -13,7 +13,7 @@ import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS } from "../api/labels";
 import type { Flock, FlockStatus, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockStageTone, flockStatusTone } from "../components/badges";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { AnimatedProgressBar, CountUpValue } from "../components/MotionPrimitives";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -438,8 +438,10 @@ export function FlocksPage() {
                 </tr>
               </thead>
               <tbody className="cine-rows divide-y divide-border">
-                {visible.map((flock) => {
+                {visible.map((flock, rowIndex) => {
                   const rate = survivalRatePercent(flock);
+                  const pct = Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)));
+                  const isDone = flock.status === "COMPLETED" || flock.ageInDays >= 42;
                   return (
                     <tr
                       key={flock.id}
@@ -467,23 +469,22 @@ export function FlocksPage() {
                           </StatusBadge>
                         </div>
                         <div className="mt-1.5 flex items-center gap-2">
-                          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-secondary">
-                            <div
-                              className={cn(
-                                "h-full rounded-full",
-                                flock.status === "COMPLETED"
-                                  ? "bg-normal"
-                                  : flock.developmentStage === "BROODING"
-                                    ? "bg-attention"
-                                    : flock.developmentStage === "GROWING"
-                                      ? "bg-cold"
-                                      : "bg-primary",
-                              )}
-                              style={{
-                                width: `${Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)))}%`,
-                              }}
-                            />
-                          </div>
+                          <AnimatedProgressBar
+                            percent={pct}
+                            delayMs={Math.min(rowIndex * 55, 220)}
+                            durationMs={520}
+                            sheen={isDone}
+                            trackClassName="h-1.5 w-28"
+                            barClassName={cn(
+                              flock.status === "COMPLETED"
+                                ? "bg-normal"
+                                : flock.developmentStage === "BROODING"
+                                  ? "bg-attention"
+                                  : flock.developmentStage === "GROWING"
+                                    ? "bg-cold"
+                                    : "bg-primary",
+                            )}
+                          />
                           <span className="text-[11px] text-muted-foreground tabular">
                             {Math.min(42, flock.ageInDays)}/42N
                           </span>
