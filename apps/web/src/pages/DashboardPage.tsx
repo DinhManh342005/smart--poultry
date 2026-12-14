@@ -245,7 +245,13 @@ function AlertStrip({ alerts, houses }: { alerts: AlertItem[]; houses: HouseStat
   );
 }
 
+type FarmMapLevelKey = TempLevel | "empty";
+
 function FarmMap({ houses }: { houses: HouseStatus[] }) {
+  const [gridRef, gridInView] = useInViewOnce<HTMLDivElement>(0.2);
+  const [legendHover, setLegendHover] = useState<FarmMapLevelKey | null>(null);
+  const [cardHover, setCardHover] = useState<FarmMapLevelKey | null>(null);
+
   return (
     <Card className="cine-sheen flex h-full flex-col">
       <CardHeader className="flex-row items-center justify-between">
@@ -253,24 +259,62 @@ function FarmMap({ houses }: { houses: HouseStatus[] }) {
         <span className="text-xs text-muted-foreground">Màu = mức nhiệt độ hiện tại</span>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between">
-        <div className="cine-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {houses.map((house) => (
-            <HouseCard key={house.id} house={house} />
-          ))}
+        <div ref={gridRef} className="cine-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {houses.map((house, index) => {
+            const key: FarmMapLevelKey = house.level ?? "empty";
+            return (
+              <HouseCard
+                key={house.id}
+                house={house}
+                index={index}
+                inView={gridInView}
+                highlighted={legendHover !== null && legendHover === key}
+                dimmed={legendHover !== null && legendHover !== key}
+                onHoverChange={(hovering) => setCardHover(hovering ? key : null)}
+              />
+            );
+          })}
         </div>
-        <Legend />
+        <Legend activeLevel={legendHover ?? cardHover} onHoverLevel={setLegendHover} />
       </CardContent>
     </Card>
   );
 }
 
-function HouseCard({ house }: { house: HouseStatus }) {
+function HouseCard({
+  house,
+  index,
+  inView,
+  highlighted,
+  dimmed,
+  onHoverChange,
+}: {
+  house: HouseStatus;
+  index: number;
+  inView: boolean;
+  highlighted: boolean;
+  dimmed: boolean;
+  onHoverChange: (hovering: boolean) => void;
+}) {
+  const { reduced } = useMotionPreference();
   const level = house.level;
   const accent: Record<TempLevel, string> = {
-    normal: "border-normal/40",
-    attention: "border-attention/50",
-    critical: "border-critical/50",
-    cold: "border-cold/40",
+    normal: "border-normal/40 hover:border-normal/75",
+    attention: "border-attention/50 hover:border-attention/80",
+    critical: "border-critical/50 hover:border-critical/80",
+    cold: "border-cold/40 hover:border-cold/75",
+  };
+  const highlightRing: Record<TempLevel, string> = {
+    normal: "border-normal/85 ring-1 ring-inset ring-normal/45",
+    attention: "border-attention/90 ring-1 ring-inset ring-attention/50",
+    critical: "border-critical/90 ring-1 ring-inset ring-critical/50",
+    cold: "border-cold/85 ring-1 ring-inset ring-cold/45",
+  };
+  const thermalGlow: Record<TempLevel, string> = {
+    normal: "bg-normal/14",
+    attention: "bg-attention/16",
+    critical: "bg-critical/18",
+    cold: "bg-cold/14",
   };
   const tempColor: Record<TempLevel, string> = {
     normal: "text-normal",
@@ -285,41 +329,121 @@ function HouseCard({ house }: { house: HouseStatus }) {
       : minutes <= 1
         ? "vừa cập nhật"
         : `cập nhật ${minutes} phút trước`;
+  const delayMs = index * 90;
+  const needsAlertDot = level === "attention" || level === "critical";
+
   return (
     <a
       href={`#/houses/${house.id}`}
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+      onFocus={() => onHoverChange(true)}
+      onBlur={() => onHoverChange(false)}
       className={cn(
-        "flex flex-col gap-2 rounded-md border bg-secondary/40 p-4 transition-colors duration-200 hover:bg-secondary",
-        level ? accent[level] : "border-border",
+        "group relative flex flex-col gap-2 overflow-hidden rounded-md border bg-secondary/40 p-4 transition-[transform,background-color,border-color,box-shadow,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-secondary/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        level ? accent[level] : "border-border hover:border-foreground/30",
+        !reduced && "hover:-translate-y-0.5",
+        highlighted &&
+          (level
+            ? highlightRing[level]
+            : "border-foreground/50 ring-1 ring-inset ring-foreground/25"),
+        highlighted && !reduced && "-translate-y-0.5 bg-secondary/75",
+        dimmed && "opacity-40",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold uppercase tracking-wide text-foreground">
+      {/* Quầng sáng nhiệt nền góc trên theo trạng thái nhiệt độ */}
+      {level ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full blur-2xl transition-opacity duration-300",
+            thermalGlow[level],
+            highlighted ? "opacity-100" : "opacity-60 group-hover:opacity-100",
+          )}
+        />
+      ) : null}
+
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 text-sm font-bold uppercase tracking-wide text-foreground">
           {house.code}
+          <ChevronRight
+            className={cn(
+              "h-3.5 w-3.5 text-muted-foreground opacity-0 transition-[transform,opacity] duration-200 group-hover:opacity-100",
+              !reduced && "-translate-x-1 group-hover:translate-x-0",
+            )}
+            aria-hidden
+          />
         </span>
         {level ? (
-          <Badge variant={LEVEL_VARIANT[level]}>{TEMP_LEVEL_LABELS[level]}</Badge>
+          <Badge variant={LEVEL_VARIANT[level]} className="inline-flex items-center gap-1.5">
+            {needsAlertDot ? (
+              <span
+                aria-hidden
+                className={cn(
+                  "timeline-due-dot h-1.5 w-1.5 rounded-full",
+                  level === "critical" ? "bg-critical" : "bg-attention",
+                )}
+              />
+            ) : null}
+            {TEMP_LEVEL_LABELS[level]}
+          </Badge>
         ) : (
           <Badge variant="outline">Chưa có dữ liệu</Badge>
         )}
       </div>
-      <div className="flex items-baseline gap-1">
+      <div className="relative z-10 flex items-baseline gap-1">
         <span
           className={cn(
             "font-mono text-3xl font-bold tabular",
             level ? tempColor[level] : "text-muted-foreground",
           )}
         >
-          {house.temp === null ? "—" : formatVn(house.temp)}
+          {house.temp === null ? (
+            "—"
+          ) : (
+            <SmoothNumber
+              value={house.temp}
+              decimals={1}
+              active={inView}
+              delay={delayMs}
+              duration={1050}
+            />
+          )}
         </span>
         <span className="text-sm text-muted-foreground">°C</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>Ẩm {house.humidity === null ? "—" : `${Math.round(house.humidity)}%`}</span>
+      <div className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          Ẩm{" "}
+          {house.humidity === null ? (
+            "—"
+          ) : (
+            <SmoothNumber
+              value={Math.round(house.humidity)}
+              suffix="%"
+              active={inView}
+              delay={delayMs}
+              duration={1050}
+            />
+          )}
+        </span>
         <span aria-hidden>·</span>
-        <span>NH₃ {house.nh3 === null ? "—" : `${formatVn(house.nh3, 0)} ppm`}</span>
+        <span>
+          NH₃{" "}
+          {house.nh3 === null ? (
+            "—"
+          ) : (
+            <SmoothNumber
+              value={Math.round(house.nh3)}
+              suffix=" ppm"
+              active={inView}
+              delay={delayMs}
+              duration={1050}
+            />
+          )}
+        </span>
       </div>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+      <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
         {house.flock ? (
           <span className="inline-flex items-center gap-1 text-foreground/90">
             <Bird className="h-3.5 w-3.5" aria-hidden />
@@ -339,28 +463,56 @@ function HouseCard({ house }: { house: HouseStatus }) {
   );
 }
 
-function Legend() {
+const LEGEND_ITEMS: Array<{ key: FarmMapLevelKey; label: string; dotClass: string }> = [
+  { key: "normal", label: TEMP_LEVEL_LABELS.normal, dotClass: "bg-normal" },
+  { key: "attention", label: TEMP_LEVEL_LABELS.attention, dotClass: "bg-attention" },
+  { key: "critical", label: TEMP_LEVEL_LABELS.critical, dotClass: "bg-critical" },
+  { key: "cold", label: TEMP_LEVEL_LABELS.cold, dotClass: "bg-cold" },
+  { key: "empty", label: "Chưa có dữ liệu", dotClass: "bg-muted-foreground/40" },
+];
+
+function Legend({
+  activeLevel,
+  onHoverLevel,
+}: {
+  activeLevel: FarmMapLevelKey | null;
+  onHoverLevel: (level: FarmMapLevelKey | null) => void;
+}) {
   return (
-    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {(["normal", "attention", "critical", "cold"] as TempLevel[]).map((level) => (
-        <span key={level} className="inline-flex items-center gap-1.5">
-          <span
+    <div
+      className="mt-4 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground"
+      role="group"
+      aria-label="Chú giải mức nhiệt độ — rê chuột để làm nổi chuồng tương ứng"
+    >
+      {LEGEND_ITEMS.map((item) => {
+        const active = activeLevel === item.key;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            onMouseEnter={() => onHoverLevel(item.key)}
+            onMouseLeave={() => onHoverLevel(null)}
+            onFocus={() => onHoverLevel(item.key)}
+            onBlur={() => onHoverLevel(null)}
             className={cn(
-              "h-2.5 w-2.5 rounded-full",
-              level === "normal" && "bg-normal",
-              level === "attention" && "bg-attention",
-              level === "critical" && "bg-critical",
-              level === "cold" && "bg-cold",
+              "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              active
+                ? "bg-secondary/80 font-medium text-foreground"
+                : "hover:bg-secondary/50 hover:text-foreground",
             )}
-            aria-hidden
-          />
-          {TEMP_LEVEL_LABELS[level]}
-        </span>
-      ))}
-      <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/40" aria-hidden />
-        Chưa có dữ liệu
-      </span>
+          >
+            <span
+              className={cn(
+                "h-2.5 w-2.5 rounded-full transition-transform duration-200",
+                item.dotClass,
+                active && "scale-125",
+              )}
+              aria-hidden
+            />
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
