@@ -1046,7 +1046,7 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
       </div>
       <AnimatedProgressBar
         percent={pct}
-        durationMs={700}
+        durationMs={1150}
         sheen
         trackClassName="mt-2.5 h-2 w-full"
         barClassName={status === "COMPLETED" ? "bg-normal" : "bg-primary"}
@@ -1070,7 +1070,7 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
             >
               <TimelineAccentBar
                 filled={current || done}
-                delayMs={stepIdx * 65}
+                delayMs={stepIdx * 100}
                 barClassName={current ? "bg-primary" : "bg-normal"}
               />
               <div className="flex items-center gap-1.5 font-semibold">

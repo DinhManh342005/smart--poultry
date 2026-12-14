@@ -656,7 +656,7 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
               const pct = Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)));
               const survivalNum =
                 flock.initialCount > 0 ? (flock.currentCount / flock.initialCount) * 100 : null;
-              const delayMs = index * 95;
+              const delayMs = index * 130;
               return (
                 <li key={flock.id}>
                   <a
@@ -673,7 +673,7 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                           value={flock.ageInDays}
                           active={listInView}
                           delay={delayMs}
-                          duration={720}
+                          duration={1200}
                         />
                         /42 ngày
                       </span>
@@ -682,7 +682,7 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                       percent={pct}
                       active={listInView}
                       delayMs={delayMs}
-                      durationMs={720}
+                      durationMs={1200}
                       sheen
                       trackClassName="mt-1.5 h-1.5 w-full"
                       barClassName={cn(
@@ -708,7 +708,7 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                             suffix="%"
                             active={listInView}
                             delay={delayMs}
-                            duration={720}
+                            duration={1200}
                           />
                         ) : (
                           "—"

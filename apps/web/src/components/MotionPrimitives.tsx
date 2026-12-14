@@ -51,8 +51,8 @@ export function SmoothNumber({
   decimals = 0,
   suffix,
   active,
-  duration = 700,
-  reactiveDuration = 420,
+  duration = 1100,
+  reactiveDuration = 760,
   delay = 0,
   className,
 }: {
@@ -105,8 +105,8 @@ export function AnimatedProgressBar({
   barClassName,
   trackClassName = "h-1.5 w-full",
   delayMs = 0,
-  durationMs = 680,
-  reactiveDurationMs = 420,
+  durationMs = 1150,
+  reactiveDurationMs = 760,
   sheen = false,
   active,
 }: {
@@ -154,7 +154,7 @@ export function AnimatedProgressBar({
       let innerRaf = 0;
       const outerRaf = requestAnimationFrame(() => {
         innerRaf = requestAnimationFrame(() => {
-          bar.style.transition = `clip-path ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, background-color 260ms ease`;
+          bar.style.transition = `clip-path ${durationMs}ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms, background-color 300ms ease`;
           bar.style.clipPath = targetClip;
           initializedRef.current = true;
         });
@@ -165,11 +165,11 @@ export function AnimatedProgressBar({
       };
     }
 
-    bar.style.transition = `clip-path ${reactiveDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease`;
+    bar.style.transition = `clip-path ${reactiveDurationMs}ms cubic-bezier(0.16, 1, 0.3, 1), background-color 300ms ease`;
     bar.style.clipPath = targetClip;
   }, [targetClip, isActive, reduced, durationMs, reactiveDurationMs, delayMs]);
 
-  const sheenDelay = `${delayMs + Math.round(durationMs * 0.55)}ms`;
+  const sheenDelay = `${delayMs + Math.round(durationMs * 0.65)}ms`;
 
   return (
     <div
@@ -242,7 +242,7 @@ export function TimelineAccentBar({
       let innerRaf = 0;
       const outerRaf = requestAnimationFrame(() => {
         innerRaf = requestAnimationFrame(() => {
-          bar.style.transition = `transform 440ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, background-color 260ms ease`;
+          bar.style.transition = `transform 760ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms, background-color 300ms ease`;
           bar.style.transform = targetScale;
           initializedRef.current = true;
         });
@@ -253,7 +253,7 @@ export function TimelineAccentBar({
       };
     }
 
-    bar.style.transition = `transform 360ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, background-color 260ms ease`;
+    bar.style.transition = `transform 620ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms, background-color 300ms ease`;
     bar.style.transform = targetScale;
   }, [filled, isActive, reduced, delayMs]);
 

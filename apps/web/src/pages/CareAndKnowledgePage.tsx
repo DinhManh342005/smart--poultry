@@ -466,7 +466,7 @@ export function CareAndKnowledgePage() {
                   >
                     <TimelineAccentBar
                       filled={dueNow || passed}
-                      delayMs={slotIdx * 75}
+                      delayMs={slotIdx * 115}
                       barClassName={dueNow ? "bg-primary" : "bg-normal"}
                     />
                     <div className="flex items-center justify-between gap-1 font-semibold">

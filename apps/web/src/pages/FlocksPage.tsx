@@ -471,8 +471,8 @@ export function FlocksPage() {
                         <div className="mt-1.5 flex items-center gap-2">
                           <AnimatedProgressBar
                             percent={pct}
-                            delayMs={Math.min(rowIndex * 55, 220)}
-                            durationMs={520}
+                            delayMs={Math.min(rowIndex * 90, 360)}
+                            durationMs={980}
                             sheen={isDone}
                             trackClassName="h-1.5 w-28"
                             barClassName={cn(

@@ -842,26 +842,26 @@ export function CameraVisionPage() {
                         <span className="font-mono text-muted-foreground tabular">
                           <SmoothNumber
                             value={region.count}
-                            duration={540}
-                            reactiveDuration={420}
-                            delay={regionIdx * 70}
+                            duration={1050}
+                            reactiveDuration={780}
+                            delay={regionIdx * 110}
                           />{" "}
                           con (
                           <SmoothNumber
                             value={pct}
                             suffix="%"
-                            duration={540}
-                            reactiveDuration={420}
-                            delay={regionIdx * 70}
+                            duration={1050}
+                            reactiveDuration={780}
+                            delay={regionIdx * 110}
                           />
                           )
                         </span>
                       </div>
                       <AnimatedProgressBar
                         percent={fillPct}
-                        delayMs={regionIdx * 70}
-                        durationMs={540}
-                        reactiveDurationMs={420}
+                        delayMs={regionIdx * 110}
+                        durationMs={1050}
+                        reactiveDurationMs={780}
                         sheen={highSkew}
                         trackClassName="h-2 w-full"
                         barClassName={cn(
