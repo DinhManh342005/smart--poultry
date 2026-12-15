@@ -17,6 +17,7 @@ app/pipelines/forecasting/moving_average.py
 app/pipelines/forecasting/persistence.py
 app/pipelines/risk/aggregator.py
 app/pipelines/risk/recommender.py
+app/pipelines/vision/annotator.py
 app/pipelines/vision/clustering.py
 app/pipelines/vision/detector.py
 app/pipelines/vision/frame_sampler.py
