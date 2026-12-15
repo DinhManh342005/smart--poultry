@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setAuthToken } from "./client";
+import {
+  buildMediaListPath,
+  createMediaAnalysisJob,
+  DEMO_VISION_PAYLOADS,
+  fetchAnalysisJobResult,
+  fetchMediaList,
+  parseVisionResult,
+  uploadMediaFile,
+  waitForAnalysisJob,
+} from "./media";
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), { status: 200 });
+}
+
+afterEach(() => {
+  setAuthToken(null);
+  vi.unstubAllGlobals();
+});
+
+describe("media & vision api", () => {
+  it("dựng query danh sách media đúng tham số", () => {
+    expect(buildMediaListPath({})).toBe("/media");
+    expect(
+      buildMediaListPath({ houseId: "h-a", sourceType: "USER_UPLOAD", page: 0, size: 20 }),
+    ).toBe("/media?houseId=h-a&sourceType=USER_UPLOAD&page=0&size=20");
+  });
+
+  it("chuẩn hoá kết quả YOLO bbox tâm [0..1], phân bố 3 vùng và cụm DBSCAN", () => {
+    const parsedA = parseVisionResult(DEMO_VISION_PAYLOADS["demo-media-a1"]);
+    expect(parsedA.totalCount).toBe(10);
+    expect(parsedA.regions.map((r) => r.count)).toEqual([3, 4, 3]);
+    expect(parsedA.clusters.length).toBe(0);
+
+    const parsedB = parseVisionResult(DEMO_VISION_PAYLOADS["demo-media-b1"]);
+    expect(parsedB.clusters.length).toBe(1);
+    expect(parsedB.clusters[0]?.memberCount).toBe(7);
+  });
+
+  it("gọi đúng endpoint upload multipart, tạo job phân tích và chờ SUCCEEDED", async () => {
+    const calls: string[] = [];
+    let pollCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (url.endsWith("/analysis-jobs/j1")) {
+          pollCount += 1;
+          const status = pollCount < 2 ? "RUNNING" : "SUCCEEDED";
+          return Promise.resolve(jsonResponse({ success: true, data: { id: "j1", status } }));
+        }
+        return Promise.resolve(
+          jsonResponse({ success: true, data: { jobId: "j1", content: [], result: {} } }),
+        );
+      }),
+    );
+
+    await fetchMediaList({ houseId: "h-a", page: 0, size: 10 });
+    const file = new File([new Uint8Array([137, 80, 78, 71])], "coop.png", { type: "image/png" });
+    await uploadMediaFile(file, { houseId: "h-a", sourceType: "USER_UPLOAD" });
+    await createMediaAnalysisJob("m1", { taskType: "DETECTION" });
+    const job = await waitForAnalysisJob("j1", 5, 10);
+    expect(job.status).toBe("SUCCEEDED");
+    await fetchAnalysisJobResult("j1");
+
+    expect(calls).toEqual([
+      "GET /api/v1/media?houseId=h-a&page=0&size=10",
+      "POST /api/v1/media?houseId=h-a&sourceType=USER_UPLOAD",
+      "POST /api/v1/media/m1/analysis-jobs",
+      "GET /api/v1/analysis-jobs/j1",
+      "GET /api/v1/analysis-jobs/j1",
+      "GET /api/v1/analysis-jobs/j1/result",
+    ]);
+  });
+});

@@ -36,6 +36,9 @@ data/processed/*
 data/external/*
 !data/external/.gitkeep
 
+# Graphify (local code graph)
+graphify-out/
+
 # AI local artifacts (models, eval_data, eval_results — see AI_SPECIFICATION.md)
 services/ai/artifacts/
 services/ai/*.egg-info/
@@ -61,3 +64,12 @@ services/backend/uploads/
 # .claude/*
 # !.claude/settings.json
 # !.claude/hooks/
+
+# Design preview / mockup artifacts (không commit)
+page-settings.json
+smart-poultry-dashboard-preview.html
+apps/web/dashboard-sample.html
+apps/web/dashboard-sample-light.html
+apps/web/logo-mockups.html
+apps/web/prototypes/
+apps/web/page-settings.json
