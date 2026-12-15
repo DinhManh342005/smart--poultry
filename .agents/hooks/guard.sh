@@ -4,6 +4,13 @@
 # LƯU Ý: PreToolUse BẮT BUỘC phải có trường "decision" ("allow" | "deny" | "ask" | "force_ask").
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
+
+# Windows: hook chạy qua cmd /c nên PATH có thể thiếu node/jq -> thử runtime node của DSH.
+if ! command -v jq >/dev/null 2>&1 && ! command -v node >/dev/null 2>&1; then
+  for d in "${SP_NODE_DIR:-}" "$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin"; do
+    if [ -n "$d" ] && [ -x "$d/node.exe" -o -x "$d/node" ]; then PATH="$d:$PATH"; break; fi
+  done
+fi
 # shellcheck source=../../scripts/agent_policy.sh
 . "$root/scripts/agent_policy.sh"
 

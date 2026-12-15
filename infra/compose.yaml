@@ -49,6 +49,7 @@ services:
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@smartpoultry.local}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      DEV_SEED_ACCOUNTS_ENABLED: ${DEV_SEED_ACCOUNTS_ENABLED:-true}
     volumes:
       - backend_uploads:/app/uploads
     extra_hosts:

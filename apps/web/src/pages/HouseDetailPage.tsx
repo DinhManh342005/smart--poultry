@@ -1,0 +1,288 @@
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../api/client";
+import { buildDemoHouseDetail } from "../api/farms";
+import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
+import { HOUSE_STATUS_LABELS, METRIC_LABELS, METRIC_UNITS, QUALITY_LABELS } from "../api/labels";
+import type {
+  HouseEnvironmentReport,
+  HouseOverview,
+  HouseThreshold,
+  LatestHouseSensors,
+} from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { houseStatusTone, qualityTone } from "../components/badges";
+import { CountUpValue } from "../components/MotionPrimitives";
+import { Sparkline } from "../components/Sparkline";
+import { StatusBadge } from "../components/StatusBadge";
+import { Card } from "../components/ui/card";
+import { Spinner } from "../components/ui/spinner";
+import { formatDate, formatNumber } from "../lib/format";
+
+function formatRange(min?: string | number, max?: string | number): string {
+  if (min === undefined && max === undefined) {
+    return "—";
+  }
+  return `${min ?? "∞"} – ${max ?? "∞"}`;
+}
+
+export function HouseDetailPage({ houseId }: { houseId: string }) {
+  const { token } = useAuth();
+  const isDemo = token === "demo";
+  const demoDetail = useMemo(
+    () => (isDemo ? buildDemoHouseDetail(houseId) : null),
+    [isDemo, houseId],
+  );
+
+  const [overview, setOverview] = useState<HouseOverview | null>(null);
+  const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
+  const [latest, setLatest] = useState<LatestHouseSensors | null>(null);
+  const [environment, setEnvironment] = useState<HouseEnvironmentReport | null>(null);
+  const [loading, setLoading] = useState(!isDemo);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    Promise.all([
+      api.get<HouseOverview>(`/houses/${houseId}/overview`),
+      api.get<HouseThreshold[]>(`/houses/${houseId}/thresholds`),
+      api.get<LatestHouseSensors>(`/houses/${houseId}/sensors/latest`),
+      fetchEnvironmentReport(houseId, 24).catch((err: unknown) => {
+        console.warn("Không tải được xu hướng 24 giờ", err);
+        return null;
+      }),
+    ])
+      .then(([ov, th, lt, env]) => {
+        if (!cancelled) {
+          setOverview(ov);
+          setThresholds(th);
+          setLatest(lt);
+          setEnvironment(env);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Không tải được dữ liệu chuồng");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, houseId]);
+
+  const shownOverview = demoDetail ? demoDetail.overview : overview;
+  const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
+  const shownLatest = demoDetail ? demoDetail.latest : latest;
+  const shownEnvironment = demoDetail
+    ? { ...DEMO_ENVIRONMENT, house: demoDetail.overview.house }
+    : environment;
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner />
+        Đang tải…
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <a
+          href="#/farms"
+          className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
+        >
+          ← Quay lại Trang trại & Chuồng
+        </a>
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical"
+        >
+          {error}
+        </div>
+      </div>
+    );
+  }
+
+  const house = shownOverview?.house;
+
+  return (
+    <div className="cine-page space-y-6">
+      <a
+        href="#/farms"
+        className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
+      >
+        ← Quay lại Trang trại & Chuồng
+      </a>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
+            {house ? `${house.name} (${house.code})` : "Chuồng trại"}
+          </h1>
+          {isDemo ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Đang xem dữ liệu mẫu (mô phỏng) — không kết nối backend.
+            </p>
+          ) : null}
+        </div>
+        {house ? (
+          <StatusBadge tone={houseStatusTone(house.status)}>
+            {HOUSE_STATUS_LABELS[house.status]}
+          </StatusBadge>
+        ) : null}
+      </div>
+
+      <div className="cine-stagger grid gap-3 sm:grid-cols-3">
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.deviceCount ?? 0} />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">Thiết bị</div>
+        </Card>
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.flockCount ?? 0} />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">Đàn gà</div>
+        </Card>
+        <Card className="cine-interactive p-4">
+          <div className="text-2xl font-bold text-foreground tabular">
+            <CountUpValue value={shownOverview?.openAlertCount ?? 0} />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">Cảnh báo đang mở</div>
+        </Card>
+      </div>
+
+      <h3 className="text-base font-semibold text-foreground">Cảm biến mới nhất</h3>
+      {shownLatest && shownLatest.sensors.length > 0 ? (
+        <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shownLatest.sensors.map((sensor) => (
+            <Card key={sensor.id} className="cine-interactive p-4">
+              <div className="text-xs font-semibold text-muted-foreground">
+                {METRIC_LABELS[sensor.metric]}
+              </div>
+              <div className="mt-1 text-2xl font-bold text-foreground tabular">
+                {formatNumber(sensor.value)}{" "}
+                <span className="text-sm font-medium text-muted-foreground">
+                  {sensor.unit ?? METRIC_UNITS[sensor.metric]}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-muted-foreground">
+                  {sensor.deviceCode ?? "—"}
+                </span>
+                {sensor.qualityStatus ? (
+                  <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                    {QUALITY_LABELS[sensor.qualityStatus]}
+                  </StatusBadge>
+                ) : null}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {formatDate(sensor.measuredAt)}
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có dữ liệu cảm biến. Chờ thiết bị IoT gửi telemetry đầu tiên.
+        </div>
+      )}
+
+      <h3 className="text-base font-semibold text-foreground">Ngưỡng cảnh báo</h3>
+      {shownThresholds.length === 0 ? (
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa cấu hình ngưỡng. Cấu hình ngưỡng nhiệt độ/độ ẩm để hệ thống cảnh báo.
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Chỉ số</th>
+                <th className="px-4 py-3">Bình thường</th>
+                <th className="px-4 py-3">Cảnh báo</th>
+                <th className="px-4 py-3">Nguy hiểm</th>
+              </tr>
+            </thead>
+            <tbody className="cine-rows divide-y divide-border">
+              {shownThresholds.map((threshold) => (
+                <tr
+                  key={threshold.id}
+                  className="transition-colors duration-150 hover:bg-secondary/40"
+                >
+                  <td className="px-4 py-3">
+                    {METRIC_LABELS[threshold.metric]}
+                    {threshold.unit ? ` (${threshold.unit})` : ""}
+                  </td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minNormal, threshold.maxNormal)}
+                  </td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minAttention, threshold.maxAttention)}
+                  </td>
+                  <td className="px-4 py-3 tabular">
+                    {formatRange(threshold.minCritical, threshold.maxCritical)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-semibold text-foreground">Xu hướng 24 giờ</h3>
+        <a
+          href="#/reports"
+          className="text-sm text-primary-text underline-offset-4 hover:underline"
+        >
+          Báo cáo chi tiết →
+        </a>
+      </div>
+      {shownEnvironment && shownEnvironment.metrics.length > 0 ? (
+        <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shownEnvironment.metrics.map((metric) => (
+            <Card key={metric.metric} className="cine-interactive p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                <span>{METRIC_LABELS[metric.metric] ?? metric.metric}</span>
+                <span className="tabular">{metric.sampleCount} mẫu</span>
+              </div>
+              <div className="mt-1 flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-2xl font-bold text-foreground tabular">
+                    {metric.latestValue !== null && metric.latestValue !== undefined
+                      ? formatNumber(metric.latestValue)
+                      : "—"}{" "}
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {metric.unit ?? METRIC_UNITS[metric.metric]}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground tabular">
+                    {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
+                  </div>
+                </div>
+                <Sparkline
+                  series={metric.series}
+                  label={`Xu hướng ${METRIC_LABELS[metric.metric] ?? metric.metric} 24 giờ`}
+                />
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Chưa có dữ liệu 24 giờ cho chuồng này.
+        </div>
+      )}
+    </div>
+  );
+}

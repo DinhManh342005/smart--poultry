@@ -49,6 +49,8 @@ app:
       username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
       email: ${BOOTSTRAP_ADMIN_EMAIL:admin@smartpoultry.local}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    dev-seed-accounts:
+      enabled: ${DEV_SEED_ACCOUNTS_ENABLED:false}
   iot:
     shared-device-token: ${IOT_DEVICE_TOKEN:local-dev-device-token-change-in-env}
     stale-threshold-seconds: ${IOT_STALE_THRESHOLD_SECONDS:300}
