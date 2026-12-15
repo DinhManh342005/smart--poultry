@@ -36,7 +36,9 @@ app:
       enabled: true
       username: admin
       email: admin@smartpoultry.local
-      password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:admin}
+    dev-seed-accounts:
+      enabled: ${DEV_SEED_ACCOUNTS_ENABLED:true}
 
 logging:
   level:

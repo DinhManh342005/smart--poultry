@@ -361,6 +361,37 @@ export function LoginPage({
             >
               Xem bản demo (không cần backend)
             </Button>
+
+            {import.meta.env.DEV ? (
+              <div className="mt-4 rounded-md border border-dashed border-border/70 bg-card/35 p-2.5">
+                <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Điền nhanh tài khoản test (Dev)
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { label: "Admin", u: "admin", p: "admin" },
+                      { label: "Manager", u: "manager", p: "manager" },
+                      { label: "Staff", u: "staff", p: "staff" },
+                    ] as const
+                  ).map((acc) => (
+                    <button
+                      key={acc.u}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setUsername(acc.u);
+                        setPassword(acc.p);
+                        setError(null);
+                      }}
+                      className="rounded border border-border/70 bg-card/70 px-2 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-secondary/70"
+                    >
+                      {acc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </form>
 
           <div className="login-panel-item mt-7 rounded-md border border-border/60 bg-card/45 p-3.5 text-xs text-muted-foreground">

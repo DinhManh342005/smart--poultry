@@ -224,6 +224,29 @@ public class IdentityService {
 		log.info("Bootstrapped initial ADMIN user {}", admin.getUsername());
 	}
 
+	@Transactional
+	public void ensureDevAccount(String username, String email, String rawPassword, String fullName, RoleCode roleCode,
+			List<String> optionalHouseIds) {
+		String normalizedUsername = username.trim();
+		if (this.userRepository.findByUsernameIgnoreCase(normalizedUsername).isPresent()) {
+			return;
+		}
+		RoleEntity role = this.roleRepository.findByCode(roleCode)
+			.orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR, "Role is missing: " + roleCode));
+		UserEntity user = new UserEntity(UuidV7Generator.generate(), normalizedUsername,
+				email.trim().toLowerCase(Locale.ROOT), this.passwordEncoder.encode(rawPassword), fullName, null);
+		this.userRepository.save(user);
+		this.userRoleRepository.save(new UserRoleEntity(user.getId(), role.getId(), null));
+		if (optionalHouseIds != null) {
+			for (String houseId : optionalHouseIds) {
+				if (this.houseCatalogService.resolveHouseId(houseId).isPresent()) {
+					this.userHouseAssignmentRepository.save(new UserHouseAssignmentEntity(user.getId(), houseId, null));
+				}
+			}
+		}
+		log.info("Seeded dev test user {} with role {}", user.getUsername(), roleCode);
+	}
+
 	private UserEntity findUserOrThrow(String userId) {
 		return this.userRepository.findById(userId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "User not found"));
