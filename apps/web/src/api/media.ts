@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, ApiClientError } from "./client";
 import type {
   AnalysisJob,
   AnalysisJobCreated,
@@ -8,6 +8,7 @@ import type {
   MediaSourceType,
   MediaTypeKind,
   PageResponse,
+  UploadTicketResponse,
   VisionDetectionBox,
 } from "./types";
 
@@ -366,15 +367,64 @@ export function fetchMediaList(
   return api.get<PageResponse<MediaFile>>(buildMediaListPath(query));
 }
 
-export function uploadMediaFile(
+export interface UploadMediaMeta {
+  houseId?: string;
+  flockId?: string;
+  sourceType?: MediaSourceType;
+  sourceDataset?: string;
+  capturedAt?: string;
+}
+
+function inferMimeType(filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  switch (ext) {
+    case "jpg":
+    case "jpeg":
+      return "image/jpeg";
+    case "png":
+      return "image/png";
+    case "webp":
+      return "image/webp";
+    case "bmp":
+      return "image/bmp";
+    case "mp4":
+      return "video/mp4";
+    case "avi":
+      return "video/x-msvideo";
+    case "mov":
+      return "video/quicktime";
+    case "webm":
+      return "video/webm";
+    default:
+      return "application/octet-stream";
+  }
+}
+
+export function createUploadTicket(
   file: File,
-  meta: {
-    houseId?: string;
-    flockId?: string;
-    sourceType?: MediaSourceType;
-    sourceDataset?: string;
-    capturedAt?: string;
-  } = {},
+  meta: UploadMediaMeta = {},
+): Promise<UploadTicketResponse> {
+  return api.post<UploadTicketResponse>("/media/upload-ticket", {
+    originalFilename: file.name,
+    contentType: file.type || inferMimeType(file.name),
+    fileSize: file.size,
+    ...(meta.houseId ? { houseId: meta.houseId } : {}),
+    ...(meta.flockId ? { flockId: meta.flockId } : {}),
+    ...(meta.sourceType ? { sourceType: meta.sourceType } : {}),
+    ...(meta.sourceDataset && meta.sourceDataset.trim()
+      ? { sourceDataset: meta.sourceDataset.trim() }
+      : {}),
+    ...(meta.capturedAt ? { capturedAt: meta.capturedAt } : {}),
+  });
+}
+
+export function completeMediaUpload(mediaId: string): Promise<MediaFile> {
+  return api.post<MediaFile>(`/media/${mediaId}/complete`);
+}
+
+export function uploadMediaMultipart(
+  file: File,
+  meta: UploadMediaMeta = {},
 ): Promise<MediaFile> {
   const params = new URLSearchParams();
   if (meta.houseId) params.set("houseId", meta.houseId);
@@ -390,6 +440,39 @@ export function uploadMediaFile(
   const formData = new FormData();
   formData.append("file", file);
   return api.postForm<MediaFile>(path, formData);
+}
+
+/**
+ * Tải media theo kiến trúc ADR-004:
+ * 1) Ưu tiên xin presigned upload-ticket -> PUT thẳng lên S3/Backblaze B2 -> gọi /complete.
+ * 2) Nếu backend đang chạy chế độ MEDIA_STORAGE_TYPE=local (trả BUSINESS_RULE_VIOLATION),
+ *    tự động fallback sang multipart POST /api/v1/media.
+ */
+export async function uploadMediaFile(
+  file: File,
+  meta: UploadMediaMeta = {},
+): Promise<MediaFile> {
+  try {
+    const ticket = await createUploadTicket(file, meta);
+    const putResponse = await fetch(ticket.uploadUrl, {
+      method: "PUT",
+      headers: ticket.requiredHeaders,
+      body: file,
+    });
+    if (!putResponse.ok) {
+      throw new ApiClientError(
+        putResponse.status,
+        "UPLOAD_STORAGE_FAILED",
+        `Tải tệp lên bộ lưu trữ thất bại (HTTP ${putResponse.status})`,
+      );
+    }
+    return await completeMediaUpload(ticket.mediaId);
+  } catch (err) {
+    if (err instanceof ApiClientError && err.code === "BUSINESS_RULE_VIOLATION") {
+      return uploadMediaMultipart(file, meta);
+    }
+    throw err;
+  }
 }
 
 export function fetchMediaContentBlob(mediaId: string): Promise<Blob> {

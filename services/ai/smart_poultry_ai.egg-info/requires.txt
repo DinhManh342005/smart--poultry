@@ -12,6 +12,8 @@ shapely>=2.0.0
 python-multipart>=0.0.6
 huggingface-hub>=2.6.0
 chronos-forecasting>=3.0.0
+torch>=2.1.0
+torchvision>=0.16.0
 
 [dev]
 pytest>=7.4.0
@@ -24,7 +26,3 @@ freezegun>=1.2.0
 [eval]
 pycocotools>=2.0.0
 statsmodels>=0.14.0
-
-[gpu]
-torch>=2.1.0
-torchvision>=0.16.0

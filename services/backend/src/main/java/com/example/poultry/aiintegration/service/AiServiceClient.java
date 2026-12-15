@@ -38,6 +38,7 @@ public class AiServiceClient {
 		this.properties = properties;
 		this.objectMapper = objectMapper;
 		HttpClient httpClient = HttpClient.newBuilder()
+			.version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
 			.build();
 		JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
@@ -60,6 +61,10 @@ public class AiServiceClient {
 			String requestId = MDC.get("requestId");
 			if (requestId != null && !requestId.isBlank()) {
 				requestSpec = requestSpec.header("X-Request-ID", requestId);
+			}
+			String internalToken = this.properties.internalToken();
+			if (internalToken != null && !internalToken.isBlank()) {
+				requestSpec = requestSpec.header("X-AI-Internal-Token", internalToken.trim());
 			}
 			String rawBody = requestSpec.body(snakeCasePayload).retrieve().body(String.class);
 

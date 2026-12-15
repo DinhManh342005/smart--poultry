@@ -1,6 +1,9 @@
 import type { ApiResponse } from "./types";
 
-const API_BASE = "/api/v1";
+const rawApiOrigin: unknown = import.meta.env.VITE_API_BASE_URL;
+const API_ORIGIN =
+  typeof rawApiOrigin === "string" ? rawApiOrigin.trim().replace(/\/+$/, "") : "";
+const API_BASE = `${API_ORIGIN}/api/v1`;
 
 export class ApiClientError extends Error {
   readonly status: number;

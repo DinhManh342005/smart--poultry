@@ -745,6 +745,19 @@ export type AnalysisTaskType = "DETECTION" | "TRACKING" | "BEHAVIOR" | "COUNTING
 export type AnalysisJobStatus =
   "QUEUED" | "PENDING" | "RUNNING" | "SUCCEEDED" | "COMPLETED" | "FAILED" | "CANCELLED";
 
+export type MediaStorageProvider = "LOCAL" | "S3";
+
+export type MediaUploadStatus = "PENDING" | "READY" | "FAILED";
+
+export interface UploadTicketResponse {
+  mediaId: string;
+  objectKey: string;
+  uploadUrl: string;
+  requiredHeaders: Record<string, string>;
+  expiresAt: string;
+  status: MediaUploadStatus;
+}
+
 export interface MediaFile {
   id: string;
   storageKey?: string;
@@ -752,6 +765,8 @@ export interface MediaFile {
   mediaType: MediaTypeKind;
   mimeType: string;
   fileSize: number;
+  storageProvider?: MediaStorageProvider;
+  status?: MediaUploadStatus;
   width?: number;
   height?: number;
   durationSeconds?: string | number;

@@ -7,7 +7,7 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties(prefix = "app.ai")
-public record AiClientProperties(@NotBlank String baseUrl, @Positive int connectTimeoutMs, @Positive int readTimeoutMs,
-		boolean asyncVisionEnabled, String mediaAccessBaseUrl) {
+public record AiClientProperties(@NotBlank String baseUrl, String internalToken, @Positive int connectTimeoutMs,
+		@Positive int readTimeoutMs, boolean asyncVisionEnabled, String mediaAccessBaseUrl) {
 
 }

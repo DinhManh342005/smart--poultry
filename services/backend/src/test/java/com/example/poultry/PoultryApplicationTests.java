@@ -45,7 +45,7 @@ class PoultryApplicationTests {
 	void givenCleanDatabase_whenContextStarts_thenFlywayAppliesBaselineSchemaAndDefaultRoles() throws SQLException {
 		MigrationInfo current = this.flyway.info().current();
 		assertThat(current).isNotNull();
-		assertThat(current.getVersion().getVersion()).isEqualTo("1");
+		assertThat(current.getVersion().getVersion()).isEqualTo("2");
 		assertThat(current.getState()).isEqualTo(MigrationState.SUCCESS);
 
 		Set<String> actualTables = new HashSet<>();

@@ -59,10 +59,21 @@ app:
   alert:
     dedup-cooldown-seconds: ${ALERT_DEDUP_COOLDOWN_SECONDS:300}
   media:
+    storage-type: ${MEDIA_STORAGE_TYPE:local}
     storage-dir: ${MEDIA_STORAGE_DIR:./uploads}
     max-file-size-bytes: ${MEDIA_MAX_FILE_SIZE_BYTES:52428800}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-west-004}
+      bucket: ${S3_BUCKET:}
+      access-key-id: ${S3_ACCESS_KEY_ID:}
+      secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+      path-style-access: ${S3_PATH_STYLE_ACCESS:true}
+      presign-put-expiry-seconds: ${S3_PRESIGN_PUT_EXPIRY_SECONDS:900}
+      presign-get-expiry-seconds: ${S3_PRESIGN_GET_EXPIRY_SECONDS:900}
   ai:
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
+    internal-token: ${AI_INTERNAL_TOKEN:}
     connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${AI_READ_TIMEOUT_MS:30000}
     async-vision-enabled: ${AI_ASYNC_VISION_ENABLED:true}

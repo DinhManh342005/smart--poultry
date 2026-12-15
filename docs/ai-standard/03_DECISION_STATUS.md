@@ -2,17 +2,18 @@
 
 Chỉ project owner được chuyển DEC sang APPROVED (`OPEN_DECISIONS.md` §4). Agent không tự suy ra trạng thái từ ADR.
 
-## ADR đã ghi Accepted nhưng DEC tương ứng vẫn OPEN
+## ADR đã ghi Accepted và đã đồng bộ DEC sang APPROVED (ngày 2026-12-15)
 
-| ADR | DEC | Việc cần owner |
+| ADR | DEC | Trạng thái |
 |---|---|---|
-| ADR-001 UUID v7 | DEC-001 | Xác nhận, rồi đồng bộ DEC |
-| ADR-003 Flyway | DEC-003 | Xác nhận, rồi đồng bộ DEC |
-| ADR-013 center point | DEC-013 | Xác nhận, rồi đồng bộ DEC |
-| ADR-014 forecast params | DEC-014 | Xác nhận, rồi đồng bộ DEC |
-| ADR-018 alert severity | DEC-018 | Xác nhận, rồi đồng bộ DEC (ADR chốt 3 mức severity; DEC-018 nói về enum lifecycle) |
+| ADR-001 UUID v7 | DEC-001 | APPROVED |
+| ADR-003 Flyway | DEC-003 | APPROVED |
+| ADR-004 Backblaze B2 / MediaStorage | DEC-004 | APPROVED |
+| ADR-013 center point | DEC-013 | APPROVED |
+| ADR-014 forecast params | DEC-014 | APPROVED |
+| ADR-018 alert severity | DEC-018 | APPROVED |
 
-Cho đến khi owner xác nhận, agent coi ADR là "đề xuất đã có tài liệu", không phải quyết định đã duyệt.
+Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề xuất đã có tài liệu", không phải quyết định đã duyệt.
 
 ## Sai lệch giữa tài liệu và code (ngày 2026-12-08)
 

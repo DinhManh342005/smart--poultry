@@ -181,6 +181,33 @@ services/backend/src/main/resources/db/migration/
 
 ---
 
+## 🌐 Phase 1 Shared Integration (Local Host + Backblaze B2 + ngrok)
+
+### 1. Shared API Endpoint (khi host đang bật)
+- **Base API URL:** `https://growing-cost-radial.ngrok-free.dev/api/v1`
+- **Swagger UI:** `https://growing-cost-radial.ngrok-free.dev/swagger-ui/index.html`
+- **Health check:** `https://growing-cost-radial.ngrok-free.dev/api/v1/health`
+- **Header bắt buộc cho mọi client (Web / Android / Desktop / ESP32):**
+  ```text
+  ngrok-skip-browser-warning: true
+  ```
+  (Backend CORS đã mở sẵn header này trong `SecurityConfig.java`).
+
+### 2. Luồng Upload Media trực tiếp lên Backblaze B2 (`MEDIA_STORAGE_TYPE=s3`)
+1. `POST /api/v1/media/upload-ticket` (JWT) → nhận `{ mediaId, objectKey, uploadUrl, requiredHeaders, expiresAt, status: "PENDING" }`.
+2. Client `PUT` trực tiếp byte ảnh/video lên `uploadUrl` kèm `Content-Type` khớp `requiredHeaders`.
+3. `POST /api/v1/media/{mediaId}/complete` (JWT) → Backend kiểm tra `HeadObject` trên B2 và chuyển `status: "READY"`.
+4. Xem ảnh/video: `GET /api/v1/media/{mediaId}/content` trả `302 Found` redirect tới presigned GET URL ngắn hạn.
+5. Tạo job AI: `POST /api/v1/media/{mediaId}/analysis-jobs` với `{ "taskType": "DETECTION" }`.
+
+### 3. Chế độ làm việc độc lập (khi host tắt máy)
+Thành viên có thể tự chạy Backend + MySQL local bằng:
+1. Copy `infra/.env.example` → `infra/.env` và đặt `MEDIA_STORAGE_TYPE=local`.
+2. Chạy `make up` (hoặc `docker compose -f infra/compose.yaml up -d mysql backend`).
+3. Trỏ client về `http://localhost:8080/api/v1`. Khi nghỉ chạy `make down` (**không** dùng `-v` để giữ dữ liệu MySQL).
+
+---
+
 ## 📚 Key References
 - `docs/01_SRS_REQUIREMENTS.md` — Requirements (REQ-*)
 - `docs/specifications/ai/AI_SPECIFICATION.md` — AI details
