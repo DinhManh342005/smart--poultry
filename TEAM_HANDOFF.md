@@ -1,220 +1,77 @@
-# Team Handoff — Smart Poultry 4-Week Sprint
+# Team Handoff — Smart Poultry
 
-**Generated:** 2026-12-06
-**All contracts, schemas, migrations, and ADRs are ready.**
-**Team members can start implementation immediately.**
+**Cập nhật:** 2026-12-16  
+**Hiện trạng:** Toàn bộ nền tảng v1 (Backend Spring Boot + MySQL (29 tables, Flyway V1/V2) + AI FastAPI + Web React UI + Backblaze B2 presigned media + Docker Compose) đã tích hợp và chạy đồng bộ trên `main`.
+
+> **Nhiệm vụ chi tiết Phase 2 từng thành viên:** xem tại [docs/tasks/README.md](docs/tasks/README.md)  
+> - TV1 (Mạnh): [docs/tasks/phase-2/tv1-manh.md](docs/tasks/phase-2/tv1-manh.md)  
+> - TV2 (Đạt): [docs/tasks/phase-2/tv2-dat.md](docs/tasks/phase-2/tv2-dat.md)  
+> - TV3 (Thiều): [docs/tasks/phase-2/tv3-thieu.md](docs/tasks/phase-2/tv3-thieu.md)
 
 ---
 
-## 📦 What's Been Created
+## 1. Cấu trúc dịch vụ & cổng chuẩn
 
-### 1. AI Service (TV1 — Mạnh) — `/services/ai/`
+| Thành phần | Thư mục | Cổng local | Health endpoint |
+|---|---|---|---|
+| **Web Frontend** (React + TS + Nginx) | `apps/web/` | `5173` | `http://localhost:5173` |
+| **Backend Core** (Spring Boot 3.4, Java 21) | `services/backend/` | `8080` | `http://localhost:8080/api/v1/health` |
+| **AI Service** (FastAPI, Python 3.12+, uv) | `services/ai/` | `8001` | `http://localhost:8001/internal/v1/health` |
+| **MySQL 8.4** | `infra/compose.yaml` | `3306` | Docker healthcheck |
+| **IoT / Wokwi / Simulator** | `iot/` | — | Gửi tới Backend `/api/v1/iot/telemetry` |
+
+---
+
+## 2. Khởi chạy nhanh cho mọi thành viên
+
+### Cách A — Chạy 100% Local (không cần tài khoản Backblaze B2)
+```bash
+cp infra/.env.example infra/.env
+# Đảm bảo MEDIA_STORAGE_TYPE=local trong infra/.env
+make up
 ```
-services/ai/
-├── app/
-│   ├── main.py                    # FastAPI app, lifespan, exception handlers
-│   ├── api/                       # HTTP routers (internal/v1)
-│   │   ├── health.py              # GET /health, /health/ready, /health/live
-│   │   ├── vision.py              # POST /vision/detect
-│   │   ├── timeseries.py          # POST /timeseries/anomaly, /timeseries/forecast
-│   │   └── risk.py                # POST /risk/evaluate
-│   ├── schemas/                   # Pydantic request/response (snake_case JSON)
-│   │   ├── common.py              # BaseAIResponse, ModelInfo, WarningInfo
-│   │   ├── vision.py              # AnalyzeImageRequest/Response, Detection, RegionConfig
-│   │   ├── timeseries.py          # Anomaly/Forecast Request/Response
-│   │   └── risk.py                # RiskRequest/Response, Recommendation, Evidence
-│   ├── services/                  # Business logic orchestration
-│   │   ├── model_registry.py      # Lazy loading, caching, versioning
-│   │   ├── vision_service.py      # Frame sampling → detection → region mapping
-│   │   ├── timeseries_service.py  # Statistical anomaly + baselines + ARIMA
-│   │   └── risk_service.py        # Aggregation + recommendations
-│   ├── pipelines/                 # Pure functions (testable without FastAPI)
-│   │   ├── vision/
-│   │   │   ├── detector.py        # YOLO inference, NMS, IoU
-│   │   │   ├── region_mapper.py   # Center-point policy (DEC-013)
-│   │   │   └── frame_sampler.py   # Uniform/fixed-count sampling
-│   │   ├── anomaly/
-│   │   │   ├── rule_baseline.py   # Z-score + IQR + rate-of-change
-│   │   │   └── statistical.py     # Isolation Forest (optional)
-│   │   ├── forecasting/
-│   │   │   ├── persistence.py     # Persistence, MA, SES, evaluation
-│   │   │   └── moving_average.py  # ARIMA, baseline selection
-│   │   └── risk/
-│   │       ├── aggregator.py      # Sensor/forecast/vision/flock → risk level
-│   │       └── recommender.py     # Rule-based action catalog
-│   └── core/
-│       ├── config.py              # pydantic-settings, env vars
-│       ├── errors.py              # AppError hierarchy
-│       └── logging.py             # Structured logging with request_id
-├── scripts/                       # Evaluation CLI (run manually)
-│   ├── evaluate_vision.py         # mAP, precision, recall, counting MAE
-│   ├── evaluate_forecast.py       # Rolling MAE/RMSE, horizon evaluation
-│   └── evaluate_anomaly.py        # Precision/Recall/F1, false alert rate, delay
-├── pyproject.toml                 # uv deps, ruff, pytest config
-└── README.md                      # Setup, run, API examples
-```
+- Mở Web tại `http://localhost:5173` (Nginx tự proxy `/api` → `backend:8080`).
+- Tài khoản dev mặc định (khi `DEV_SEED_ACCOUNTS_ENABLED=true`): `admin`/`admin` (hoặc `BOOTSTRAP_ADMIN_PASSWORD` trong `infra/.env`), `manager`/`manager`, `staff`/`staff`.
+- Khi nghỉ chạy `make down` (**không** dùng `-v` nếu muốn giữ dữ liệu MySQL).
 
-**TV1 Start Here:**
-1. `cd services/ai && uv sync`
-2. Place YOLO model at `artifacts/models/yolov8n.pt` (or set `YOLO_MODEL_PATH`)
-3. `uv run uvicorn app.main:app --reload --port 8000`
-4. Test: `curl http://localhost:8000/internal/v1/health`
-5. Week 1: Run evaluation scripts on sample data, tune thresholds
+### Cách B — Chạy kết nối Backblaze B2 (`MEDIA_STORAGE_TYPE=s3`)
+1. Xin TV1 cấp **Application Key giới hạn đúng 1 bucket** (không dùng/chia sẻ Master Key, không commit vào Git).
+2. Điền `MEDIA_STORAGE_TYPE=s3` và các biến `S3_*` trong `infra/.env`, sau đó `make up`.
+3. Luồng upload 3 bước (Web UI tự động xử lý, fallback local nếu backend chạy `local`):
+   - `POST /api/v1/media/upload-ticket` → nhận `{ mediaId, uploadUrl, requiredHeaders }`.
+   - `PUT` trực tiếp lên `uploadUrl` (Backblaze B2).
+   - `POST /api/v1/media/{mediaId}/complete` → Backend kiểm tra `HeadObject` và chuyển `PENDING → READY`.
+   - Xem lại qua `GET /api/v1/media/{mediaId}/content` (`302 Found` sang presigned GET).
+4. Nếu thêm origin mới (ví dụ domain ngrok), cập nhật [infra/b2-cors-rules.json](infra/b2-cors-rules.json) và chạy `./scripts/b2_apply_cors.sh`.
 
----
-
-### 2. Backend Migration (TV2 — Đạt) — `/services/backend/`
-```
-services/backend/src/main/resources/db/migration/
-└── V1__init_schema.sql            # Complete schema (29 tables, UUID PKs)
-```
-
-**Covers all modules:**
-- Identity: users, roles, user_roles, user_house_assignments
-- Farm: farms, houses, house_thresholds, house_devices
-- Flock: flocks, flock_daily_records, flock_events
-- Care: feed_types, feed_records, water_records, care_schedules, care_records, vaccinations
-- IoT: devices, sensor_readings, device_commands
-- Media/AI: media_files, analysis_jobs, analysis_results
-- Alert: alerts
-- Control: control_modes, control_policies, control_decisions
-- Knowledge: knowledge_articles
-- Audit: audit_logs
-
-**TV2 Start Here:**
-1. Add Flyway to `pom.xml` (see ADR-003)
-2. `mvn flyway:clean flyway:migrate` — verify on clean MySQL
-3. Implement JPA entities from migration
-4. Week 1: Identity + Farm + Flock CRUD + Auth (JWT)
-
----
-
-### 3. Contracts & ADRs (Shared Reference)
-
-#### IoT Contracts
-| File | Purpose |
-|------|---------|
-| `docs/contracts/iot/TELEMETRY_CONTRACT.md` | POST `/api/v1/iot/telemetry` — payload, validation, retry logic |
-| `docs/contracts/iot/COMMAND_CONTRACT.md` | Command creation, device polling, ACK flow, safety validation |
-
-#### Backend Contracts
-| File | Purpose |
-|------|---------|
-| `docs/contracts/backend/FARM_OPERATIONS_SCHEMA.md` | FEED/WATER/CARE/KNOWLEDGE entities, DTOs, endpoints, validation, V2 migration SQL |
-
-#### Architecture Decisions (ADR)
-| ADR | Decision |
-|-----|----------|
-| `ADR-001` | UUID v7 for all primary keys |
-| `ADR-003` | Flyway for migrations (SQL-based) |
-| `ADR-013` | Vision region overlap = center point |
-| `ADR-014` | Forecast: 10min horizon, 1min sampling, 60min history |
-| `ADR-018` | Alert severity: INFO / WARNING / CRITICAL |
-
----
-
-## 🎯 Week 1 Priorities by Role
-
-### TV1 (AI) — Mạnh
-- [ ] Run AI Service locally, verify health endpoint
-- [ ] Download test images, run `evaluate_vision.py` on sample data
-- [ ] Generate synthetic sensor data, run `evaluate_anomaly.py` and `evaluate_forecast.py`
-- [ ] Tune detection confidence threshold, anomaly sensitivity
-- [ ] Document model version, dataset source, limitations
-
-### TV2 (Backend Core) — Đạt
-- [ ] Add Flyway dependency, configure `application.yml`
-- [ ] Run `V1__init_schema.sql` on MySQL (Docker: `make infra-up`)
-- [ ] Implement Identity module: User, Role, JWT login/logout
-- [ ] Implement Farm/House/Flock CRUD with validation
-- [ ] Publish Swagger at `http://localhost:8080/swagger-ui.html`
-
-### TV3 (IoT + Farm Ops) — Thiều
-- [ ] Review `TELEMETRY_CONTRACT.md` — implement ESP32/Wokwi JSON sender
-- [ ] Review `COMMAND_CONTRACT.md` — implement command polling + ACK
-- [ ] Review `FARM_OPERATIONS_SCHEMA.md` — align on Care/Feed/Water/KNOWLEDGE entities
-- [ ] Build Wokwi project with 2-zone sensor simulation
-- [ ] Test telemetry → Backend (use TV2's `/iot/telemetry` endpoint)
-
----
-
-## 🔗 Integration Touchpoints (Week 2+)
-
-| From | To | Contract | Endpoint |
-|------|-----|----------|----------|
-| TV3 (IoT) | TV2 (Backend) | Telemetry | `POST /api/v1/iot/telemetry` |
-| TV2 (Backend) | TV1 (AI) | Vision | `POST /internal/v1/vision/detect` |
-| TV2 (Backend) | TV1 (AI) | Anomaly | `POST /internal/v1/timeseries/anomaly` |
-| TV2 (Backend) | TV1 (AI) | Forecast | `POST /internal/v1/timeseries/forecast` |
-| TV2 (Backend) | TV1 (AI) | Risk | `POST /internal/v1/risk/evaluate` |
-| TV2 (Backend) | TV3 (IoT) | Command | `POST /api/v1/devices/{id}/commands` + polling |
-| TV3 (IoT) | TV2 (Backend) | ACK | `POST /api/v1/devices/{id}/commands/{id}/ack` |
-
----
-
-## ✅ Definition of Done (Per Spec)
-
-| Module | Must Have |
-|--------|-----------|
-| **AI Service** | All 4 endpoints return structured JSON with `model_version`, `generated_at`, `request_id`; evaluation scripts produce metrics |
-| **Backend** | Flyway migration passes; JWT auth; CRUD APIs documented in Swagger; telemetry ingestion stores readings |
-| **IoT** | Wokwi sends valid telemetry (messageId dedup); receives commands; sends ACK with actual state |
-| **Farm Ops** | Feed/Water/Care/KNOWLEDGE CRUD APIs working; validation rules enforced; source_type on every record |
-| **Integration** | Telemetry → Anomaly → Alert → Recommendation → Command → ACK flow works end-to-end |
-
----
-
-## 🚨 Blockers to Resolve Early
-
-1. **TV2 → TV3**: TV2 must implement `/iot/telemetry` and `/devices/{id}/commands` endpoints before TV3 can integrate
-2. **TV1 → TV2**: TV1 must have `/internal/v1/*` endpoints running before TV2 can call them
-3. **TV2 → TV1**: TV2 needs AI Service URL (`AI_SERVICE_URL` env var) for integration
-
-**Recommended**: TV2 deploys mock AI endpoints first (return static JSON), TV1 replaces with real implementation.
-
----
-
-## 📞 Daily Sync
-- **Time:** 9:00 AM (15 min)
-- **Format:** Blocker → What I did → What I'm doing → Need help?
-- **Shared:** Google Sheet / Notion for task tracking
-
----
-
-## 🌐 Phase 1 Shared Integration (Local Host + Backblaze B2 + ngrok)
-
-### 1. Shared API Endpoint (khi host đang bật)
+### Cách C — Shared Integration qua ngrok (khi host bật tunnel)
 - **Base API URL:** `https://growing-cost-radial.ngrok-free.dev/api/v1`
 - **Swagger UI:** `https://growing-cost-radial.ngrok-free.dev/swagger-ui/index.html`
-- **Health check:** `https://growing-cost-radial.ngrok-free.dev/api/v1/health`
-- **Header bắt buộc cho mọi client (Web / Android / Desktop / ESP32):**
+- **Header bắt buộc cho mọi client (Web / IoT / ESP32):**
   ```text
   ngrok-skip-browser-warning: true
   ```
-  (Backend CORS đã mở sẵn header này trong `SecurityConfig.java`).
-
-### 2. Luồng Upload Media trực tiếp lên Backblaze B2 (`MEDIA_STORAGE_TYPE=s3`)
-1. `POST /api/v1/media/upload-ticket` (JWT) → nhận `{ mediaId, objectKey, uploadUrl, requiredHeaders, expiresAt, status: "PENDING" }`.
-2. Client `PUT` trực tiếp byte ảnh/video lên `uploadUrl` kèm `Content-Type` khớp `requiredHeaders`.
-3. `POST /api/v1/media/{mediaId}/complete` (JWT) → Backend kiểm tra `HeadObject` trên B2 và chuyển `status: "READY"`.
-4. Xem ảnh/video: `GET /api/v1/media/{mediaId}/content` trả `302 Found` redirect tới presigned GET URL ngắn hạn.
-5. Tạo job AI: `POST /api/v1/media/{mediaId}/analysis-jobs` với `{ "taskType": "DETECTION" }`.
-
-### 3. Chế độ làm việc độc lập (khi host tắt máy)
-Thành viên có thể tự chạy Backend + MySQL local bằng:
-1. Copy `infra/.env.example` → `infra/.env` và đặt `MEDIA_STORAGE_TYPE=local`.
-2. Chạy `make up` (hoặc `docker compose -f infra/compose.yaml up -d mysql backend`).
-3. Trỏ client về `http://localhost:8080/api/v1`. Khi nghỉ chạy `make down` (**không** dùng `-v` để giữ dữ liệu MySQL).
 
 ---
 
-## 📚 Key References
-- `docs/01_SRS_REQUIREMENTS.md` — Requirements (REQ-*)
-- `docs/specifications/ai/AI_SPECIFICATION.md` — AI details
-- `docs/specifications/backend/BACKEND_SPECIFICATION.md` — Backend details
-- `docs/contracts/api/API_CONTRACT.md` — All REST endpoints
-- `docs/decisions/ADR-*.md` — Architecture decisions
+## 3. Điểm ghép nối liên thành phần (Contracts)
+
+| Từ | Đến | Contract | Endpoint |
+|---|---|---|---|
+| Web (`apps/web`) | Backend (`services/backend`) | REST API | `/api/v1/*` ([API_CONTRACT.md](docs/contracts/api/API_CONTRACT.md)) |
+| IoT (`iot/`) | Backend | Telemetry | `POST /api/v1/iot/telemetry` ([TELEMETRY_CONTRACT.md](docs/contracts/iot/TELEMETRY_CONTRACT.md)) |
+| Backend | IoT | Command & ACK | `GET /api/v1/devices/{id}/commands/pending`, `POST .../ack` ([COMMAND_CONTRACT.md](docs/contracts/iot/COMMAND_CONTRACT.md)) |
+| Backend | AI (`services/ai`) | Vision / TS / Risk | `POST /internal/v1/vision/detect`, `/timeseries/anomaly`, `/timeseries/forecast`, `/risk/evaluate` (header `X-AI-Internal-Token`) |
 
 ---
 
-**Ready to start. Good luck team! 🚀**
+## 4. Quality Gates bắt buộc trước khi mở PR
+
+```bash
+make backend-lint && make backend-test
+make ai-lint && make ai-test
+make web-lint && make web-test
+bash scripts/check_standard.sh
+```
+
+Tài liệu gốc: [docs/README.md](docs/README.md) · [docs/decisions/OPEN_DECISIONS.md](docs/decisions/OPEN_DECISIONS.md) · [docs/ai-standard/03_DECISION_STATUS.md](docs/ai-standard/03_DECISION_STATUS.md)

@@ -32,6 +32,7 @@ Bộ tài liệu này chuyển đặc tả tổng thể dự án thành các đ�
 | DOC-12 | [IMPLEMENTATION_PLAN.md](operations/IMPLEMENTATION_PLAN.md) | Phân rã task nhỏ, dependency và acceptance criteria theo 8 giai đoạn (Bổ sung cho DOC-10) |
 | DOC-13 | [PULL_REQUEST_WORKFLOW.md](operations/PULL_REQUEST_WORKFLOW.md) | Quy trình tạo, review và merge Pull Request khi cập nhật task |
 | DOC-14 | [DOCKER.md](operations/DOCKER.md) | Hướng dẫn khởi tạo và chạy hệ thống bằng Docker Compose |
+| TASKS | [tasks/README.md](tasks/README.md) | Bảng chia nhiệm vụ từng thành viên theo từng Phase (Phase 2+) |
 
 ## 3. Thứ tự đọc
 

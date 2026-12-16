@@ -1,9 +1,9 @@
-# ADR-005: Authentication — JWT for users, `X-Device-Token` for devices
+# ADR-002: Authentication — JWT for users, `X-Device-Token` for devices
 
 **Status:** Proposed (owner sign-off pending)
 **Date:** 2026-12-09
 **Deciders:** Tech Lead (TV2 — backend)
-**Related:** DEC-002 (token lifecycle), DEC-007 (device authentication), DEC-020 (user scope, still open), ADR-001 (UUID ids), ADR-003/ADR-004 (Flyway/MySQL)
+**Related:** DEC-002 (token lifecycle), DEC-007 (device authentication), DEC-020 (user scope, still open), ADR-001 (UUID ids), ADR-003 (Flyway/MySQL)
 
 ## Context
 

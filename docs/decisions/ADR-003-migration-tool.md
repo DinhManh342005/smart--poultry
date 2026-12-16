@@ -83,3 +83,9 @@ spring:
 - [Flyway Documentation](https://flywaydb.org/documentation/)
 - [Spring Boot Flyway Integration](https://docs.spring.io/spring-boot/docs/current/reference/html/howto.html#howto.data-initialization.migration-tool)
 - V1__init_schema.sql (baseline)
+
+## Addendum (2026-12-09): MySQL 8.4 Dialect & H2 Test Alignment
+
+- System-of-record dialect is **MySQL 8.4** (`CHAR(36)` for UUID v7 PKs, `DATETIME(3)`, `JSON`, `ENGINE=InnoDB`), matching `infra/compose.yaml` and `application.yml`.
+- Baseline migration `V1__init_schema.sql` (29 tables) and subsequent migrations (`V2__media_storage_lifecycle.sql`, ...) MUST use MySQL 8.4 syntax compatible with H2 `MODE=MySQL` so `@SpringBootTest` runs the exact same Flyway migrations in CI without Docker.
+- Hibernate `ddl-auto` stays `none` in all environments; Flyway is the sole owner of schema changes.

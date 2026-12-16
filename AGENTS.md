@@ -64,11 +64,15 @@ Chi tiết theo từng thành phần:
 - Frontend: [FRONTEND_SPECIFICATION.md](docs/specifications/frontend/FRONTEND_SPECIFICATION.md) mục "Quy ước lập trình — React / TypeScript".
 - IoT/firmware: [IOT_AND_CONTROL_SPECIFICATION.md](docs/specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) mục "Quy ước lập trình — Firmware ESP32 / Simulator".
 
-## 5. Quy ước đặt tên
+## 5. Quy ước đặt tên & Kỷ luật Repo (BẮT BUỘC — chặn cứng ở `scripts/check_standard.sh` & CI)
 
-- Branch: `feature/<module>-<short-name>`, `fix/<module>-<short-name>`, `docs/<topic>`.
+- Branch: `feature/<module>-<short-name>`, `fix/<module>-<short-name>`, `docs/<topic>`. Không làm việc trực tiếp trên `main` khi mở tính năng mới.
 - Commit: một thay đổi nhất quán, không trộn refactor lớn với feature.
 - Mã định danh: REQ, BR, API, ENT, TC, ADR, TASK (xem [`docs/00_PROJECT_GUIDE.md`](docs/00_PROJECT_GUIDE.md) mục 3).
+- **Quy tắc ADR ↔ DEC**: Mọi file `docs/decisions/ADR-XXX-*.md` trong khoảng `001..020` **phải khớp 1-1** với `DEC-XXX` trong [`docs/decisions/OPEN_DECISIONS.md`](docs/decisions/OPEN_DECISIONS.md) và **không được trùng số hiệu** (nếu bổ sung cho quyết định đã có ADR thì thêm mục `Addendum` vào file cũ; quyết định ngoài bảng 20 DEC dùng `ADR-021+`).
+- **Chuẩn Package Manager & Artifact**: `apps/web/` chỉ dùng **`npm` + `package-lock.json`** (cấm thêm `pnpm-lock.yaml` / `yarn.lock`); `services/ai/` chỉ dùng `uv` + `uv.lock` (cấm commit `*.egg-info/`).
+- **Cross-platform**: Cấm hardcode đường dẫn máy cá nhân hoặc Windows (`C:/Program Files/...`, `/home/...`, `/Users/...`) vào `.agents/hooks.json`, `.claude/settings.json`, `Makefile`, `infra/compose.yaml`.
+- **Cổng kiểm tra bắt buộc**: Trước khi commit/mở PR, bắt buộc chạy `bash scripts/check_standard.sh` đạt `OK` (exit 0).
 
 ## 6. Bảo mật
 
