@@ -53,7 +53,6 @@ services/backend/uploads/
 **/.gradle/
 **/node_modules/
 **/dist/
-**/.mvn/wrapper/maven-wrapper.jar
 **/*.pt
 **/*.pth
 **/*.onnx
