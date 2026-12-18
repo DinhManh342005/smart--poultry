@@ -6,6 +6,7 @@ import {
   DEMO_VISION_PAYLOADS,
   fetchAnalysisJobResult,
   fetchMediaList,
+  isMediaReady,
   parseVisionResult,
   uploadMediaFile,
   waitForAnalysisJob,
@@ -21,6 +22,14 @@ afterEach(() => {
 });
 
 describe("media & vision api", () => {
+  it("isMediaReady chỉ cho phép READY (hoặc bản ghi cũ không có status), chặn PENDING và FAILED", () => {
+    expect(isMediaReady({ status: "READY" })).toBe(true);
+    expect(isMediaReady({})).toBe(true);
+    expect(isMediaReady({ status: "PENDING" })).toBe(false);
+    expect(isMediaReady({ status: "FAILED" })).toBe(false);
+    expect(isMediaReady(null)).toBe(false);
+  });
+
   it("dựng query danh sách media đúng tham số", () => {
     expect(buildMediaListPath({})).toBe("/media");
     expect(
@@ -54,7 +63,8 @@ describe("media & vision api", () => {
               data: {
                 mediaId: "m-s3-1",
                 objectKey: "media/m-s3-1/original.png",
-                uploadUrl: "https://s3.us-west-004.backblazeb2.com/bucket/media/m-s3-1/original.png",
+                uploadUrl:
+                  "https://s3.us-west-004.backblazeb2.com/bucket/media/m-s3-1/original.png",
                 requiredHeaders: { "Content-Type": "image/png" },
                 expiresAt: "2026-12-16T00:15:00Z",
                 status: "PENDING",

@@ -23,6 +23,7 @@ import type {
   KnowledgeCategory,
   KnowledgeSourceType,
   MediaSourceType,
+  MediaUploadStatus,
   AnalysisJobStatus,
   AnalysisTaskType,
   AuditActorType,
@@ -261,6 +262,12 @@ export const MEDIA_SOURCE_LABELS: Record<MediaSourceType, string> = {
   SIMULATED: "Dữ liệu mô phỏng",
   USER_UPLOAD: "Người dùng tải lên",
   AI_INFERENCE: "Kết xuất từ AI",
+};
+
+export const MEDIA_UPLOAD_STATUS_LABELS: Record<MediaUploadStatus, string> = {
+  PENDING: "Chờ hoàn tất",
+  READY: "Sẵn sàng",
+  FAILED: "Tải lên lỗi",
 };
 
 export const ANALYSIS_TASK_LABELS: Record<AnalysisTaskType, string> = {

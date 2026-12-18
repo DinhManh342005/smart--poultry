@@ -113,10 +113,10 @@ function slugifyVi(text: string): string {
 }
 
 export function CareAndKnowledgePage() {
-  const { user, isDemo } = useAuth();
+  const { user, isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const canManageArticles =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
-  const canRecordCare =
+  const hasCareRole =
     isDemo ||
     (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER" || role === "STAFF") ??
       false);
@@ -167,10 +167,13 @@ export function CareAndKnowledgePage() {
     fetchFlocks({ page: 0, size: 100 })
       .then((list) => {
         if (cancelled) return;
-        setFlocks(list);
-        const preferred = list.find((f) => f.status === "ACTIVE") ?? list[0];
+        const scoped = isStaffOnly ? list.filter((f) => canAccessHouse(f.houseId)) : list;
+        setFlocks(scoped);
+        const preferred = scoped.find((f) => f.status === "ACTIVE") ?? scoped[0];
         if (preferred) {
-          setSelectedFlockId((prev) => (list.some((f) => f.id === prev) ? prev : preferred.id));
+          setSelectedFlockId((prev) => (scoped.some((f) => f.id === prev) ? prev : preferred.id));
+        } else {
+          setSelectedFlockId("");
         }
       })
       .catch(() => {
@@ -182,7 +185,7 @@ export function CareAndKnowledgePage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
   const articleQueryKey = `${category}|${searchQuery.trim()}|${reloadKey}`;
   const loadingArticles = !isDemo && loadedKey !== articleQueryKey;
@@ -246,6 +249,7 @@ export function CareAndKnowledgePage() {
     visibleArticles.find((a) => a.id === selectedArticleId) ?? visibleArticles[0] ?? null;
 
   const selectedFlock = flocks.find((f) => f.id === selectedFlockId) ?? flocks[0] ?? null;
+  const canRecordCare = hasCareRole && (!selectedFlock || canAccessHouse(selectedFlock.houseId));
 
   const toggleStage = (stage: FlockStage) => {
     setArticleForm((prev) => ({
@@ -290,6 +294,13 @@ export function CareAndKnowledgePage() {
 
   const handleSaveArticle = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const title = articleForm.title.trim();
+    const sourceReference = articleForm.sourceReference.trim();
+    const content = articleForm.content.trim();
+    if (!title || !sourceReference || !content) {
+      setError("Vui lòng nhập đầy đủ Tiêu đề, Nguồn tham khảo và Nội dung bài viết.");
+      return;
+    }
     setSavingArticle(true);
     setError(null);
     setNotice(null);
@@ -358,15 +369,16 @@ export function CareAndKnowledgePage() {
         setSelectedArticleId(updated.id);
         setNotice("Đã cập nhật bài viết kiến thức.");
       } else {
+        const generatedSlug = slugifyVi(title);
         const created = await createKnowledgeArticle({
-          title: articleForm.title.trim(),
-          slug: slugifyVi(articleForm.title.trim()),
+          title,
+          ...(generatedSlug ? { slug: generatedSlug } : {}),
           category: articleForm.category,
           sourceType: articleForm.sourceType,
-          sourceReference: articleForm.sourceReference.trim(),
+          sourceReference,
           applicableStages: articleForm.stages,
           tags,
-          content: articleForm.content.trim(),
+          content,
           published: articleForm.published,
         });
         setSelectedArticleId(created.id);

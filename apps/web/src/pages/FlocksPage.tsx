@@ -9,7 +9,7 @@ import {
   filterFlocks,
   survivalRatePercent,
 } from "../api/flocks";
-import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS } from "../api/labels";
+import { FLOCK_STAGE_LABELS, FLOCK_STATUS_LABELS, HOUSE_STATUS_LABELS } from "../api/labels";
 import type { Flock, FlockStatus, House, PageResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { flockStageTone, flockStatusTone } from "../components/badges";
@@ -35,8 +35,7 @@ function todayDateString(): string {
 }
 
 export function FlocksPage() {
-  const { token, user } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, user, isStaffOnly, canAccessHouse } = useAuth();
   const canWrite =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -110,10 +109,31 @@ export function FlocksPage() {
 
   const houseOptions = useMemo(() => {
     if (isDemo) {
-      return Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({ id, name }));
+      return Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({
+        id,
+        name,
+        status: "ACTIVE" as const,
+        capacity: 2000,
+      }));
     }
-    return houses.map((house) => ({ id: house.id, name: house.name }));
-  }, [houses, isDemo]);
+    const scoped = isStaffOnly ? houses.filter((h) => canAccessHouse(h.id)) : houses;
+    return scoped.map((house) => ({
+      id: house.id,
+      name: house.name,
+      status: house.status,
+      capacity: house.capacity,
+    }));
+  }, [houses, isDemo, isStaffOnly, canAccessHouse]);
+
+  const activeFlockHouseIds = useMemo(
+    () => new Set(flocks.filter((f) => f.status === "ACTIVE").map((f) => f.houseId)),
+    [flocks],
+  );
+
+  const selectedCreateHouse = useMemo(
+    () => houseOptions.find((option) => option.id === form.houseId) ?? null,
+    [houseOptions, form.houseId],
+  );
 
   const houseName = (id: string) => {
     if (isDemo) {
@@ -122,24 +142,85 @@ export function FlocksPage() {
     return houses.find((house) => house.id === id)?.name ?? id;
   };
 
+  const scopedFlocks = useMemo(
+    () => (isStaffOnly ? flocks.filter((flock) => canAccessHouse(flock.houseId)) : flocks),
+    [flocks, isStaffOnly, canAccessHouse],
+  );
+
   const visible = useMemo(
-    () => filterFlocks(flocks, { status, houseId }),
-    [flocks, status, houseId],
+    () => filterFlocks(scopedFlocks, { status, houseId }),
+    [scopedFlocks, status, houseId],
   );
 
   const summary = useMemo(() => {
-    const active = flocks.filter((flock) => flock.status === "ACTIVE");
+    const active = scopedFlocks.filter((flock) => flock.status === "ACTIVE");
     const totalBirds = active.reduce((sum, flock) => sum + flock.currentCount, 0);
     const totalInitial = active.reduce((sum, flock) => sum + flock.initialCount, 0);
     const survival = totalInitial > 0 ? (totalBirds / totalInitial) * 100 : null;
     return { activeCount: active.length, totalBirds, survival };
-  }, [flocks]);
+  }, [scopedFlocks]);
+
+  const toggleCreateForm = () => {
+    setShowForm((open) => {
+      const next = !open;
+      if (next) {
+        setError(null);
+        const preferred = houseOptions.find(
+          (option) => option.status === "ACTIVE" && !activeFlockHouseIds.has(option.id),
+        );
+        if (preferred) {
+          setForm((current) => {
+            const parsedCount = Number.parseInt(current.initialCount, 10);
+            const safeCount =
+              Number.isFinite(parsedCount) && parsedCount >= 1 && parsedCount <= preferred.capacity
+                ? current.initialCount
+                : String(Math.min(1000, preferred.capacity));
+            return {
+              ...current,
+              houseId: current.houseId || preferred.id,
+              initialCount: safeCount,
+            };
+          });
+        }
+      }
+      return next;
+    });
+  };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const targetHouseId = form.houseId.trim();
+    if (!targetHouseId) {
+      setError("Vui lòng chọn một chuồng đang hoạt động và chưa có đàn đang nuôi.");
+      return;
+    }
+    const targetHouse = houseOptions.find((option) => option.id === targetHouseId);
+    if (targetHouse && targetHouse.status !== "ACTIVE") {
+      setError(
+        `Chuồng ${targetHouse.name} đang ở trạng thái "${HOUSE_STATUS_LABELS[targetHouse.status]}" — chỉ được tạo đàn ở chuồng Đang hoạt động.`,
+      );
+      return;
+    }
+    if (activeFlockHouseIds.has(targetHouseId)) {
+      setError(
+        `Chuồng ${targetHouse?.name ?? targetHouseId} đang có một đàn ở trạng thái Đang nuôi. Hãy xuất chuồng đàn cũ trước khi tạo đàn mới.`,
+      );
+      return;
+    }
+    const code = form.code.trim();
+    if (!code) {
+      setError("Vui lòng nhập mã đàn gà.");
+      return;
+    }
     const initialCount = Number.parseInt(form.initialCount, 10);
     if (!Number.isFinite(initialCount) || initialCount < 1) {
       setError("Số lượng ban đầu phải lớn hơn hoặc bằng 1.");
+      return;
+    }
+    if (targetHouse && targetHouse.capacity > 0 && initialCount > targetHouse.capacity) {
+      setError(
+        `Số lượng ban đầu (${initialCount.toLocaleString("vi-VN")}) vượt quá sức chứa chuồng ${targetHouse.name} (${targetHouse.capacity.toLocaleString("vi-VN")} con).`,
+      );
       return;
     }
     setSaving(true);
@@ -154,8 +235,8 @@ export function FlocksPage() {
           ageInDays <= 14 ? "BROODING" : ageInDays <= 28 ? "GROWING" : "FINISHING";
         const created: Flock = {
           id: `demo-flock-${Date.now()}`,
-          houseId: form.houseId || houseOptions[0]?.id || "h-a",
-          code: form.code.trim(),
+          houseId: targetHouseId,
+          code,
           ...(form.breedType.trim() ? { breedType: form.breedType.trim() } : {}),
           startDate: form.startDate,
           initialCount,
@@ -180,8 +261,8 @@ export function FlocksPage() {
       }
 
       await createFlock({
-        houseId: form.houseId || houseOptions[0]?.id || "",
-        code: form.code.trim(),
+        houseId: targetHouseId,
+        code,
         ...(form.breedType.trim() ? { breedType: form.breedType.trim() } : {}),
         startDate: form.startDate,
         initialCount,
@@ -229,7 +310,7 @@ export function FlocksPage() {
             Làm mới
           </Button>
           {canWrite ? (
-            <Button size="sm" onClick={() => setShowForm((open) => !open)} aria-expanded={showForm}>
+            <Button size="sm" onClick={toggleCreateForm} aria-expanded={showForm}>
               <Plus className="size-4" aria-hidden />
               Tạo đàn mới
             </Button>
@@ -328,12 +409,22 @@ export function FlocksPage() {
                   setForm((current) => ({ ...current, houseId: event.target.value }))
                 }
               >
-                <option value="">Chọn chuồng</option>
-                {houseOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
+                <option value="">Chọn chuồng trống đang hoạt động</option>
+                {houseOptions.map((option) => {
+                  const occupied = activeFlockHouseIds.has(option.id);
+                  const inactive = option.status !== "ACTIVE";
+                  const suffix = inactive
+                    ? ` (${HOUSE_STATUS_LABELS[option.status]})`
+                    : occupied
+                      ? " (đang có đàn)"
+                      : ` (tối đa ${option.capacity.toLocaleString("vi-VN")} con)`;
+                  return (
+                    <option key={option.id} value={option.id} disabled={inactive || occupied}>
+                      {option.name}
+                      {suffix}
+                    </option>
+                  );
+                })}
               </select>
             </label>
             <label className="text-xs font-semibold text-muted-foreground">
@@ -374,11 +465,21 @@ export function FlocksPage() {
               />
             </label>
             <label className="text-xs font-semibold text-muted-foreground">
-              <span className="mb-1 block">Số lượng ban đầu *</span>
+              <span className="mb-1 block">
+                Số lượng ban đầu *
+                {selectedCreateHouse && selectedCreateHouse.capacity > 0
+                  ? ` (tối đa ${selectedCreateHouse.capacity.toLocaleString("vi-VN")})`
+                  : ""}
+              </span>
               <input
                 required
                 type="number"
                 min={1}
+                max={
+                  selectedCreateHouse && selectedCreateHouse.capacity > 0
+                    ? selectedCreateHouse.capacity
+                    : undefined
+                }
                 step={1}
                 className={cn(inputClass, "w-full tabular")}
                 value={form.initialCount}
