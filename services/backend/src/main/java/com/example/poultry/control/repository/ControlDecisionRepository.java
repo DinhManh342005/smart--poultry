@@ -1,5 +1,6 @@
 package com.example.poultry.control.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import com.example.poultry.control.domain.ControlDecisionEntity;
@@ -10,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ControlDecisionRepository extends JpaRepository<ControlDecisionEntity, String> {
 
 	List<ControlDecisionEntity> findByHouseIdOrderByCreatedAtDesc(String houseId, Pageable pageable);
+
+	List<ControlDecisionEntity> findByHouseIdInOrderByCreatedAtDesc(Collection<String> houseIds, Pageable pageable);
 
 	Page<ControlDecisionEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
 

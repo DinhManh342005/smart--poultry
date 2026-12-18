@@ -7,10 +7,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.security.SecurityUtils;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.domain.HouseStatus;
@@ -52,19 +54,40 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	private final HouseCatalogService houseCatalogService;
 
+	private final HouseAccessService houseAccessService;
+
 	public FlockService(FlockRepository flockRepository, FlockDailyRecordRepository dailyRecordRepository,
-			FlockEventRepository eventRepository, HouseCatalogService houseCatalogService) {
+			FlockEventRepository eventRepository, HouseCatalogService houseCatalogService,
+			HouseAccessService houseAccessService) {
 		this.flockRepository = flockRepository;
 		this.dailyRecordRepository = dailyRecordRepository;
 		this.eventRepository = eventRepository;
 		this.houseCatalogService = houseCatalogService;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<FlockResponse> listFlocks(String houseId, FlockStatus status, String breedType,
 			Pageable pageable) {
+		final Set<String> scopedHouseIds;
+		if (houseId != null && !houseId.isBlank()) {
+			this.houseAccessService.requireHouseAccess(houseId.trim());
+			scopedHouseIds = null;
+		}
+		else if (this.houseAccessService.isHouseScopedUser()) {
+			scopedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (scopedHouseIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+		}
+		else {
+			scopedHouseIds = null;
+		}
 		Specification<FlockEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			if (scopedHouseIds != null) {
+				predicates.add(root.get("houseId").in(scopedHouseIds));
+			}
 			if (houseId != null && !houseId.isBlank()) {
 				predicates.add(cb.equal(root.get("houseId"), houseId.trim()));
 			}
@@ -110,7 +133,9 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	@Transactional(readOnly = true)
 	public FlockResponse getFlock(String flockId) {
-		return toFlockResponse(findFlockOrThrow(flockId));
+		FlockEntity flock = findFlockOrThrow(flockId);
+		this.houseAccessService.requireHouseAccess(flock.getHouseId());
+		return toFlockResponse(flock);
 	}
 
 	@Transactional
@@ -145,6 +170,7 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 	@Transactional
 	public FlockDailyRecordResponse addDailyRecord(String flockId, CreateFlockDailyRecordRequest request) {
 		FlockEntity flock = findFlockOrThrow(flockId);
+		this.houseAccessService.requireHouseAccess(flock.getHouseId());
 		if (flock.isCompleted()) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"Cannot add daily record to a completed flock");
@@ -176,7 +202,8 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	@Transactional(readOnly = true)
 	public List<FlockDailyRecordResponse> listDailyRecords(String flockId, LocalDate from, LocalDate to) {
-		requireFlockExists(flockId);
+		FlockEntity flock = findFlockOrThrow(flockId);
+		this.houseAccessService.requireHouseAccess(flock.getHouseId());
 		if (from != null && to != null && from.isAfter(to)) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "'from' date must not be after 'to' date");
 		}
@@ -202,6 +229,7 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 	@Transactional
 	public FlockEventResponse addFlockEvent(String flockId, CreateFlockEventRequest request) {
 		FlockEntity flock = findFlockOrThrow(flockId);
+		this.houseAccessService.requireHouseAccess(flock.getHouseId());
 		if (flock.isCompleted()) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Cannot add event to a completed flock");
 		}
@@ -245,7 +273,8 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	@Transactional(readOnly = true)
 	public List<FlockEventResponse> listFlockEvents(String flockId) {
-		requireFlockExists(flockId);
+		FlockEntity flock = findFlockOrThrow(flockId);
+		this.houseAccessService.requireHouseAccess(flock.getHouseId());
 		return this.eventRepository.findByFlockIdOrderByOccurredAtDesc(flockId)
 			.stream()
 			.map(FlockEventResponse::from)

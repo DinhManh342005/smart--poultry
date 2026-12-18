@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.example.poultry.audit.domain.AuditActorType;
 import com.example.poultry.audit.domain.AuditOutcome;
@@ -14,8 +15,10 @@ import com.example.poultry.audit.service.AuditPublisher.AuditEventDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.service.HouseCatalogService;
+import com.example.poultry.farm.service.HouseCatalogService.HouseDeviceLink;
 import com.example.poultry.iot.config.IotProperties;
 import com.example.poultry.iot.domain.CommandAckStatus;
 import com.example.poultry.iot.domain.CommandSourceMode;
@@ -56,15 +59,19 @@ public class DeviceCommandService {
 
 	private final AuditPublisher auditPublisher;
 
+	private final HouseAccessService houseAccessService;
+
 	public DeviceCommandService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
 			DeviceCommandRepository deviceCommandRepository, IotProperties iotProperties,
-			HouseCatalogService houseCatalogService, AuditPublisher auditPublisher) {
+			HouseCatalogService houseCatalogService, AuditPublisher auditPublisher,
+			HouseAccessService houseAccessService) {
 		this.deviceTokenVerifier = deviceTokenVerifier;
 		this.deviceRepository = deviceRepository;
 		this.deviceCommandRepository = deviceCommandRepository;
 		this.iotProperties = iotProperties;
 		this.houseCatalogService = houseCatalogService;
 		this.auditPublisher = auditPublisher;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional
@@ -81,6 +88,7 @@ public class DeviceCommandService {
 
 		String effectiveIdempotencyKey = resolveIdempotencyKey(headerIdempotencyKey, request.idempotencyKey());
 		DeviceEntity device = this.deviceTokenVerifier.resolveDeviceOrThrowNotFound(deviceIdOrCode);
+		requireDeviceHouseAccess(device.getId());
 
 		Optional<DeviceCommandEntity> existingByKey = this.deviceCommandRepository
 			.findByIdempotencyKey(effectiveIdempotencyKey);
@@ -121,6 +129,7 @@ public class DeviceCommandService {
 	@Transactional(readOnly = true)
 	public PageResponse<DeviceCommandDetailResponse> listDeviceCommands(String deviceIdOrCode, Pageable pageable) {
 		DeviceEntity device = this.deviceTokenVerifier.resolveDeviceOrThrowNotFound(deviceIdOrCode);
+		requireDeviceHouseAccess(device.getId());
 		return PageResponse
 			.from(this.deviceCommandRepository.findByDeviceIdOrderByIssuedAtDesc(device.getId(), pageable)
 				.map(DeviceCommandDetailResponse::from));
@@ -133,8 +142,23 @@ public class DeviceCommandService {
 			return listDeviceCommands(deviceIdOrCode.trim(), pageable);
 		}
 		if (houseId != null && !houseId.isBlank()) {
-			this.houseCatalogService.requireHouseExists(houseId.trim());
-			List<String> deviceIds = this.houseCatalogService.listDeviceIdsByHouseId(houseId.trim());
+			String normalizedHouseId = houseId.trim();
+			this.houseAccessService.requireHouseAccess(normalizedHouseId);
+			this.houseCatalogService.requireHouseExists(normalizedHouseId);
+			List<String> deviceIds = this.houseCatalogService.listDeviceIdsByHouseId(normalizedHouseId);
+			if (deviceIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+			return PageResponse
+				.from(this.deviceCommandRepository.findByDeviceIdInOrderByIssuedAtDesc(deviceIds, pageable)
+					.map(DeviceCommandDetailResponse::from));
+		}
+		if (this.houseAccessService.isHouseScopedUser()) {
+			Set<String> assignedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (assignedHouseIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+			List<String> deviceIds = this.houseCatalogService.listDeviceIdsByHouseIds(assignedHouseIds);
 			if (deviceIds.isEmpty()) {
 				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
 			}
@@ -196,6 +220,16 @@ public class DeviceCommandService {
 		device.markSeen(now);
 		this.deviceRepository.save(device);
 		return new CommandAckResponse(command.getId(), command.getStatus());
+	}
+
+	private void requireDeviceHouseAccess(String deviceId) {
+		if (!this.houseAccessService.isHouseScopedUser()) {
+			return;
+		}
+		String houseId = this.houseCatalogService.findHouseLinkByDeviceId(deviceId)
+			.map(HouseDeviceLink::houseId)
+			.orElse(null);
+		this.houseAccessService.requireHouseAccess(houseId);
 	}
 
 	private List<DeviceCommandEntity> expireStaleInFlightCommands(String deviceId, Instant now) {

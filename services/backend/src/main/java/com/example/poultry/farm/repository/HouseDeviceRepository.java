@@ -14,6 +14,8 @@ public interface HouseDeviceRepository extends JpaRepository<HouseDeviceEntity, 
 
 	List<HouseDeviceEntity> findByIdHouseId(String houseId);
 
+	List<HouseDeviceEntity> findByIdHouseIdIn(Collection<String> houseIds);
+
 	Optional<HouseDeviceEntity> findFirstByIdDeviceId(String deviceId);
 
 	List<HouseDeviceEntity> findByIdDeviceIdIn(Collection<String> deviceIds);

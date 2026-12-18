@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.farm.service.HouseCatalogService.HouseDeviceLink;
@@ -38,16 +40,32 @@ public class DeviceService {
 
 	private final HouseCatalogService houseCatalogService;
 
-	public DeviceService(DeviceRepository deviceRepository, HouseCatalogService houseCatalogService) {
+	private final HouseAccessService houseAccessService;
+
+	public DeviceService(DeviceRepository deviceRepository, HouseCatalogService houseCatalogService,
+			HouseAccessService houseAccessService) {
 		this.deviceRepository = deviceRepository;
 		this.houseCatalogService = houseCatalogService;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<DeviceResponse> listDevices(String houseId, DeviceStatus status, Pageable pageable) {
 		final List<String> houseDeviceIds;
 		if (houseId != null && !houseId.isBlank()) {
-			houseDeviceIds = this.houseCatalogService.listDeviceIdsByHouseId(houseId.trim());
+			String normalizedHouseId = houseId.trim();
+			this.houseAccessService.requireHouseAccess(normalizedHouseId);
+			houseDeviceIds = this.houseCatalogService.listDeviceIdsByHouseId(normalizedHouseId);
+			if (houseDeviceIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+		}
+		else if (this.houseAccessService.isHouseScopedUser()) {
+			Set<String> assignedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (assignedHouseIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+			houseDeviceIds = this.houseCatalogService.listDeviceIdsByHouseIds(assignedHouseIds);
 			if (houseDeviceIds.isEmpty()) {
 				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
 			}
@@ -97,6 +115,7 @@ public class DeviceService {
 	public DeviceResponse getDevice(String deviceId) {
 		DeviceEntity device = findDeviceOrThrow(deviceId);
 		HouseDeviceLink link = this.houseCatalogService.findHouseLinkByDeviceId(device.getId()).orElse(null);
+		this.houseAccessService.requireHouseAccess(link == null ? null : link.houseId());
 		return DeviceResponse.from(device, link);
 	}
 

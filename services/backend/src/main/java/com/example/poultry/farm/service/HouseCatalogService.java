@@ -24,6 +24,8 @@ public interface HouseCatalogService {
 
 	List<String> listDeviceIdsByHouseId(String houseId);
 
+	List<String> listDeviceIdsByHouseIds(Collection<String> houseIds);
+
 	Optional<HouseDeviceLink> findHouseLinkByDeviceId(String deviceId);
 
 	Map<String, HouseDeviceLink> findHouseLinksByDeviceIds(Collection<String> deviceIds);

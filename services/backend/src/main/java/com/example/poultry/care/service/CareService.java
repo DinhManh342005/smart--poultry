@@ -35,6 +35,7 @@ import com.example.poultry.care.repository.VaccinationRepository;
 import com.example.poultry.care.repository.WaterRecordRepository;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.security.SecurityUtils;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.flock.domain.FlockStatus;
@@ -67,10 +68,13 @@ public class CareService {
 
 	private final IdentityService identityService;
 
+	private final HouseAccessService houseAccessService;
+
 	public CareService(FeedTypeRepository feedTypeRepository, FeedRecordRepository feedRecordRepository,
 			WaterRecordRepository waterRecordRepository, CareScheduleRepository careScheduleRepository,
 			CareRecordRepository careRecordRepository, VaccinationRepository vaccinationRepository,
-			FlockCatalogService flockCatalogService, IdentityService identityService) {
+			FlockCatalogService flockCatalogService, IdentityService identityService,
+			HouseAccessService houseAccessService) {
 		this.feedTypeRepository = feedTypeRepository;
 		this.feedRecordRepository = feedRecordRepository;
 		this.waterRecordRepository = waterRecordRepository;
@@ -79,6 +83,7 @@ public class CareService {
 		this.vaccinationRepository = vaccinationRepository;
 		this.flockCatalogService = flockCatalogService;
 		this.identityService = identityService;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional(readOnly = true)
@@ -125,7 +130,7 @@ public class CareService {
 
 	@Transactional(readOnly = true)
 	public List<FeedRecordResponse> listFeedRecords(String flockId, LocalDate from, LocalDate to) {
-		this.flockCatalogService.requireFlockExists(flockId);
+		requireAccessibleFlock(flockId);
 		validateDateRange(from, to);
 		List<FeedRecordEntity> records = (from != null && to != null) ? this.feedRecordRepository
 			.findByFlockIdAndRecordDateBetweenOrderByRecordDateDescCreatedAtDesc(flockId, from, to)
@@ -158,7 +163,7 @@ public class CareService {
 
 	@Transactional(readOnly = true)
 	public List<WaterRecordResponse> listWaterRecords(String flockId, LocalDate from, LocalDate to) {
-		this.flockCatalogService.requireFlockExists(flockId);
+		requireAccessibleFlock(flockId);
 		validateDateRange(from, to);
 		List<WaterRecordEntity> records = (from != null && to != null)
 				? this.waterRecordRepository
@@ -185,7 +190,7 @@ public class CareService {
 
 	@Transactional(readOnly = true)
 	public List<CareScheduleResponse> listCareSchedules(String flockId, CareScheduleStatus status) {
-		this.flockCatalogService.requireFlockExists(flockId);
+		requireAccessibleFlock(flockId);
 		List<CareScheduleEntity> schedules = status == null
 				? this.careScheduleRepository.findByFlockIdOrderByScheduledAtAsc(flockId)
 				: this.careScheduleRepository.findByFlockIdAndStatusOrderByScheduledAtAsc(flockId, status);
@@ -196,6 +201,7 @@ public class CareService {
 	public CareRecordResponse completeCareSchedule(String scheduleId, CreateCareRecordRequest request) {
 		CareScheduleEntity schedule = this.careScheduleRepository.findById(scheduleId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Care schedule not found"));
+		requireAccessibleFlock(schedule.getFlockId());
 		if (schedule.getStatus() == CareScheduleStatus.COMPLETED) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Care schedule is already completed");
 		}
@@ -214,7 +220,7 @@ public class CareService {
 
 	@Transactional(readOnly = true)
 	public List<CareRecordResponse> listCareRecords(String flockId) {
-		this.flockCatalogService.requireFlockExists(flockId);
+		requireAccessibleFlock(flockId);
 		return this.careRecordRepository.findByFlockIdOrderByCompletedAtDesc(flockId)
 			.stream()
 			.map(CareRecordResponse::from)
@@ -236,15 +242,21 @@ public class CareService {
 
 	@Transactional(readOnly = true)
 	public List<VaccinationResponse> listVaccinations(String flockId) {
-		this.flockCatalogService.requireFlockExists(flockId);
+		requireAccessibleFlock(flockId);
 		return this.vaccinationRepository.findByFlockIdOrderByAdministeredAtDesc(flockId)
 			.stream()
 			.map(VaccinationResponse::from)
 			.toList();
 	}
 
-	private FlockSummary requireModifiableFlock(String flockId) {
+	private FlockSummary requireAccessibleFlock(String flockId) {
 		FlockSummary flock = this.flockCatalogService.getFlockSummary(flockId);
+		this.houseAccessService.requireHouseAccess(flock.houseId());
+		return flock;
+	}
+
+	private FlockSummary requireModifiableFlock(String flockId) {
+		FlockSummary flock = requireAccessibleFlock(flockId);
 		if (flock.status() == FlockStatus.COMPLETED) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"Cannot add care records to a completed flock");

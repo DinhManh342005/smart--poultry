@@ -14,16 +14,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.security.SecurityUtils;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.flock.service.FlockCatalogService;
+import com.example.poultry.flock.service.FlockCatalogService.FlockSummary;
 import com.example.poultry.media.config.MediaProperties;
 import com.example.poultry.media.domain.MediaFileEntity;
 import com.example.poultry.media.domain.MediaSourceType;
@@ -75,14 +78,17 @@ public class MediaService implements MediaCatalogService {
 
 	private final FlockCatalogService flockCatalogService;
 
+	private final HouseAccessService houseAccessService;
+
 	public MediaService(MediaFileRepository mediaFileRepository, MediaProperties mediaProperties,
-			MediaStorage mediaStorage, HouseCatalogService houseCatalogService,
-			FlockCatalogService flockCatalogService) {
+			MediaStorage mediaStorage, HouseCatalogService houseCatalogService, FlockCatalogService flockCatalogService,
+			HouseAccessService houseAccessService) {
 		this.mediaFileRepository = mediaFileRepository;
 		this.mediaProperties = mediaProperties;
 		this.mediaStorage = mediaStorage;
 		this.houseCatalogService = houseCatalogService;
 		this.flockCatalogService = flockCatalogService;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional
@@ -121,8 +127,13 @@ public class MediaService implements MediaCatalogService {
 	@Transactional
 	public MediaFileResponse completeUpload(String mediaId) {
 		MediaFileEntity entity = findMediaOrThrow(mediaId);
+		this.houseAccessService.requireOwnedOrAssignedHouseAccess(entity.getHouseId(), entity.getUploadedBy());
 		if (entity.getUploadStatus() == MediaUploadStatus.READY) {
 			return MediaFileResponse.from(entity);
+		}
+		if (entity.getUploadStatus() == MediaUploadStatus.FAILED) {
+			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+					"Media upload has expired or failed; please request a new upload ticket");
 		}
 
 		ObjectMetadata metadata = this.mediaStorage.headObject(entity.getStorageKey())
@@ -213,8 +224,29 @@ public class MediaService implements MediaCatalogService {
 	@Transactional(readOnly = true)
 	public PageResponse<MediaFileResponse> listMedia(String houseId, String flockId, MediaTypeKind mediaType,
 			MediaSourceType sourceType, Pageable pageable) {
+		if (houseId != null && !houseId.isBlank()) {
+			this.houseAccessService.requireHouseAccess(houseId.trim());
+		}
+		if (flockId != null && !flockId.isBlank()) {
+			FlockSummary flock = this.flockCatalogService.getFlockSummary(flockId.trim());
+			this.houseAccessService.requireHouseAccess(flock.houseId());
+		}
+		final boolean scopedUser = this.houseAccessService.isHouseScopedUser();
+		final Set<String> scopedHouseIds = scopedUser ? this.houseAccessService.getAssignedHouseIds() : null;
+		final String currentUserId = scopedUser ? SecurityUtils.requireCurrentUser().userId() : null;
+
 		Specification<MediaFileEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			if (scopedUser && (houseId == null || houseId.isBlank()) && (flockId == null || flockId.isBlank())) {
+				Predicate ownedUnassigned = cb.and(cb.isNull(root.get("houseId")),
+						cb.equal(root.get("uploadedBy"), currentUserId));
+				if (scopedHouseIds.isEmpty()) {
+					predicates.add(ownedUnassigned);
+				}
+				else {
+					predicates.add(cb.or(root.get("houseId").in(scopedHouseIds), ownedUnassigned));
+				}
+			}
 			if (houseId != null && !houseId.isBlank()) {
 				predicates.add(cb.equal(root.get("houseId"), houseId.trim()));
 			}
@@ -234,12 +266,15 @@ public class MediaService implements MediaCatalogService {
 
 	@Transactional(readOnly = true)
 	public MediaFileResponse getMedia(String mediaId) {
-		return MediaFileResponse.from(findMediaOrThrow(mediaId));
+		MediaFileEntity entity = findMediaOrThrow(mediaId);
+		this.houseAccessService.requireOwnedOrAssignedHouseAccess(entity.getHouseId(), entity.getUploadedBy());
+		return MediaFileResponse.from(entity);
 	}
 
 	@Transactional(readOnly = true)
 	public StoredMediaResource loadMediaContent(String mediaId) {
 		MediaFileEntity entity = findMediaOrThrow(mediaId);
+		this.houseAccessService.requireOwnedOrAssignedHouseAccess(entity.getHouseId(), entity.getUploadedBy());
 		if (entity.getUploadStatus() != MediaUploadStatus.READY) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Media upload is not completed yet");
 		}
@@ -264,7 +299,7 @@ public class MediaService implements MediaCatalogService {
 		Path localPath = this.mediaStorage.resolveLocalPath(entity.getStorageKey()).orElse(null);
 		return new MediaSummary(entity.getId(), entity.getStorageKey(), localPath, entity.getMediaType(),
 				entity.getStorageProvider(), entity.getUploadStatus(), entity.getHouseId(), entity.getFlockId(),
-				entity.getSourceType());
+				entity.getSourceType(), entity.getUploadedBy());
 	}
 
 	@Override
@@ -295,6 +330,7 @@ public class MediaService implements MediaCatalogService {
 	private String validateHouseId(String houseId) {
 		String normalized = trimOrNull(houseId);
 		if (normalized != null) {
+			this.houseAccessService.requireHouseAccess(normalized);
 			this.houseCatalogService.requireHouseExists(normalized);
 		}
 		return normalized;
@@ -303,7 +339,8 @@ public class MediaService implements MediaCatalogService {
 	private String validateFlockId(String flockId) {
 		String normalized = trimOrNull(flockId);
 		if (normalized != null) {
-			this.flockCatalogService.requireFlockExists(normalized);
+			FlockSummary flock = this.flockCatalogService.getFlockSummary(normalized);
+			this.houseAccessService.requireHouseAccess(flock.houseId());
 		}
 		return normalized;
 	}

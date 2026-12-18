@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.domain.FarmEntity;
 import com.example.poultry.farm.domain.FarmStatus;
@@ -63,10 +64,12 @@ public class FarmService implements HouseCatalogService {
 
 	private final ObjectProvider<ActiveFlockProvider> activeFlockProvider;
 
+	private final HouseAccessService houseAccessService;
+
 	public FarmService(FarmRepository farmRepository, HouseRepository houseRepository,
 			HouseThresholdRepository houseThresholdRepository, HouseDeviceRepository houseDeviceRepository,
 			JdbcTemplate jdbcTemplate, ObjectProvider<LatestSensorProvider> latestSensorProvider,
-			ObjectProvider<ActiveFlockProvider> activeFlockProvider) {
+			ObjectProvider<ActiveFlockProvider> activeFlockProvider, HouseAccessService houseAccessService) {
 		this.farmRepository = farmRepository;
 		this.houseRepository = houseRepository;
 		this.houseThresholdRepository = houseThresholdRepository;
@@ -74,6 +77,7 @@ public class FarmService implements HouseCatalogService {
 		this.jdbcTemplate = jdbcTemplate;
 		this.latestSensorProvider = latestSensorProvider;
 		this.activeFlockProvider = activeFlockProvider;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional(readOnly = true)
@@ -121,8 +125,21 @@ public class FarmService implements HouseCatalogService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<HouseResponse> listHouses(String farmId, HouseStatus status, Pageable pageable) {
+		final Set<String> scopedHouseIds;
+		if (this.houseAccessService.isHouseScopedUser()) {
+			scopedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (scopedHouseIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+		}
+		else {
+			scopedHouseIds = null;
+		}
 		Specification<HouseEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			if (scopedHouseIds != null) {
+				predicates.add(root.get("id").in(scopedHouseIds));
+			}
 			if (farmId != null && !farmId.isBlank()) {
 				predicates.add(cb.equal(root.get("farmId"), farmId.trim()));
 			}
@@ -162,6 +179,7 @@ public class FarmService implements HouseCatalogService {
 
 	@Transactional(readOnly = true)
 	public HouseResponse getHouse(String houseId) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		HouseEntity house = findHouseOrThrow(houseId);
 		FarmEntity farm = findFarmOrThrow(house.getFarmId());
 		return HouseResponse.from(house, farm.getCode(), farm.getName());
@@ -198,6 +216,7 @@ public class FarmService implements HouseCatalogService {
 
 	@Transactional(readOnly = true)
 	public List<HouseThresholdResponse> listThresholds(String houseId) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		requireHouseExists(houseId);
 		return this.houseThresholdRepository.findByHouseIdOrderByMetricAsc(houseId)
 			.stream()
@@ -296,6 +315,19 @@ public class FarmService implements HouseCatalogService {
 		return this.houseDeviceRepository.findByIdHouseId(houseId)
 			.stream()
 			.map(link -> link.getId().getDeviceId())
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<String> listDeviceIdsByHouseIds(Collection<String> houseIds) {
+		if (houseIds == null || houseIds.isEmpty()) {
+			return List.of();
+		}
+		return this.houseDeviceRepository.findByIdHouseIdIn(houseIds)
+			.stream()
+			.map(link -> link.getId().getDeviceId())
+			.distinct()
 			.toList();
 	}
 

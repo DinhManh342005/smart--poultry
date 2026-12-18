@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
@@ -34,6 +35,7 @@ import com.example.poultry.alert.service.AlertPublisher;
 import com.example.poultry.alert.service.AlertPublisher.AlertDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.security.SecurityUtils;
 import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.farm.service.HouseCatalogService.HouseThresholdSnapshot;
@@ -89,12 +91,15 @@ public class AiIntegrationService {
 
 	private final ObjectProvider<RecommendationRegistry> recommendationRegistryProvider;
 
+	private final HouseAccessService houseAccessService;
+
 	public AiIntegrationService(AiServiceClient aiServiceClient, AiClientProperties aiProperties,
 			AnalysisJobPersistenceService jobPersistenceService, MediaCatalogService mediaCatalogService,
 			HouseCatalogService houseCatalogService, FlockCatalogService flockCatalogService,
 			TelemetryQueryService telemetryQueryService, AlertPublisher alertPublisher, ObjectMapper objectMapper,
 			@Qualifier("aiVisionTaskExecutor") Executor aiVisionTaskExecutor,
-			ObjectProvider<RecommendationRegistry> recommendationRegistryProvider) {
+			ObjectProvider<RecommendationRegistry> recommendationRegistryProvider,
+			HouseAccessService houseAccessService) {
 		this.aiServiceClient = aiServiceClient;
 		this.aiProperties = aiProperties;
 		this.jobPersistenceService = jobPersistenceService;
@@ -106,10 +111,12 @@ public class AiIntegrationService {
 		this.objectMapper = objectMapper;
 		this.aiVisionTaskExecutor = aiVisionTaskExecutor;
 		this.recommendationRegistryProvider = recommendationRegistryProvider;
+		this.houseAccessService = houseAccessService;
 	}
 
 	public AnalysisJobCreatedResponse createAnalysisJob(String mediaId, CreateAnalysisJobRequest request) {
 		MediaSummary media = this.mediaCatalogService.getMediaSummary(mediaId);
+		this.houseAccessService.requireOwnedOrAssignedHouseAccess(media.houseId(), media.uploadedBy());
 		if (media.uploadStatus() != MediaUploadStatus.READY) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"Media upload is not completed yet (status=" + media.uploadStatus() + ")");
@@ -132,19 +139,56 @@ public class AiIntegrationService {
 	}
 
 	public AnalysisJobResponse getAnalysisJob(String jobId) {
-		return this.jobPersistenceService.getJob(jobId);
+		AnalysisJobResponse job = this.jobPersistenceService.getJob(jobId);
+		requireJobMediaAccess(job.mediaId());
+		return job;
 	}
 
 	public AnalysisResultResponse getAnalysisJobResult(String jobId) {
+		AnalysisJobResponse job = this.jobPersistenceService.getJob(jobId);
+		requireJobMediaAccess(job.mediaId());
 		return this.jobPersistenceService.getJobResult(jobId);
 	}
 
 	public List<AnalysisJobResponse> listRecentAnalysisJobs(int limit) {
-		return this.jobPersistenceService.listRecentJobs(limit);
+		if (!this.houseAccessService.isHouseScopedUser()) {
+			return this.jobPersistenceService.listRecentJobs(limit);
+		}
+		Set<String> assignedHouses = this.houseAccessService.getAssignedHouseIds();
+		String currentUserId = SecurityUtils.requireCurrentUser().userId();
+		int scanLimit = Math.min(Math.max(limit * 4, limit), 100);
+		List<AnalysisJobResponse> filtered = new ArrayList<>();
+		for (AnalysisJobResponse job : this.jobPersistenceService.listRecentJobs(scanLimit)) {
+			try {
+				MediaSummary media = this.mediaCatalogService.getMediaSummary(job.mediaId());
+				boolean allowed = (media.houseId() != null && !media.houseId().isBlank())
+						? assignedHouses.contains(media.houseId())
+						: (media.uploadedBy() != null && media.uploadedBy().equals(currentUserId));
+				if (allowed) {
+					filtered.add(job);
+					if (filtered.size() >= limit) {
+						break;
+					}
+				}
+			}
+			catch (BusinessException ignored) {
+				// Skip orphaned job records if media was removed
+			}
+		}
+		return filtered;
+	}
+
+	private void requireJobMediaAccess(String mediaId) {
+		if (!this.houseAccessService.isHouseScopedUser()) {
+			return;
+		}
+		MediaSummary media = this.mediaCatalogService.getMediaSummary(mediaId);
+		this.houseAccessService.requireOwnedOrAssignedHouseAccess(media.houseId(), media.uploadedBy());
 	}
 
 	public AnomalyAnalysisResponse analyzeAnomaly(AnomalyAnalysisRequest request) {
 		String houseId = request.houseId().trim();
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 
 		SensorMetric metric = resolveRequestedMetric(request);
@@ -215,6 +259,7 @@ public class AiIntegrationService {
 
 	public ForecastAnalysisResponse forecastEnvironment(ForecastAnalysisRequest request) {
 		String houseId = request.houseId().trim();
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 
 		int horizonMinutes = request.horizonMinutes() == null ? 10 : request.horizonMinutes();
@@ -266,6 +311,7 @@ public class AiIntegrationService {
 
 	public RiskEvaluationResponse evaluateHouseRisk(RiskEvaluationRequest request) {
 		String houseId = request.houseId().trim();
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 
 		List<LatestSensorSnapshot> latestSensors = this.telemetryQueryService.listLatestNonStaleSensors(houseId);
