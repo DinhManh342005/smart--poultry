@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -170,6 +171,16 @@ class StaffHouseScopeIntegrationTests {
 			.perform(get("/api/v1/reports/houses/{houseId}/environment", houseAId).header(HttpHeaders.AUTHORIZATION,
 					"Bearer " + staffToken))
 			.andExpect(status().isOk());
+
+		// Even on assigned House A, STAFF cannot issue actuator commands or change
+		// control mode (reserved for ADMIN / FARM_MANAGER)
+		assertForbidden(put("/api/v1/houses/{houseId}/control-mode", houseAId).contentType(MediaType.APPLICATION_JSON)
+			.content(this.objectMapper.writeValueAsString(Map.of("mode", "AI_ASSISTED"))), staffToken);
+		assertForbidden(post("/api/v1/devices/{deviceId}/commands", devAId)
+			.header("Idempotency-Key", "staff-cmd-" + suffix)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(this.objectMapper.writeValueAsString(Map.of("commandType", "TURN_ON", "sourceMode", "MANUAL"))),
+				staffToken);
 
 		// 3. STAFF receives 403 FORBIDDEN on ALL House B resources (read and write)
 		assertForbidden(get("/api/v1/houses/{houseId}", houseBId), staffToken);
