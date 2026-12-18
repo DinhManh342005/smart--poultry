@@ -71,6 +71,16 @@ app:
       path-style-access: ${S3_PATH_STYLE_ACCESS:true}
       presign-put-expiry-seconds: ${S3_PRESIGN_PUT_EXPIRY_SECONDS:900}
       presign-get-expiry-seconds: ${S3_PRESIGN_GET_EXPIRY_SECONDS:900}
+    cleanup:
+      enabled: ${MEDIA_CLEANUP_ENABLED:true}
+      pending-expiry-minutes: ${MEDIA_PENDING_EXPIRY_MINUTES:60}
+      fixed-delay-ms: ${MEDIA_CLEANUP_FIXED_DELAY_MS:300000}
+      delete-orphan-objects: ${MEDIA_CLEANUP_DELETE_ORPHAN_OBJECTS:true}
+  # Configurable retention defaults (pending owner sign-off on DEC-019)
+  retention:
+    telemetry-days: ${RETENTION_TELEMETRY_DAYS:90}
+    media-days: ${RETENTION_MEDIA_DAYS:30}
+    ai-artifact-days: ${RETENTION_AI_ARTIFACT_DAYS:30}
   ai:
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
     internal-token: ${AI_INTERNAL_TOKEN:}
