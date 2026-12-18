@@ -15,13 +15,13 @@ export function LoginPage({
 }: {
   onBeforeEnterApp?: (snapshot: LogoMorphSnapshot | null) => void;
 }) {
-  const { login, demoLogin } = useAuth();
+  const { login, demoLogin, sessionNotice, clearSessionNotice } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(() => Boolean(sessionNotice));
   const [tabHidden, setTabHidden] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
@@ -100,6 +100,7 @@ export function LoginPage({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    clearSessionNotice();
     setLoading(true);
     const snapshot = buildMorphSnapshot();
     try {
@@ -284,6 +285,15 @@ export function LoginPage({
               Truy cập dữ liệu cảm biến và điều khiển trang trại của bạn.
             </p>
           </div>
+
+          {sessionNotice && !error ? (
+            <div
+              role="status"
+              className="mb-4 rounded-md border border-attention/45 bg-attention/12 px-3 py-2 text-sm text-attention"
+            >
+              {sessionNotice}
+            </div>
+          ) : null}
 
           {error ? (
             <div
