@@ -52,8 +52,8 @@ public class SecurityConfig {
 			.cors(Customizer.withDefaults())
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/api/v1/health", "/api/v1/auth/login", "/api/v1/iot/telemetry", "/v3/api-docs/**",
-						"/swagger-ui/**", "/swagger-ui.html")
+				.requestMatchers("/api/v1/health", "/api/v1/health/ready", "/api/v1/auth/login",
+						"/api/v1/iot/telemetry", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/devices/*/commands/pending")
 				.permitAll()
