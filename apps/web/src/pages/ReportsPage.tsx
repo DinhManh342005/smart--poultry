@@ -72,8 +72,7 @@ function decisionTone(decision: ControlDecision): "normal" | "secondary" {
 }
 
 export function ReportsPage() {
-  const { token } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
 
   const [tab, setTab] = useState<ReportTab>("environment");
   const [houses, setHouses] = useState<House[]>(isDemo ? [DEMO_ENVIRONMENT.house] : []);
@@ -112,15 +111,25 @@ export function ReportsPage() {
     }
     Promise.all([fetchHouses(), fetchActiveFlocks()])
       .then(([housePage, flockPage]) => {
-        setHouses(housePage.content);
-        setFlocks(flockPage.content);
-        setHouseId((current) => current || housePage.content[0]?.id || "");
-        setFlockId((current) => current || flockPage.content[0]?.id || "");
+        const scopedHouses = isStaffOnly
+          ? housePage.content.filter((h) => canAccessHouse(h.id))
+          : housePage.content;
+        const scopedFlocks = isStaffOnly
+          ? flockPage.content.filter((f) => canAccessHouse(f.houseId))
+          : flockPage.content;
+        setHouses(scopedHouses);
+        setFlocks(scopedFlocks);
+        setHouseId((current) =>
+          scopedHouses.some((h) => h.id === current) ? current : (scopedHouses[0]?.id ?? ""),
+        );
+        setFlockId((current) =>
+          scopedFlocks.some((f) => f.id === current) ? current : (scopedFlocks[0]?.id ?? ""),
+        );
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Không tải được danh sách chuồng/đàn");
       });
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
   useEffect(() => {
     if (isDemo || !houseId || tab !== "environment") {

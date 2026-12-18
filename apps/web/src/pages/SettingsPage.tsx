@@ -458,6 +458,21 @@ export function SettingsPage() {
                 </label>
               </div>
 
+              {profile?.houseAssignments ? (
+                <div className="rounded-md border border-border/60 bg-secondary/35 px-3 py-2 text-xs">
+                  <span className="font-semibold text-foreground">Phạm vi chuồng được gán: </span>
+                  {profile.houseAssignments.length > 0 ? (
+                    <span className="font-mono text-muted-foreground">
+                      {profile.houseAssignments.join(", ")}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {isAdmin ? "Toàn trang trại" : "Chưa gán chuồng cụ thể"}
+                    </span>
+                  )}
+                </div>
+              ) : null}
+
               <div className="flex justify-end border-t border-border/60 pt-3">
                 <Button type="submit" size="sm" disabled={savingProfile}>
                   {savingProfile ? "Đang lưu…" : "Lưu hồ sơ cá nhân"}

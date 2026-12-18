@@ -177,7 +177,7 @@ export function Layout({
   onBeforeLogout?: () => void;
 }) {
   const route = useHashRoute();
-  const { user, isDemo, logout } = useAuth();
+  const { user, isDemo, isStaffOnly, canAccessHouse, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
@@ -229,9 +229,16 @@ export function Layout({
   }, [isDemo, alertRefreshTick]);
 
   const allAlerts = isDemo ? demoAlerts : liveAlerts;
+  const scopedAlerts = useMemo(
+    () =>
+      isStaffOnly
+        ? allAlerts.filter((item) => !item.houseId || canAccessHouse(item.houseId))
+        : allAlerts,
+    [allAlerts, isStaffOnly, canAccessHouse],
+  );
   const activeAlerts = useMemo(
-    () => allAlerts.filter((item) => item.status === "OPEN" || item.status === "IN_PROGRESS"),
-    [allAlerts],
+    () => scopedAlerts.filter((item) => item.status === "OPEN" || item.status === "IN_PROGRESS"),
+    [scopedAlerts],
   );
   const alertBadge = activeAlerts.length > 0 ? String(activeAlerts.length) : undefined;
   const navGroups = useMemo(() => buildNavGroups(alertBadge), [alertBadge]);
