@@ -22,7 +22,7 @@ Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề x
 | `V1` đã chuyển sang MySQL 8.4 (`CHAR(36)`, `DATETIME(3)`, `JSON`) | Đã đồng bộ với `compose.yaml` và `application.yml` (2026-12-09) |
 | Flyway đã cấu hình trong `pom.xml` / `application.yml` | Đã kiểm chứng áp dụng đủ 29 bảng qua `@SpringBootTest` (H2 MySQL mode) |
 | Số bảng trong `TEAM_HANDOFF.md` | đã sửa thành 29, khớp migration |
-| Backend không có readiness | chỉ có `GET /api/v1/health` |
+| Backend readiness (`/api/v1/health/ready`) | Đã bổ sung kiểm tra kết nối DB (`SELECT 1`, trả `200`/`503`) trong PR #12 và kiểm chứng qua `HealthReadinessIntegrationTests` (2026-12-19) |
 | Healthcheck compose của AI không bắt trạng thái degraded | `/health` luôn 200 |
 | `recommender.py` chứa hằng số 18°C và 32°C | cần chuyển sang cấu hình theo DEC-016 |
 

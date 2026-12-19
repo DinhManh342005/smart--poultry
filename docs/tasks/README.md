@@ -6,11 +6,11 @@ Thư mục này quản lý kế hoạch công việc theo từng giai đoạn (P
 
 Mỗi giai đoạn nằm trong 1 thư mục riêng (`phase-2/`, `phase-3/`, ...):
 
-| Thành viên | Vai trò chính | Thư mục sở hữu chính | File nhiệm vụ Phase 2 |
-|---|---|---|---|
-| **TV1 — Mạnh** | AI Service, Hạ tầng B2/Hybrid, Project Owner | `services/ai/`, `infra/`, `docs/decisions/` | [phase-2/tv1-manh.md](phase-2/tv1-manh.md) |
-| **TV2 — Đạt** | Backend Core & Web Frontend | `services/backend/`, `apps/web/` | [phase-2/tv2-dat.md](phase-2/tv2-dat.md) |
-| **TV3 — Thiều** | IoT / ESP32 / Wokwi / Simulator & E2E QA | `iot/`, `docs/quality/` | [phase-2/tv3-thieu.md](phase-2/tv3-thieu.md) |
+| Thành viên | Vai trò chính | Thư mục sở hữu chính | File nhiệm vụ Phase 2 | Tiến độ hiện tại (2026-12-19) |
+|---|---|---|---|---|
+| **TV1 — Mạnh** | AI Service, Hạ tầng B2/Hybrid, Project Owner | `services/ai/`, `infra/`, `docs/decisions/` | [phase-2/tv1-manh.md](phase-2/tv1-manh.md) | Đã xong 1 phần `P2-TV1-05` (ADR↔DEC); còn `P2-TV1-01` → `04` và chốt `OPEN_DECISIONS` |
+| **TV2 — Đạt** | Backend Core & Web Frontend | `services/backend/`, `apps/web/` | [phase-2/tv2.md](phase-2/tv2.md) | Đã merge PR #11 & PR #12 (automated lint/test/build pass); còn chờ chốt `DEC-002`/`DEC-015` & test E2E chạy stack thật |
+| **TV3 — Thiều** | IoT / ESP32 / Wokwi / Simulator & E2E QA | `iot/`, `docs/quality/` | [phase-2/tv3.md](phase-2/tv3.md) | Chưa có PR Phase 2 (`P2-TV3-01` → `04`) |
 
 ## 2. Bước 0 — Chốt nhanh `OPEN_DECISIONS` trước khi code Phase 2
 
@@ -38,8 +38,8 @@ Hiện mới có 6/20 quyết định đạt `APPROVED` (`DEC-001`, `DEC-003`, `
 ## 4. Mốc ghép nối (Integration Milestones) Phase 2
 
 - **Mốc 1 (Cuối Chặng 1):**
-  - TV1 xong ngưỡng động `recommender.py` + healthcheck AI + báo cáo đánh giá model.
-  - TV2 xong phân quyền `STAFF` theo chuồng + auto-logout khi `401` + sửa lỗi form `422` & lọc media `PENDING`.
-  - TV3 xong Wokwi/Simulator gửi telemetry + nhận lệnh + trả ACK khép kín với Backend.
+  - [ ] TV1 xong ngưỡng động `recommender.py` + healthcheck AI + báo cáo đánh giá model.
+  - [x] TV2 xong phân quyền `STAFF` theo chuồng + auto-logout khi `401` + sửa lỗi form `422` & lọc media `PENDING` + `/api/v1/health/ready` + job dọn media `PENDING` quá hạn (PR #11 & PR #12 đã merge, automated tests pass; cần smoke test tay trên stack thật).
+  - [ ] TV3 xong Wokwi/Simulator gửi telemetry + nhận lệnh + trả ACK khép kín với Backend.
 - **Mốc 2 (Cuối Chặng 2 — Nghiệm thu E2E):**
-  - Chạy trọn 2 luồng E2E: (1) `IoT → Backend → Alert/AI Risk → Web → Lệnh quạt → IoT ACK`; (2) `Web Upload → B2 → Backend Complete → AI YOLO/DBSCAN → Web hiển thị kết quả`.
+  - [ ] Chạy trọn 2 luồng E2E: (1) `IoT → Backend → Alert/AI Risk → Web → Lệnh quạt → IoT ACK`; (2) `Web Upload → B2 → Backend Complete → AI YOLO/DBSCAN → Web hiển thị kết quả`.
