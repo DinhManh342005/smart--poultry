@@ -20,6 +20,7 @@ import com.example.poultry.alert.service.AlertPublisher.AlertDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.farm.service.HouseCatalogService;
 import com.example.poultry.farm.service.HouseCatalogService.HouseDeviceLink;
@@ -64,15 +65,18 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 
 	private final AlertPublisher alertPublisher;
 
+	private final HouseAccessService houseAccessService;
+
 	public TelemetryService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
 			SensorReadingRepository sensorReadingRepository, HouseCatalogService houseCatalogService,
-			IotProperties iotProperties, AlertPublisher alertPublisher) {
+			IotProperties iotProperties, AlertPublisher alertPublisher, HouseAccessService houseAccessService) {
 		this.deviceTokenVerifier = deviceTokenVerifier;
 		this.deviceRepository = deviceRepository;
 		this.sensorReadingRepository = sensorReadingRepository;
 		this.houseCatalogService = houseCatalogService;
 		this.iotProperties = iotProperties;
 		this.alertPublisher = alertPublisher;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional
@@ -139,6 +143,7 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 
 	@Transactional(readOnly = true)
 	public LatestHouseSensorsResponse getLatestHouseSensors(String houseId) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		List<SensorReadingResponse> latest = computeLatestSensors(houseId);
 		return new LatestHouseSensorsResponse(houseId, latest);
@@ -190,6 +195,7 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 	@Transactional(readOnly = true)
 	public PageResponse<SensorReadingResponse> getHouseSensorHistory(String houseId, SensorMetric metric, String zoneId,
 			Instant from, Instant to, Pageable pageable) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		Specification<SensorReadingEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();

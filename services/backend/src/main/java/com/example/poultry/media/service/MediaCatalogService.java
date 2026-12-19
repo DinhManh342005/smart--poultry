@@ -18,7 +18,7 @@ public interface MediaCatalogService {
 
 	record MediaSummary(String id, String storageKey, Path absolutePath, MediaTypeKind mediaType,
 			MediaStorageProvider storageProvider, MediaUploadStatus uploadStatus, String houseId, String flockId,
-			MediaSourceType sourceType) {
+			MediaSourceType sourceType, String uploadedBy) {
 	}
 
 }

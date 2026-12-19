@@ -9,11 +9,14 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app.media")
 public record MediaProperties(@DefaultValue("local") @NotBlank String storageType, @NotBlank String storageDir,
-		@Positive long maxFileSizeBytes, S3Properties s3) {
+		@Positive long maxFileSizeBytes, S3Properties s3, CleanupProperties cleanup) {
 
 	public MediaProperties {
 		if (s3 == null) {
 			s3 = new S3Properties("", "us-west-004", "", "", "", true, 900, 900);
+		}
+		if (cleanup == null) {
+			cleanup = new CleanupProperties(true, 60L, 300_000L, true);
 		}
 	}
 
@@ -31,6 +34,16 @@ public record MediaProperties(@DefaultValue("local") @NotBlank String storageTyp
 
 		public long effectiveGetExpirySeconds() {
 			return this.presignGetExpirySeconds > 0 ? this.presignGetExpirySeconds : 900L;
+		}
+
+	}
+
+	public record CleanupProperties(@DefaultValue("true") boolean enabled,
+			@DefaultValue("60") long pendingExpiryMinutes, @DefaultValue("300000") long fixedDelayMs,
+			@DefaultValue("true") boolean deleteOrphanObjects) {
+
+		public long effectivePendingExpiryMinutes() {
+			return this.pendingExpiryMinutes > 0 ? this.pendingExpiryMinutes : 60L;
 		}
 
 	}

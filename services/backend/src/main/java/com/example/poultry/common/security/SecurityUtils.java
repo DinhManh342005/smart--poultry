@@ -1,6 +1,7 @@
 package com.example.poultry.common.security;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -15,17 +16,22 @@ public final class SecurityUtils {
 	private SecurityUtils() {
 	}
 
-	public static CurrentUser requireCurrentUser() {
+	public static Optional<CurrentUser> getCurrentUserOptional() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || !authentication.isAuthenticated()
 				|| !(authentication.getPrincipal() instanceof Jwt jwt)) {
-			throw new BusinessException(ErrorCode.UNAUTHENTICATED, "Authentication is required");
+			return Optional.empty();
 		}
 		String userId = jwt.getSubject();
 		String username = jwt.getClaimAsString("username");
 		List<String> claimRoles = jwt.getClaimAsStringList("roles");
 		Set<String> roles = claimRoles == null ? Set.of() : claimRoles.stream().collect(Collectors.toUnmodifiableSet());
-		return new CurrentUser(userId, username, roles);
+		return Optional.of(new CurrentUser(userId, username, roles));
+	}
+
+	public static CurrentUser requireCurrentUser() {
+		return getCurrentUserOptional()
+			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "Authentication is required"));
 	}
 
 }

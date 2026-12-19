@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.example.poultry.aiintegration.service.RecommendationRegistry;
 import com.example.poultry.audit.domain.AuditActorType;
@@ -16,6 +17,7 @@ import com.example.poultry.audit.service.AuditPublisher;
 import com.example.poultry.audit.service.AuditPublisher.AuditEventDraft;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.security.SecurityUtils;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.control.domain.ControlDecisionEntity;
@@ -71,10 +73,13 @@ public class ControlService implements RecommendationRegistry {
 
 	private final AuditPublisher auditPublisher;
 
+	private final HouseAccessService houseAccessService;
+
 	public ControlService(ControlModeRepository modeRepository, ControlPolicyRepository policyRepository,
 			ControlDecisionRepository decisionRepository, HouseCatalogService houseCatalogService,
 			DeviceService deviceService, DeviceCommandService deviceCommandService,
-			TelemetryQueryService telemetryQueryService, AuditPublisher auditPublisher) {
+			TelemetryQueryService telemetryQueryService, AuditPublisher auditPublisher,
+			HouseAccessService houseAccessService) {
 		this.modeRepository = modeRepository;
 		this.policyRepository = policyRepository;
 		this.decisionRepository = decisionRepository;
@@ -83,10 +88,12 @@ public class ControlService implements RecommendationRegistry {
 		this.deviceCommandService = deviceCommandService;
 		this.telemetryQueryService = telemetryQueryService;
 		this.auditPublisher = auditPublisher;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Transactional(readOnly = true)
 	public ControlModeResponse getControlMode(String houseId) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		return this.modeRepository.findByHouseId(houseId)
 			.map(ControlModeResponse::from)
@@ -95,6 +102,7 @@ public class ControlService implements RecommendationRegistry {
 
 	@Transactional
 	public ControlModeResponse updateControlMode(String houseId, UpdateControlModeRequest request) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 
@@ -142,6 +150,7 @@ public class ControlService implements RecommendationRegistry {
 
 	@Transactional(readOnly = true)
 	public List<ControlPolicyResponse> listControlPolicies(String houseId) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		return this.policyRepository.findByHouseIdOrderByVersionDescCreatedAtDesc(houseId)
 			.stream()
@@ -157,6 +166,7 @@ public class ControlService implements RecommendationRegistry {
 	@Transactional
 	public ControlPolicyResponse upsertControlPolicy(String houseId, String policyId,
 			UpsertControlPolicyRequest request) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		validateSafetyBounds(request.safetyBounds());
 		String actorId = SecurityUtils.requireCurrentUser().userId();
@@ -231,6 +241,7 @@ public class ControlService implements RecommendationRegistry {
 	public RecommendationDecisionResponse acceptRecommendation(String recommendationId,
 			AcceptRecommendationRequest request) {
 		ControlDecisionEntity entity = findDecisionOrThrow(recommendationId);
+		this.houseAccessService.requireHouseAccess(entity.getHouseId());
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 		Instant now = Instant.now();
 
@@ -307,6 +318,7 @@ public class ControlService implements RecommendationRegistry {
 	public RecommendationDecisionResponse rejectRecommendation(String recommendationId,
 			RejectRecommendationRequest request) {
 		ControlDecisionEntity entity = findDecisionOrThrow(recommendationId);
+		this.houseAccessService.requireHouseAccess(entity.getHouseId());
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 		Instant now = Instant.now();
 
@@ -327,6 +339,7 @@ public class ControlService implements RecommendationRegistry {
 
 	@Transactional(readOnly = true)
 	public List<ControlDecisionResponse> listHouseDecisions(String houseId, int limit) {
+		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		return this.decisionRepository
 			.findByHouseIdOrderByCreatedAtDesc(houseId, PageRequest.of(0, Math.max(1, Math.min(limit, 100))))
@@ -338,8 +351,20 @@ public class ControlService implements RecommendationRegistry {
 	@Transactional(readOnly = true)
 	public List<ControlDecisionResponse> listRecentDecisions(String houseId, Pageable pageable) {
 		if (houseId != null && !houseId.isBlank()) {
-			this.houseCatalogService.requireHouseExists(houseId.trim());
-			return this.decisionRepository.findByHouseIdOrderByCreatedAtDesc(houseId.trim(), pageable)
+			String normalizedHouseId = houseId.trim();
+			this.houseAccessService.requireHouseAccess(normalizedHouseId);
+			this.houseCatalogService.requireHouseExists(normalizedHouseId);
+			return this.decisionRepository.findByHouseIdOrderByCreatedAtDesc(normalizedHouseId, pageable)
+				.stream()
+				.map(ControlDecisionResponse::from)
+				.toList();
+		}
+		if (this.houseAccessService.isHouseScopedUser()) {
+			Set<String> assignedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (assignedHouseIds.isEmpty()) {
+				return List.of();
+			}
+			return this.decisionRepository.findByHouseIdInOrderByCreatedAtDesc(assignedHouseIds, pageable)
 				.stream()
 				.map(ControlDecisionResponse::from)
 				.toList();

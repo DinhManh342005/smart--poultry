@@ -137,6 +137,10 @@ public class MediaFileEntity {
 		this.uploadStatus = MediaUploadStatus.READY;
 	}
 
+	public void markFailed() {
+		this.uploadStatus = MediaUploadStatus.FAILED;
+	}
+
 	public void updateDimensions(Integer newWidth, Integer newHeight, BigDecimal newDurationSeconds) {
 		if (newWidth != null && newWidth > 0) {
 			this.width = newWidth;

@@ -43,6 +43,15 @@ app:
       path-style-access: true
       presign-put-expiry-seconds: 900
       presign-get-expiry-seconds: 900
+    cleanup:
+      enabled: false
+      pending-expiry-minutes: 60
+      fixed-delay-ms: 300000
+      delete-orphan-objects: true
+  retention:
+    telemetry-days: 90
+    media-days: 30
+    ai-artifact-days: 30
   ai:
     base-url: http://127.0.0.1:8000
     internal-token: ""

@@ -18,6 +18,7 @@ import com.example.poultry.alert.repository.AlertRepository;
 import com.example.poultry.common.exception.BusinessException;
 import com.example.poultry.common.exception.ErrorCode;
 import com.example.poultry.common.response.PageResponse;
+import com.example.poultry.common.security.HouseAccessService;
 import com.example.poultry.common.util.UuidV7Generator;
 import com.example.poultry.flock.service.FlockCatalogService;
 import com.example.poultry.flock.service.FlockCatalogService.ActiveFlockContext;
@@ -43,11 +44,14 @@ public class AlertService implements AlertPublisher {
 
 	private final FlockCatalogService flockCatalogService;
 
+	private final HouseAccessService houseAccessService;
+
 	public AlertService(AlertRepository alertRepository, AlertProperties alertProperties,
-			FlockCatalogService flockCatalogService) {
+			FlockCatalogService flockCatalogService, HouseAccessService houseAccessService) {
 		this.alertRepository = alertRepository;
 		this.alertProperties = alertProperties;
 		this.flockCatalogService = flockCatalogService;
+		this.houseAccessService = houseAccessService;
 	}
 
 	@Override
@@ -106,8 +110,25 @@ public class AlertService implements AlertPublisher {
 		if (from != null && to != null && from.isAfter(to)) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "'from' timestamp must not be after 'to'");
 		}
+		final Set<String> scopedHouseIds;
+		if (houseId != null && !houseId.isBlank()) {
+			this.houseAccessService.requireHouseAccess(houseId.trim());
+			scopedHouseIds = null;
+		}
+		else if (this.houseAccessService.isHouseScopedUser()) {
+			scopedHouseIds = this.houseAccessService.getAssignedHouseIds();
+			if (scopedHouseIds.isEmpty()) {
+				return new PageResponse<>(List.of(), 0L, 0, pageable.getPageNumber(), pageable.getPageSize());
+			}
+		}
+		else {
+			scopedHouseIds = null;
+		}
 		Specification<AlertEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			if (scopedHouseIds != null) {
+				predicates.add(root.get("houseId").in(scopedHouseIds));
+			}
 			if (status != null) {
 				predicates.add(cb.equal(root.get("status"), status));
 			}
@@ -130,12 +151,15 @@ public class AlertService implements AlertPublisher {
 
 	@Transactional(readOnly = true)
 	public AlertResponse getAlert(String alertId) {
-		return AlertResponse.from(findAlertOrThrow(alertId));
+		AlertEntity entity = findAlertOrThrow(alertId);
+		this.houseAccessService.requireHouseAccess(entity.getHouseId());
+		return AlertResponse.from(entity);
 	}
 
 	@Transactional
 	public AlertResponse acknowledgeAlert(String alertId, String actorId) {
 		AlertEntity entity = findAlertOrThrow(alertId);
+		this.houseAccessService.requireHouseAccess(entity.getHouseId());
 		if (entity.getStatus().isTerminal()) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"Cannot acknowledge a resolved or dismissed alert");
@@ -156,6 +180,7 @@ public class AlertService implements AlertPublisher {
 					"Target status must be IN_PROGRESS, RESOLVED, or DISMISSED");
 		}
 		AlertEntity entity = findAlertOrThrow(alertId);
+		this.houseAccessService.requireHouseAccess(entity.getHouseId());
 		if (entity.getStatus().isTerminal() && entity.getStatus() != targetStatus) {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"Cannot transition alert from terminal state " + entity.getStatus());

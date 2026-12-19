@@ -263,6 +263,29 @@ class Wave4bControlReportingAuditIntegrationTests {
 			.andExpect(jsonPath("$.data.status").value("REJECTED"))
 			.andExpect(jsonPath("$.data.executed").value(false));
 
+		// House recommendations listing reflects ACCEPTED (with dispatched command) &
+		// REJECTED decisions
+		MvcResult recListRes = this.mockMvc
+			.perform(get("/api/v1/houses/{houseId}/recommendations", houseId).header(HttpHeaders.AUTHORIZATION,
+					"Bearer " + mgrToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(2))
+			.andReturn();
+		String recListRaw = recListRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(recListRaw).contains(fanRecId, waterRecId, commandId, "ACCEPTED", "REJECTED");
+
+		// Direct AUTOMATIC device command is also blocked until DEC-015 is approved and
+		// audited
+		this.mockMvc
+			.perform(post("/api/v1/devices/{deviceId}/commands", deviceId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+				.header("Idempotency-Key", "auto-blocked-" + suffix)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper
+					.writeValueAsString(Map.of("commandType", "TURN_ON", "sourceMode", "AUTOMATIC"))))
+			.andExpect(status().isUnprocessableEntity())
+			.andExpect(jsonPath("$.error.code").value("BUSINESS_RULE_VIOLATION"));
+
 		// 4. Reporting & Dashboard & Correlation ID & Audit Logs
 		this.mockMvc
 			.perform(get("/api/v1/dashboard/summary").header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
@@ -312,7 +335,15 @@ class Wave4bControlReportingAuditIntegrationTests {
 			.andReturn();
 		String auditsRaw = auditsRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
 		assertThat(auditsRaw).contains("CONTROL_MODE_CHANGE_BLOCKED", "CONTROL_POLICY_UPSERTED", "CONTROL_MODE_UPDATED",
-				"DEVICE_COMMAND_CREATED", "RECOMMENDATION_ACCEPTED", "RECOMMENDATION_REJECTED");
+				"DEVICE_COMMAND_CREATED", "DEVICE_COMMAND_BLOCKED", "RECOMMENDATION_ACCEPTED",
+				"RECOMMENDATION_REJECTED");
+
+		// Audit log filtering by action works cleanly for UI display
+		this.mockMvc
+			.perform(get("/api/v1/admin/audit-logs").param("action", "RECOMMENDATION_ACCEPTED")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].action").value("RECOMMENDATION_ACCEPTED"));
 
 		// 5. GlobalExceptionHandler returns 400/404 instead of 500 on bad query param or
 		// unknown path
