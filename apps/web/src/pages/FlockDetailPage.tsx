@@ -88,11 +88,10 @@ function nowDatetimeLocal(): string {
 }
 
 export function FlockDetailPage({ flockId }: { flockId: string }) {
-  const { token, user } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, user, isStaffOnly, canAccessHouse } = useAuth();
   const canManage =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
-  const canRecord =
+  const hasRecordRole =
     isDemo ||
     (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER" || role === "STAFF") ??
       false);
@@ -192,6 +191,8 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
   }, [isDemo, flockId, queryKey]);
 
   const shownFlock = isDemo ? (demoFlock ? { ...demoFlock, ...demoFlockPatch } : null) : flock;
+  const allowedHouse = shownFlock ? canAccessHouse(shownFlock.houseId) : true;
+  const canRecord = hasRecordRole && allowedHouse;
   const shownRecords = isDemo
     ? [
         ...demoAddedRecords,
@@ -461,6 +462,16 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           Làm mới
         </Button>
       </div>
+
+      {isStaffOnly && !allowedHouse ? (
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-4 py-3 text-sm text-critical"
+        >
+          Đàn gà này thuộc chuồng ngoài phạm vi phân công của bạn — các thao tác ghi nhận đã được
+          khóa.
+        </div>
+      ) : null}
 
       {error ? (
         <div

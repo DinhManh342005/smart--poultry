@@ -26,8 +26,8 @@ function formatRange(min?: string | number, max?: string | number): string {
 }
 
 export function HouseDetailPage({ houseId }: { houseId: string }) {
-  const { token } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
+  const allowedHouse = canAccessHouse(houseId);
   const demoDetail = useMemo(
     () => (isDemo ? buildDemoHouseDetail(houseId) : null),
     [isDemo, houseId],
@@ -37,11 +37,11 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
   const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
   const [latest, setLatest] = useState<LatestHouseSensors | null>(null);
   const [environment, setEnvironment] = useState<HouseEnvironmentReport | null>(null);
-  const [loading, setLoading] = useState(!isDemo);
+  const [loading, setLoading] = useState(!isDemo && allowedHouse);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isDemo) return;
+    if (isDemo || !allowedHouse) return;
     let cancelled = false;
     Promise.all([
       api.get<HouseOverview>(`/houses/${houseId}/overview`),
@@ -74,7 +74,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [isDemo, houseId]);
+  }, [isDemo, houseId, allowedHouse]);
 
   const shownOverview = demoDetail ? demoDetail.overview : overview;
   const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
@@ -82,6 +82,26 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
   const shownEnvironment = demoDetail
     ? { ...DEMO_ENVIRONMENT, house: demoDetail.overview.house }
     : environment;
+
+  if (isStaffOnly && !allowedHouse) {
+    return (
+      <div className="space-y-4">
+        <a
+          href="#/farms"
+          className="inline-block text-sm text-primary-text underline-offset-4 hover:underline"
+        >
+          ← Quay lại Trang trại & Chuồng
+        </a>
+        <div
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-4 py-3 text-sm text-critical"
+        >
+          Bạn không có quyền truy cập chuồng này. Tài khoản STAFF chỉ được thao tác trên các chuồng
+          được phân công.
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

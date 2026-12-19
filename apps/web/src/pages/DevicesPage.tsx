@@ -44,8 +44,7 @@ const selectClass =
   "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
-  const { token, user } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, user, isStaffOnly, canAccessHouse } = useAuth();
   const canWrite =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -130,8 +129,9 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
     if (isDemo) {
       return Object.entries(DEMO_HOUSE_NAMES).map(([id, name]) => ({ id, name }));
     }
-    return houses.map((house) => ({ id: house.id, name: house.name }));
-  }, [houses, isDemo]);
+    const scoped = isStaffOnly ? houses.filter((h) => canAccessHouse(h.id)) : houses;
+    return scoped.map((house) => ({ id: house.id, name: house.name }));
+  }, [houses, isDemo, isStaffOnly, canAccessHouse]);
 
   const houseName = (id?: string) => {
     if (!id) {
@@ -143,9 +143,14 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
     return houses.find((house) => house.id === id)?.name ?? id;
   };
 
+  const scopedDevices = useMemo(
+    () => (isStaffOnly ? devices.filter((d) => !d.houseId || canAccessHouse(d.houseId)) : devices),
+    [devices, isStaffOnly, canAccessHouse],
+  );
+
   const visible = useMemo(
-    () => filterDevices(devices, { status, houseId }),
-    [devices, status, houseId],
+    () => filterDevices(scopedDevices, { status, houseId }),
+    [scopedDevices, status, houseId],
   );
 
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {

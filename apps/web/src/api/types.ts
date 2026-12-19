@@ -21,6 +21,12 @@ export type ReadingQuality = "GOOD" | "UNCERTAIN" | "BAD" | "STALE";
 export type TelemetrySourceType = "SIMULATED" | "REAL_OBSERVATION" | "IOT_MEASURED";
 export type ThresholdMetric = SensorMetric;
 
+export interface ApiErrorDetail {
+  field?: string;
+  issue?: string;
+  message?: string;
+}
+
 export interface ApiErrorBody {
   code: string;
   message: string;

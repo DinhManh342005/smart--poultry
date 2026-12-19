@@ -55,6 +55,11 @@ export interface ParsedVisionResult {
   framesProcessed: number;
 }
 
+export function isMediaReady(media: Pick<MediaFile, "status"> | null | undefined): boolean {
+  if (!media) return false;
+  return !media.status || media.status === "READY";
+}
+
 export const DEMO_MEDIA_FILES: MediaFile[] = [
   {
     id: "demo-media-a1",
@@ -62,6 +67,7 @@ export const DEMO_MEDIA_FILES: MediaFile[] = [
     mediaType: "IMAGE",
     mimeType: "image/jpeg",
     fileSize: 418_240,
+    status: "READY",
     width: 1280,
     height: 720,
     houseId: "h-a",
@@ -77,6 +83,7 @@ export const DEMO_MEDIA_FILES: MediaFile[] = [
     mediaType: "VIDEO",
     mimeType: "video/mp4",
     fileSize: 4_820_400,
+    status: "READY",
     width: 1280,
     height: 720,
     durationSeconds: 30,
@@ -93,6 +100,7 @@ export const DEMO_MEDIA_FILES: MediaFile[] = [
     mediaType: "IMAGE",
     mimeType: "image/jpeg",
     fileSize: 389_120,
+    status: "READY",
     width: 1280,
     height: 720,
     houseId: "h-c",
@@ -422,10 +430,7 @@ export function completeMediaUpload(mediaId: string): Promise<MediaFile> {
   return api.post<MediaFile>(`/media/${mediaId}/complete`);
 }
 
-export function uploadMediaMultipart(
-  file: File,
-  meta: UploadMediaMeta = {},
-): Promise<MediaFile> {
+export function uploadMediaMultipart(file: File, meta: UploadMediaMeta = {}): Promise<MediaFile> {
   const params = new URLSearchParams();
   if (meta.houseId) params.set("houseId", meta.houseId);
   if (meta.flockId) params.set("flockId", meta.flockId);
@@ -448,10 +453,7 @@ export function uploadMediaMultipart(
  * 2) Nếu backend đang chạy chế độ MEDIA_STORAGE_TYPE=local (trả BUSINESS_RULE_VIOLATION),
  *    tự động fallback sang multipart POST /api/v1/media.
  */
-export async function uploadMediaFile(
-  file: File,
-  meta: UploadMediaMeta = {},
-): Promise<MediaFile> {
+export async function uploadMediaFile(file: File, meta: UploadMediaMeta = {}): Promise<MediaFile> {
   try {
     const ticket = await createUploadTicket(file, meta);
     const putResponse = await fetch(ticket.uploadUrl, {

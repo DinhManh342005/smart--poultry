@@ -16,8 +16,14 @@ import {
 } from "lucide-react";
 import { DEMO_HOUSE_NAMES } from "../api/devices";
 import { fetchHouses } from "../api/farms";
-import { ANALYSIS_STATUS_LABELS, ANALYSIS_TASK_LABELS, MEDIA_SOURCE_LABELS } from "../api/labels";
 import {
+  ANALYSIS_STATUS_LABELS,
+  ANALYSIS_TASK_LABELS,
+  MEDIA_SOURCE_LABELS,
+  MEDIA_UPLOAD_STATUS_LABELS,
+} from "../api/labels";
+import {
+  completeMediaUpload,
   createMediaAnalysisJob,
   DEMO_ANALYSIS_JOBS,
   DEMO_MEDIA_FILES,
@@ -25,6 +31,7 @@ import {
   fetchAnalysisJobResult,
   fetchMediaContentBlob,
   fetchMediaList,
+  isMediaReady,
   parseVisionResult,
   uploadMediaFile,
   waitForAnalysisJob,
@@ -106,8 +113,14 @@ function cameraCodeForHouse(houseId: string | undefined, houses: House[], isDemo
   return "CAM-01";
 }
 
+function uploadStatusTone(status?: MediaFile["status"]): BadgeTone {
+  if (status === "FAILED") return "critical";
+  if (status === "PENDING") return "attention";
+  return "normal";
+}
+
 export function CameraVisionPage() {
-  const { isDemo } = useAuth();
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const { reduced } = useMotionPreference();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const blobUrlMapRef = useRef<Record<string, string>>({});
@@ -145,6 +158,7 @@ export function CameraVisionPage() {
 
   const [loadingMedia, setLoadingMedia] = useState(!isDemo);
   const [uploading, setUploading] = useState(false);
+  const [completingMediaId, setCompletingMediaId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -159,7 +173,7 @@ export function CameraVisionPage() {
 
   const ensureLivePreview = useCallback(
     (media: MediaFile) => {
-      if (isDemo || blobUrlMapRef.current[media.id]) return;
+      if (isDemo || blobUrlMapRef.current[media.id] || !isMediaReady(media)) return;
       fetchMediaContentBlob(media.id)
         .then((blob) => {
           const objectUrl = URL.createObjectURL(blob);
@@ -180,13 +194,21 @@ export function CameraVisionPage() {
     ])
       .then(([mediaPage, houseList]) => {
         if (cancelled) return;
-        setMediaFiles(mediaPage.content);
-        setHouses(houseList);
-        setUploadHouseId((prev) => prev || houseList[0]?.id || "");
-        const first = mediaPage.content[0];
-        if (first) {
+        const scopedHouses = isStaffOnly
+          ? houseList.filter((h) => canAccessHouse(h.id))
+          : houseList;
+        const scopedMedia = isStaffOnly
+          ? mediaPage.content.filter((item) => !item.houseId || canAccessHouse(item.houseId))
+          : mediaPage.content;
+        setMediaFiles(scopedMedia);
+        setHouses(scopedHouses);
+        setUploadHouseId((prev) =>
+          scopedHouses.some((h) => h.id === prev) ? prev : (scopedHouses[0]?.id ?? ""),
+        );
+        const preferred = scopedMedia.find((item) => isMediaReady(item)) ?? scopedMedia[0];
+        if (preferred) {
           setSelectedMediaId((prev) => {
-            const target = mediaPage.content.find((item) => item.id === prev) ?? first;
+            const target = scopedMedia.find((item) => item.id === prev) ?? preferred;
             ensureLivePreview(target);
             return target.id;
           });
@@ -204,7 +226,7 @@ export function CameraVisionPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo, reloadKey, ensureLivePreview]);
+  }, [isDemo, reloadKey, ensureLivePreview, isStaffOnly, canAccessHouse]);
 
   const houseOptions = useMemo(() => {
     if (isDemo) {
@@ -220,12 +242,15 @@ export function CameraVisionPage() {
   };
 
   const selectedMedia = mediaFiles.find((m) => m.id === selectedMediaId) ?? mediaFiles[0] ?? null;
+  const selectedMediaReady = isMediaReady(selectedMedia);
+  const canOperateSelectedHouse = !selectedMedia?.houseId || canAccessHouse(selectedMedia.houseId);
+  const canUpload = !isStaffOnly || houseOptions.length > 0;
   const activeJob = selectedMedia ? (jobsByMedia[selectedMedia.id] ?? null) : null;
   const activePayload = selectedMedia ? (payloadsByMedia[selectedMedia.id] ?? null) : null;
   const parsed = useMemo(() => parseVisionResult(activePayload), [activePayload]);
   const activePreviewUrl = selectedMedia ? previewUrls[selectedMedia.id] : undefined;
   const isSyntheticDemoVideo = Boolean(
-    selectedMedia && selectedMedia.mediaType === "VIDEO" && !activePreviewUrl,
+    isDemo && selectedMedia && selectedMedia.mediaType === "VIDEO" && !activePreviewUrl,
   );
   const videoDurationSec = Math.max(1, Number(selectedMedia?.durationSeconds ?? 30) || 30);
   const currentVideoSec = selectedMedia ? (videoSecByMedia[selectedMedia.id] ?? 0) : 0;
@@ -249,7 +274,36 @@ export function CameraVisionPage() {
     ensureLivePreview(media);
   };
 
+  const handleCompletePendingMedia = async (media: MediaFile) => {
+    if (isDemo) return;
+    setCompletingMediaId(media.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const completed = await completeMediaUpload(media.id);
+      setMediaFiles((prev) => prev.map((item) => (item.id === completed.id ? completed : item)));
+      if (isMediaReady(completed)) {
+        ensureLivePreview(completed);
+        setNotice(`Tệp ${completed.originalFilename} đã xác nhận sẵn sàng.`);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không xác nhận được tệp trên bộ lưu trữ — có thể quá trình tải lên trước đó chưa hoàn tất.",
+      );
+    } finally {
+      setCompletingMediaId(null);
+    }
+  };
+
   const runAnalysisForMedia = async (media: MediaFile) => {
+    if (!isMediaReady(media)) {
+      setError(
+        "Tệp media chưa ở trạng thái Sẵn sàng (PENDING/FAILED) nên chưa thể gửi sang AI Vision.",
+      );
+      return;
+    }
     setAnalyzing(true);
     setError(null);
     setNotice(null);
@@ -404,7 +458,10 @@ export function CameraVisionPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={uploading || analyzing}
+            disabled={uploading || analyzing || !canUpload}
+            title={
+              !canUpload ? "Tài khoản STAFF chưa được gán chuồng nào để tải tệp media" : undefined
+            }
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="size-4" aria-hidden />
@@ -413,7 +470,14 @@ export function CameraVisionPage() {
           {selectedMedia ? (
             <Button
               size="sm"
-              disabled={analyzing || uploading}
+              disabled={analyzing || uploading || !selectedMediaReady || !canOperateSelectedHouse}
+              title={
+                !selectedMediaReady
+                  ? "Tệp đang PENDING hoặc FAILED, chưa thể chạy AI Vision"
+                  : !canOperateSelectedHouse
+                    ? "Chuồng không thuộc phạm vi phân công của tài khoản"
+                    : undefined
+              }
               onClick={() => void runAnalysisForMedia(selectedMedia)}
             >
               {analyzing ? <Spinner /> : <Play className="size-3.5" aria-hidden />}
@@ -601,8 +665,19 @@ export function CameraVisionPage() {
                   {selectedMedia?.houseId ? (
                     <StatusBadge tone="default">{houseLabel(selectedMedia.houseId)}</StatusBadge>
                   ) : null}
+                  {selectedMedia?.status && selectedMedia.status !== "READY" ? (
+                    <StatusBadge tone={uploadStatusTone(selectedMedia.status)}>
+                      {MEDIA_UPLOAD_STATUS_LABELS[selectedMedia.status]}
+                    </StatusBadge>
+                  ) : null}
                 </div>
-                {activeJob ? (
+                {selectedMedia && !selectedMediaReady ? (
+                  <StatusBadge tone={uploadStatusTone(selectedMedia.status)}>
+                    {selectedMedia.status
+                      ? MEDIA_UPLOAD_STATUS_LABELS[selectedMedia.status]
+                      : "Chưa sẵn sàng"}
+                  </StatusBadge>
+                ) : activeJob ? (
                   <StatusBadge tone={jobStatusTone(activeJob.status)}>
                     {ANALYSIS_STATUS_LABELS[activeJob.status]}
                   </StatusBadge>
@@ -617,7 +692,7 @@ export function CameraVisionPage() {
                   className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
                   aria-label="Khung hình phân tích AI Vision"
                   onMouseMove={
-                    showZones && selectedMedia?.mediaType !== "VIDEO"
+                    showZones && selectedMediaReady && selectedMedia?.mediaType !== "VIDEO"
                       ? (event) => {
                           const rect = event.currentTarget.getBoundingClientRect();
                           if (rect.width <= 0) return;
@@ -629,7 +704,44 @@ export function CameraVisionPage() {
                   }
                   onMouseLeave={showZones ? () => setHoveredZoneIdx(null) : undefined}
                 >
-                  {activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
+                  {!isDemo && selectedMedia && !selectedMediaReady ? (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
+                      <AlertTriangle
+                        className={cn(
+                          "size-9",
+                          selectedMedia.status === "FAILED" ? "text-critical" : "text-attention",
+                        )}
+                        aria-hidden
+                      />
+                      <div className="max-w-md space-y-1">
+                        <p className="text-sm font-semibold text-white">
+                          {selectedMedia.status === "FAILED"
+                            ? "Tệp media tải lên thất bại (FAILED)"
+                            : "Tệp media chưa hoàn tất tải lên (PENDING)"}
+                        </p>
+                        <p className="text-xs text-slate-300">
+                          {selectedMedia.status === "FAILED"
+                            ? "Bản ghi này không có dữ liệu hợp lệ trên bộ lưu trữ. Hãy tải lại tệp mới để chạy phân tích AI."
+                            : "Hệ thống chưa nhận bước xác nhận /complete cho bản ghi này nên tạm bỏ qua tải nội dung để tránh lỗi 422."}
+                        </p>
+                      </div>
+                      {selectedMedia.status === "PENDING" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={completingMediaId === selectedMedia.id}
+                          onClick={() => void handleCompletePendingMedia(selectedMedia)}
+                        >
+                          {completingMediaId === selectedMedia.id ? (
+                            <Spinner />
+                          ) : (
+                            <RefreshCw className="size-3.5" aria-hidden />
+                          )}
+                          Kiểm tra hoàn tất (/complete)
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : activePreviewUrl && selectedMedia?.mediaType !== "VIDEO" ? (
                     <img
                       src={activePreviewUrl}
                       alt={selectedMedia?.originalFilename ?? "Khung hình chuồng"}
@@ -650,12 +762,17 @@ export function CameraVisionPage() {
                       }}
                       className="h-full w-full object-contain"
                     />
-                  ) : (
+                  ) : isDemo ? (
                     <SyntheticCoopBackdrop detections={parsed.detections} />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center gap-2 text-xs text-slate-300">
+                      <Spinner />
+                      Đang tải khung hình từ máy chủ…
+                    </div>
                   )}
 
                   {/* 3-Zone Dividers & 2-Way Hover Highlight (TRÁI / GIỮA / PHẢI) */}
-                  {showZones ? (
+                  {showZones && selectedMediaReady ? (
                     <div className="pointer-events-none absolute inset-0">
                       {[0, 1, 2].map((zoneIdx) => {
                         const activeZone = hoveredZoneIdx === zoneIdx;
@@ -826,7 +943,7 @@ export function CameraVisionPage() {
                   ) : null}
 
                   {/* Chú thích góc dưới phải (chỉ hiện trên khung mô phỏng đồ hoạ Demo) */}
-                  {!activePreviewUrl ? (
+                  {isDemo && !activePreviewUrl ? (
                     <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 hidden items-center gap-2.5 rounded bg-black/75 px-2.5 py-1 text-[11px] text-slate-100 shadow sm:inline-flex">
                       <span className="font-medium">Mô phỏng đồ hoạ từ trên cao</span>
                       <span aria-hidden className="text-slate-400">
@@ -996,6 +1113,14 @@ export function CameraVisionPage() {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3 py-1.5">
+                      <dt className="text-muted-foreground">Trạng thái tệp</dt>
+                      <dd className="text-foreground">
+                        <StatusBadge tone={uploadStatusTone(selectedMedia.status)}>
+                          {MEDIA_UPLOAD_STATUS_LABELS[selectedMedia.status ?? "READY"]}
+                        </StatusBadge>
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
                       <dt className="text-muted-foreground">Nguồn media</dt>
                       <dd className="font-medium text-foreground">
                         {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
@@ -1079,7 +1204,16 @@ export function CameraVisionPage() {
                     </div>
                     <div className="flex w-full items-center justify-between text-xs">
                       <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
-                      {itemJob ? (
+                      {item.status && item.status !== "READY" ? (
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            item.status === "FAILED" ? "text-critical" : "text-attention",
+                          )}
+                        >
+                          {MEDIA_UPLOAD_STATUS_LABELS[item.status]}
+                        </span>
+                      ) : itemJob ? (
                         <span className="font-semibold text-normal">
                           {ANALYSIS_STATUS_LABELS[itemJob.status]}
                         </span>

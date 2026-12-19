@@ -106,8 +106,7 @@ function forecastToSeries(result: ForecastResult): SensorReading[] {
 }
 
 export function AiInsightsPage() {
-  const { token } = useAuth();
-  const isDemo = token === "demo";
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
 
   const [tab, setTab] = useState<AiTab>("risk");
   const [houses, setHouses] = useState<House[]>([]);
@@ -128,8 +127,13 @@ export function AiInsightsPage() {
       .get<PageResponse<House>>("/houses?page=0&size=100")
       .then((page) => {
         if (!cancelled) {
-          setHouses(page.content);
-          setHouseId((current) => current || page.content[0]?.id || "");
+          const scoped = isStaffOnly
+            ? page.content.filter((h) => canAccessHouse(h.id))
+            : page.content;
+          setHouses(scoped);
+          setHouseId((current) =>
+            scoped.some((h) => h.id === current) ? current : (scoped[0]?.id ?? ""),
+          );
         }
       })
       .catch((err) => {
@@ -140,7 +144,7 @@ export function AiInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
   const houseOptions = useMemo(() => {
     if (isDemo) {

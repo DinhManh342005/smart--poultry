@@ -68,7 +68,7 @@ function matchesStatusFilter(alertStatus: AlertStatus, filter: StatusFilter): bo
 }
 
 export function AlertsPage() {
-  const { isDemo } = useAuth();
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [severity, setSeverity] = useState<AlertSeverity | "ALL">("ALL");
@@ -144,12 +144,20 @@ export function AlertsPage() {
     api
       .get<PageResponse<House>>("/houses?page=0&size=100")
       .then((page) => {
-        setHouseCodes(Object.fromEntries(page.content.map((house) => [house.id, house.code])));
+        const scoped = isStaffOnly
+          ? page.content.filter((house) => canAccessHouse(house.id))
+          : page.content;
+        setHouseCodes(Object.fromEntries(scoped.map((house) => [house.id, house.code])));
       })
       .catch(() => undefined);
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
-  const rawAlerts = isDemo ? demoAlerts : liveAlerts;
+  const rawAlerts = useMemo(() => {
+    const base = isDemo ? demoAlerts : liveAlerts;
+    return isStaffOnly
+      ? base.filter((item) => !item.houseId || canAccessHouse(item.houseId))
+      : base;
+  }, [isDemo, demoAlerts, liveAlerts, isStaffOnly, canAccessHouse]);
   const alerts = useMemo(
     () =>
       rawAlerts.filter((item) => {
@@ -294,6 +302,7 @@ export function AlertsPage() {
           >
             {alerts.map((alert) => {
               const busy = busyId === alert.id;
+              const canAct = !alert.houseId || canAccessHouse(alert.houseId);
               return (
                 <li
                   key={alert.id}
@@ -342,7 +351,7 @@ export function AlertsPage() {
                         Xem chuồng
                       </Button>
                     ) : null}
-                    {alert.status === "OPEN" ? (
+                    {canAct && alert.status === "OPEN" ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -353,7 +362,7 @@ export function AlertsPage() {
                         Xác nhận
                       </Button>
                     ) : null}
-                    {alert.status === "OPEN" || alert.status === "ACKNOWLEDGED" ? (
+                    {canAct && (alert.status === "OPEN" || alert.status === "ACKNOWLEDGED") ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -364,9 +373,10 @@ export function AlertsPage() {
                         Nhận xử lý
                       </Button>
                     ) : null}
-                    {alert.status === "OPEN" ||
-                    alert.status === "ACKNOWLEDGED" ||
-                    alert.status === "IN_PROGRESS" ? (
+                    {canAct &&
+                    (alert.status === "OPEN" ||
+                      alert.status === "ACKNOWLEDGED" ||
+                      alert.status === "IN_PROGRESS") ? (
                       <>
                         <Button
                           size="sm"

@@ -198,23 +198,11 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
   }, [isDemo, flockId, queryKey]);
 
   const shownFeedTypes = isDemo ? DEMO_FEED_TYPES : feedTypes;
-  const shownFeeds = useMemo(
-    () => (isDemo ? (DEMO_FEED_RECORDS[flockId] ?? []) : feedRecords),
-    [isDemo, flockId, feedRecords],
-  );
-  const shownWaters = useMemo(
-    () => (isDemo ? (DEMO_WATER_RECORDS[flockId] ?? []) : waterRecords),
-    [isDemo, flockId, waterRecords],
-  );
-  const shownSchedules = useMemo(
-    () => (isDemo ? (DEMO_CARE_SCHEDULES[flockId] ?? []) : schedules),
-    [isDemo, flockId, schedules],
-  );
-  const shownCareRecords = isDemo ? (DEMO_CARE_RECORDS[flockId] ?? []) : careRecords;
-  const shownVaccinations = useMemo(
-    () => (isDemo ? (DEMO_VACCINATIONS[flockId] ?? []) : vaccinations),
-    [isDemo, flockId, vaccinations],
-  );
+  const shownFeeds = feedRecords;
+  const shownWaters = waterRecords;
+  const shownSchedules = schedules;
+  const shownCareRecords = careRecords;
+  const shownVaccinations = vaccinations;
 
   const summary = useMemo(() => {
     const totalFeed = sumAmounts(shownFeeds);
@@ -236,13 +224,36 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
   const handleAddFeed = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const amount = Number(feedForm.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Lượng thức ăn phải lớn hơn 0.");
+    if (!Number.isFinite(amount) || amount < 0.001) {
+      setError("Lượng thức ăn phải lớn hơn hoặc bằng 0,001.");
       return;
     }
     setSaving(true);
     setError(null);
     try {
+      if (isDemo) {
+        const feedType = shownFeedTypes.find((item) => item.id === feedForm.feedTypeId);
+        const created: FeedRecord = {
+          id: `demo-feed-${Date.now()}`,
+          flockId,
+          recordDate: feedForm.recordDate,
+          ...(feedType ? { feedTypeId: feedType.id, feedTypeName: feedType.name } : {}),
+          amount: String(amount),
+          unit: feedForm.unit.trim() || "kg",
+          sourceType: "SIMULATED",
+          ...(feedForm.notes.trim() ? { notes: feedForm.notes.trim() } : {}),
+        };
+        setFeedRecords((prev) => [created, ...prev]);
+        setShowFeedForm(false);
+        setFeedForm({
+          recordDate: todayDateString(),
+          feedTypeId: "",
+          amount: "",
+          unit: "kg",
+          notes: "",
+        });
+        return;
+      }
       await addFeedRecord(flockId, {
         recordDate: feedForm.recordDate,
         amount,
@@ -270,13 +281,28 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
   const handleAddWater = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const amount = Number(waterForm.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Lượng nước uống phải lớn hơn 0.");
+    if (!Number.isFinite(amount) || amount < 0.001) {
+      setError("Lượng nước uống phải lớn hơn hoặc bằng 0,001.");
       return;
     }
     setSaving(true);
     setError(null);
     try {
+      if (isDemo) {
+        const created: WaterRecord = {
+          id: `demo-water-${Date.now()}`,
+          flockId,
+          recordDate: waterForm.recordDate,
+          amount: String(amount),
+          unit: waterForm.unit.trim() || "L",
+          sourceType: "SIMULATED",
+          ...(waterForm.notes.trim() ? { notes: waterForm.notes.trim() } : {}),
+        };
+        setWaterRecords((prev) => [created, ...prev]);
+        setShowWaterForm(false);
+        setWaterForm({ recordDate: todayDateString(), amount: "", unit: "L", notes: "" });
+        return;
+      }
       await addWaterRecord(flockId, {
         recordDate: waterForm.recordDate,
         amount,
@@ -296,13 +322,48 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
 
   const handleAddSchedule = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const title = scheduleForm.title.trim();
+    const scheduledDate = new Date(scheduleForm.scheduledAt);
+    if (!title) {
+      setError("Vui lòng nhập tiêu đề lịch chăm sóc.");
+      return;
+    }
+    if (Number.isNaN(scheduledDate.getTime())) {
+      setError("Thời gian dự kiến không hợp lệ.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
+      if (isDemo) {
+        const created: CareSchedule = {
+          id: `demo-sched-${Date.now()}`,
+          flockId,
+          title,
+          type: scheduleForm.type,
+          scheduledAt: scheduledDate.toISOString(),
+          frequency: scheduleForm.frequency,
+          status: "PENDING",
+          sourceType: "SIMULATED",
+          ...(scheduleForm.description.trim()
+            ? { description: scheduleForm.description.trim() }
+            : {}),
+        };
+        setSchedules((prev) => [created, ...prev]);
+        setShowScheduleForm(false);
+        setScheduleForm({
+          title: "",
+          type: "CLEANING",
+          scheduledAt: nowDatetimeLocal(),
+          frequency: "ONCE",
+          description: "",
+        });
+        return;
+      }
       await createCareSchedule(flockId, {
-        title: scheduleForm.title.trim(),
+        title,
         type: scheduleForm.type,
-        scheduledAt: new Date(scheduleForm.scheduledAt).toISOString(),
+        scheduledAt: scheduledDate.toISOString(),
         frequency: scheduleForm.frequency,
         ...(scheduleForm.description.trim()
           ? { description: scheduleForm.description.trim() }
@@ -329,6 +390,24 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
     setCompletingId(scheduleId);
     setError(null);
     try {
+      if (isDemo) {
+        const nowIso = new Date().toISOString();
+        setSchedules((prev) =>
+          prev.map((item) => (item.id === scheduleId ? { ...item, status: "COMPLETED" } : item)),
+        );
+        setCareRecords((prev) => [
+          {
+            id: `demo-cr-${Date.now()}`,
+            scheduleId,
+            flockId,
+            completedAt: nowIso,
+            result: "SUCCESS",
+            note: "Hoàn thành trong chế độ Demo",
+          },
+          ...prev,
+        ]);
+        return;
+      }
       await completeCareSchedule(scheduleId, {
         completedAt: new Date().toISOString(),
         result: "SUCCESS",
@@ -343,14 +422,56 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
 
   const handleAddVaccination = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const vaccineName = vaccineForm.vaccineName.trim();
+    const adminDate = new Date(vaccineForm.administeredAt);
+    if (!vaccineName) {
+      setError("Vui lòng nhập tên vắc-xin.");
+      return;
+    }
+    if (Number.isNaN(adminDate.getTime())) {
+      setError("Thời điểm tiêm phòng không hợp lệ.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
+      if (isDemo) {
+        const created: Vaccination = {
+          id: `demo-vac-${Date.now()}`,
+          flockId,
+          vaccineName,
+          vaccineType: vaccineForm.vaccineType,
+          route: vaccineForm.route,
+          administeredAt: adminDate.toISOString(),
+          ...(vaccineForm.dosage.trim() ? { dosage: vaccineForm.dosage.trim() } : {}),
+          ...(vaccineForm.manufacturer.trim()
+            ? { manufacturer: vaccineForm.manufacturer.trim() }
+            : {}),
+          ...(vaccineForm.batchNumber.trim()
+            ? { batchNumber: vaccineForm.batchNumber.trim() }
+            : {}),
+          ...(vaccineForm.notes.trim() ? { notes: vaccineForm.notes.trim() } : {}),
+          sourceType: "SIMULATED",
+        };
+        setVaccinations((prev) => [created, ...prev]);
+        setShowVaccineForm(false);
+        setVaccineForm({
+          vaccineName: "",
+          vaccineType: "LIVE",
+          route: "DRINKING_WATER",
+          dosage: "",
+          manufacturer: "",
+          batchNumber: "",
+          administeredAt: nowDatetimeLocal(),
+          notes: "",
+        });
+        return;
+      }
       await addVaccination(flockId, {
-        vaccineName: vaccineForm.vaccineName.trim(),
+        vaccineName,
         vaccineType: vaccineForm.vaccineType,
         route: vaccineForm.route,
-        administeredAt: new Date(vaccineForm.administeredAt).toISOString(),
+        administeredAt: adminDate.toISOString(),
         ...(vaccineForm.dosage.trim() ? { dosage: vaccineForm.dosage.trim() } : {}),
         ...(vaccineForm.manufacturer.trim()
           ? { manufacturer: vaccineForm.manufacturer.trim() }

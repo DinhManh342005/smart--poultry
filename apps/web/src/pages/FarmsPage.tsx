@@ -158,7 +158,7 @@ function parseNullableNumber(raw: string | number): number | null {
 }
 
 export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | null }) {
-  const { user, isDemo } = useAuth();
+  const { user, isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const canWrite =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -254,12 +254,15 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
     Promise.all([fetchFarms(0, 100), fetchHouses({ page: 0, size: 100 })])
       .then(([farmList, houseList]) => {
         if (cancelled) return;
+        const scopedHouses = isStaffOnly
+          ? houseList.filter((item) => canAccessHouse(item.id))
+          : houseList;
         setFarms(farmList);
-        setHouses(houseList);
+        setHouses(scopedHouses);
         setError(null);
-        const firstHouseId = houseList[0]?.id ?? "";
+        const firstHouseId = scopedHouses[0]?.id ?? "";
         setSelectedThresholdHouseId((prev) => {
-          const valid = houseList.some((item) => item.id === prev) ? prev : firstHouseId;
+          const valid = scopedHouses.some((item) => item.id === prev) ? prev : firstHouseId;
           if (valid) {
             fetchHouseThresholds(valid)
               .then((th) => {
@@ -285,7 +288,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
     return () => {
       cancelled = true;
     };
-  }, [isDemo, reloadKey]);
+  }, [isDemo, reloadKey, isStaffOnly, canAccessHouse]);
 
   const handleSelectThresholdHouse = (houseId: string) => {
     setSelectedThresholdHouseId(houseId);
@@ -516,8 +519,13 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
         });
         setNotice("Đã cập nhật thông tin chuồng nuôi.");
       } else {
+        const targetFarmId = houseForm.farmId || farms[0]?.id || "";
+        if (!targetFarmId) {
+          setError("Vui lòng tạo hoặc chọn một trang trại trước khi thêm chuồng nuôi.");
+          return;
+        }
         await createHouse({
-          farmId: houseForm.farmId || farms[0]?.id || "",
+          farmId: targetFarmId,
           code: houseForm.code.trim(),
           name: houseForm.name.trim(),
           capacity,
@@ -553,21 +561,46 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
   const handleSaveThresholds = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedThresholdHouseId) return;
+
+    const payload: UpsertHouseThresholdInput[] = thresholdDrafts.map((row) => ({
+      metric: row.metric,
+      unit: row.unit.trim() || METRIC_UNITS[row.metric] || "unit",
+      minNormal: parseNullableNumber(row.minNormal),
+      maxNormal: parseNullableNumber(row.maxNormal),
+      minAttention: parseNullableNumber(row.minAttention),
+      maxAttention: parseNullableNumber(row.maxAttention),
+      minCritical: parseNullableNumber(row.minCritical),
+      maxCritical: parseNullableNumber(row.maxCritical),
+    }));
+
+    for (const item of payload) {
+      const bounds: Array<[string, number | null | undefined]> = [
+        ["Nguy hiểm thấp", item.minCritical],
+        ["Chú ý thấp", item.minAttention],
+        ["Bình thường thấp", item.minNormal],
+        ["Bình thường cao", item.maxNormal],
+        ["Chú ý cao", item.maxAttention],
+        ["Nguy hiểm cao", item.maxCritical],
+      ];
+      let prevLabel: string | null = null;
+      let prevValue: number | null = null;
+      for (const [label, value] of bounds) {
+        if (value === null || value === undefined) continue;
+        if (prevValue !== null && value < prevValue) {
+          setError(
+            `Ngưỡng ${METRIC_LABELS[item.metric]} không hợp lệ: "${label}" (${value}) phải lớn hơn hoặc bằng "${prevLabel}" (${prevValue}).`,
+          );
+          return;
+        }
+        prevLabel = label;
+        prevValue = value;
+      }
+    }
+
     setSavingThresholds(true);
     setError(null);
     setNotice(null);
     try {
-      const payload: UpsertHouseThresholdInput[] = thresholdDrafts.map((row) => ({
-        metric: row.metric,
-        unit: row.unit.trim() || METRIC_UNITS[row.metric] || "unit",
-        minNormal: parseNullableNumber(row.minNormal),
-        maxNormal: parseNullableNumber(row.maxNormal),
-        minAttention: parseNullableNumber(row.minAttention),
-        maxAttention: parseNullableNumber(row.maxAttention),
-        minCritical: parseNullableNumber(row.minCritical),
-        maxCritical: parseNullableNumber(row.maxCritical),
-      }));
-
       if (isDemo) {
         const saved: HouseThreshold[] = thresholdDrafts.map((row) => ({
           id: `demo-th-${row.metric}-${selectedThresholdHouseId}`,

@@ -117,7 +117,7 @@ function formatParamValue(value: unknown): string {
 }
 
 export function ControlPage() {
-  const { user, isDemo } = useAuth();
+  const { user, isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const canManage =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -180,8 +180,13 @@ export function ControlPage() {
       .get<PageResponse<House>>("/houses?page=0&size=100")
       .then((page) => {
         if (!cancelled) {
-          setHouses(page.content);
-          setHouseId((current) => current || page.content[0]?.id || "");
+          const scoped = isStaffOnly
+            ? page.content.filter((h) => canAccessHouse(h.id))
+            : page.content;
+          setHouses(scoped);
+          setHouseId((current) =>
+            scoped.some((h) => h.id === current) ? current : (scoped[0]?.id ?? ""),
+          );
         }
       })
       .catch((err) => {
@@ -192,7 +197,7 @@ export function ControlPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
   const queryKey = `${houseId}|${reloadKey}`;
   const loading = !isDemo && Boolean(houseId) && loadedKey !== queryKey;
@@ -624,6 +629,17 @@ export function ControlPage() {
           </p>
         </div>
       </div>
+
+      {isStaffOnly ? (
+        <div
+          role="status"
+          className="rounded-md border border-attention/40 bg-attention/10 px-3.5 py-2 text-xs text-attention"
+        >
+          Tài khoản STAFF chỉ xem trạng thái điều khiển trong các chuồng được phân công. Thay đổi
+          chế độ, chính sách hoặc phát lệnh chấp hành yêu cầu vai trò Quản lý trang trại hoặc Quản
+          trị viên.
+        </div>
+      ) : null}
 
       {error ? (
         <div

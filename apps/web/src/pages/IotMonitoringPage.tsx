@@ -104,7 +104,7 @@ function ThresholdBar({
 }
 
 export function IotMonitoringPage() {
-  const { isDemo } = useAuth();
+  const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const [houses, setHouses] = useState<House[]>(() => (isDemo ? DEMO_HOUSES : []));
   const [houseId, setHouseId] = useState<string>(isDemo ? (DEMO_HOUSES[0]?.id ?? "") : "");
   const [sensors, setSensors] = useState<SensorReading[]>([]);
@@ -120,8 +120,11 @@ export function IotMonitoringPage() {
     fetchHouses({ page: 0, size: 100 })
       .then((list) => {
         if (cancelled) return;
-        setHouses(list);
-        setHouseId((current) => current || list[0]?.id || "");
+        const scoped = isStaffOnly ? list.filter((house) => canAccessHouse(house.id)) : list;
+        setHouses(scoped);
+        setHouseId((current) =>
+          scoped.some((h) => h.id === current) ? current : (scoped[0]?.id ?? ""),
+        );
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Không tải được chuồng");
@@ -129,7 +132,7 @@ export function IotMonitoringPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, isStaffOnly, canAccessHouse]);
 
   const queryKey = `${houseId}|${reloadKey}`;
   const loading = !isDemo && Boolean(houseId) && loadedKey !== queryKey;
