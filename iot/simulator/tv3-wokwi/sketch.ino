@@ -31,6 +31,13 @@ static const char* DEFAULT_DEVICE_TOKEN  = "local-dev-device-token-change-in-env
 
 static const char* TELEMETRY_ENDPOINT    = "/api/v1/iot/telemetry";
 static const char* DEVICE_TOKEN_HEADER   = "X-Device-Token";
+static const char* NGROK_SKIP_HEADER     = "ngrok-skip-browser-warning";
+
+// --- Watchdog & Safe-state (DEC-015) ---
+static const uint32_t NTP_RESYNC_INTERVAL_MS      = 60000;  // Dong bo lai NTP moi 60s chong troi gio Wokwi (STALE)
+static const uint32_t BACKEND_WATCHDOG_TIMEOUT_MS = 90000;  // Mat ket noi Backend qua 90s -> dua quat ve safe-state
+static const uint8_t  SENSOR_FAULT_SAFE_THRESHOLD = 3;      // 3 chu ky doc cam bien loi lien tiep -> safe-state
+static const uint8_t  SAFE_STATE_FAN_SPEED_PCT    = 50;     // Muc thong gio an toan khi mat dieu khien/cam bien loi
 
 // --- Chan GPIO (khop diagram.json) ---
 static const uint8_t PIN_DHT_A   = 19;  // ZONE_A: DHT22 SDA
@@ -45,7 +52,6 @@ static const char*    WIFI_PASSWORD           = "";
 static const int      WIFI_CHANNEL            = 6;
 static const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 static const uint32_t WIFI_RETRY_INTERVAL_MS  = 30000;
-static const uint32_t NTP_RESYNC_INTERVAL_MS  = 90000;  // Re-sync NTP moi 90s chong troi gio mo phong Wokwi -> STALE
 
 // --- Chu ky & Backoff (khong dung delay() chan loop) ---
 // Moi zone gui moi 15s (2 zone xen ke cach nhau 7.5s) de tranh don dap TLS tren Wokwi
@@ -131,15 +137,19 @@ static const size_t ZONE_COUNT = 2;
 static RuntimeConfig cfg;
 static ActuatorState actuator = { false, 0 };
 
-static bool     ntpStarted        = false;
-static uint32_t lastNtpSyncMs     = 0;
-static uint32_t lastZoneStepMs    = 0;
-static size_t   nextZoneIndex     = 0;
-static uint32_t lastCommandPollMs = 0;
-static uint32_t lastHttpFinishMs  = 0;
-static uint32_t lastWifiTryMs     = 0;
-static bool     warnedNoBackend   = false;
-static uint32_t bootNonce         = 0;
+static bool     ntpStarted             = false;
+static uint32_t lastNtpSyncMs          = 0;
+static uint32_t lastZoneStepMs         = 0;
+static size_t   nextZoneIndex          = 0;
+static uint32_t lastCommandPollMs      = 0;
+static uint32_t lastHttpFinishMs       = 0;
+static uint32_t lastBackendContactMs   = 0;
+static uint32_t lastWifiTryMs          = 0;
+static uint8_t  consecutiveSensorFault = 0;
+static bool     safeStateActive        = false;
+static char     safeStateReason[48]    = "NONE";
+static bool     warnedNoBackend        = false;
+static uint32_t bootNonce              = 0;
 
 // Tai su dung ket noi TCP/TLS Keep-Alive giua cac lan gui de tranh bat tay TLS 15s moi lan
 static WiFiClient       sharedPlainClient;
@@ -251,22 +261,28 @@ static void startWifi() {
   }
 }
 
+static void triggerNtpSync(bool logMessage) {
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  ntpStarted = true;
+  lastNtpSyncMs = millis();
+  if (logMessage) {
+    Serial.println("[TIME ] Da yeu cau dong bo NTP (UTC)...");
+  }
+}
+
 static void maintainWifi() {
+  uint32_t nowMs = millis();
   if (WiFi.status() == WL_CONNECTED) {
-    uint32_t now = millis();
-    if (!ntpStarted || (now - lastNtpSyncMs >= NTP_RESYNC_INTERVAL_MS)) {
-      configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-      lastNtpSyncMs = now;
-      if (!ntpStarted) {
-        ntpStarted = true;
-        Serial.println("[TIME ] Da yeu cau dong bo NTP (UTC)...");
-      } else {
-        Serial.println("[TIME ] Dong bo lai NTP (UTC) chong troi gio mo phong.");
-      }
+    if (!ntpStarted) {
+      triggerNtpSync(true);
+    } else if (nowMs - lastNtpSyncMs >= NTP_RESYNC_INTERVAL_MS) {
+      // Wokwi mo phong dong ho cham hon thoi gian thuc -> resync NTP dinh ky de tranh bi danh dau STALE
+      triggerNtpSync(false);
+      Serial.println("[TIME ] Dong bo lai NTP (UTC) chong troi gio mo phong.");
     }
     return;
   }
-  if (millis() - lastWifiTryMs >= WIFI_RETRY_INTERVAL_MS) {
+  if (nowMs - lastWifiTryMs >= WIFI_RETRY_INTERVAL_MS) {
     Serial.println("[WIFI ] Mat ket noi, thu ket noi lai...");
     startWifi();
   }
@@ -431,6 +447,8 @@ static int executeSingleHttpAttempt(const char* method, const char* url, const c
   if (cfg.deviceToken[0] != '\0') {
     sharedHttp.addHeader(DEVICE_TOKEN_HEADER, cfg.deviceToken);
   }
+  // Bo qua trang canh bao trinh duyet khi chay qua ngrok free tunnel
+  sharedHttp.addHeader(NGROK_SKIP_HEADER, "true");
   int statusCode = -1;
   if (strcmp(method, "POST") == 0) {
     sharedHttp.addHeader("Content-Type", "application/json");
@@ -514,6 +532,7 @@ static void sendZoneTelemetry(Zone& z, const char* json) {
     z.failStreak = 0;
     z.nextSendAllowed = 0;
     z.httpOk++;
+    lastBackendContactMs = millis();
     Serial.printf("[SEND ][%s] OK HTTP %d: %s\n", z.id, code, resp);
   } else {
     Serial.printf("[SEND ][%s] HTTP FAIL code=%d resp=%s\n", z.id, code, resp);
@@ -540,9 +559,12 @@ static void processZone(Zone& z) {
                 scenarioName(z.scenario));
 
   if (!r.tempValid && !r.humValid && !r.airValid) {
-    Serial.printf("[WARN ][%s] Toan bo cam bien loi/mat ket noi -> khong gui so gia.\n", z.id);
+    if (consecutiveSensorFault < 250) consecutiveSensorFault++;
+    Serial.printf("[WARN ][%s] Toan bo cam bien loi/mat ket noi -> khong gui so gia (faultStreak=%u).\n",
+                  z.id, (unsigned)consecutiveSensorFault);
     return;
   }
+  consecutiveSensorFault = 0;
 
   char ts[24];
   if (!formatTimestamp(ts, sizeof(ts))) {
@@ -573,6 +595,47 @@ static void applyFanHardwareState(bool on, uint8_t speedPercent) {
   }
   Serial.printf("[ACT  ] FAN -> %s (speed=%u%%)\n",
                 actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
+}
+
+// ============================== SAFE-STATE WATCHDOG (DEC-015) ==============================
+static void enterSafeState(const char* reason) {
+  if (!safeStateActive || strcmp(safeStateReason, reason) != 0) {
+    safeStateActive = true;
+    strncpy(safeStateReason, reason, sizeof(safeStateReason) - 1);
+    safeStateReason[sizeof(safeStateReason) - 1] = '\0';
+    Serial.printf("[SAFE ] KICH HOAT SAFE-STATE (reason=%s) -> giu thong gio an toan %u%%\n",
+                  safeStateReason, (unsigned)SAFE_STATE_FAN_SPEED_PCT);
+    applyFanHardwareState(true, SAFE_STATE_FAN_SPEED_PCT);
+  }
+}
+
+static void exitSafeStateIfRecovered() {
+  if (!safeStateActive) return;
+  safeStateActive = false;
+  strncpy(safeStateReason, "NONE", sizeof(safeStateReason) - 1);
+  safeStateReason[sizeof(safeStateReason) - 1] = '\0';
+  Serial.println("[SAFE ] Thoat SAFE-STATE -> khoi phuc dieu khien binh thuong.");
+}
+
+static void evaluateSafeState(uint32_t nowMs) {
+  if (consecutiveSensorFault >= SENSOR_FAULT_SAFE_THRESHOLD) {
+    enterSafeState("CONSECUTIVE_SENSOR_FAULT");
+    return;
+  }
+  if (!cfg.printOnly && backendConfigured()) {
+    bool wifiDown = (WiFi.status() != WL_CONNECTED);
+    bool backendTimedOut = (lastBackendContactMs > 0) &&
+                           (nowMs - lastBackendContactMs >= BACKEND_WATCHDOG_TIMEOUT_MS);
+    if (wifiDown) {
+      enterSafeState("WIFI_DISCONNECTED");
+      return;
+    }
+    if (backendTimedOut) {
+      enterSafeState("BACKEND_WATCHDOG_TIMEOUT");
+      return;
+    }
+  }
+  exitSafeStateIfRecovered();
 }
 
 static bool executeDeviceCommand(const char* commandType, JsonObjectConst desiredState,
@@ -618,6 +681,7 @@ static void sendCommandAck(const char* commandId, bool ok, const char* failureRe
   JsonObject actual = ackDoc["actualState"].to<JsonObject>();
   actual["fanOn"] = actuator.fanOn;
   actual["speed"] = actuator.speedPercent;
+  actual["safeState"] = safeStateActive;
   if (!ok && failureReason != nullptr && failureReason[0] != '\0') {
     ackDoc["failureReason"] = failureReason;
   }
@@ -649,6 +713,7 @@ static void pollPendingCommands() {
     Serial.printf("[POLL ] HTTP FAIL code=%d\n", code);
     return;
   }
+  lastBackendContactMs = millis();
   if (resp[0] == '\0') {
     return;
   }
@@ -696,6 +761,8 @@ static void printHelp() {
   Serial.println("        ID <device> <house>   cap nhat deviceId va houseId");
   Serial.println("        SEND ON|OFF           bat/tat gui HTTP");
   Serial.println("        POLL                  poll lenh dieu khien ngay lap tuc");
+  Serial.println("        SYNC                  dong bo lai dong ho NTP UTC ngay lap tuc");
+  Serial.println("        SAFESTATE             kich hoat thu che do an toan (DEC-015)");
   Serial.println("        MODE [A|B] <0-5>      0=NORMAL 1=HIGH_TEMP 2=ABN_HUM 3=LOW_AIR 4=ERR 5=DISCONNECT");
   Serial.println("        STATUS | HELP");
 }
@@ -706,7 +773,9 @@ static void printStatus() {
                 cfg.printOnly ? "PRINT_ONLY" : "HTTP_ACTIVE",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                 timeIsSynced() ? "SYNCED" : "UNSYNCED");
-  Serial.printf("[STAT ] FAN=%s speed=%u%%\n", actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
+  Serial.printf("[STAT ] FAN=%s speed=%u%% safeState=%s(%s) sensorFaultStreak=%u\n",
+                actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent,
+                safeStateActive ? "ACTIVE" : "OFF", safeStateReason, (unsigned)consecutiveSensorFault);
   for (size_t i = 0; i < ZONE_COUNT; i++) {
     Serial.printf("[STAT ] %s scenario=%s httpOk=%lu httpFail=%lu\n",
                   zones[i].id, scenarioName(zones[i].scenario),
@@ -738,6 +807,7 @@ static void handleSerialCommand(char* line) {
       cfg.port = 443;
       cfg.printOnly = false;
       warnedNoBackend = false;
+      lastBackendContactMs = millis();
       Serial.printf("[CMD  ] Da dat HTTPS Tunnel -> https://%s (SEND ON)\n", cfg.host);
     } else {
       Serial.println("[CMD  ] Dung: HOST <xxxx.trycloudflare.com>");
@@ -752,6 +822,7 @@ static void handleSerialCommand(char* line) {
       cfg.port = (uint16_t)atoi(portArg);
       cfg.printOnly = false;
       warnedNoBackend = false;
+      lastBackendContactMs = millis();
       Serial.printf("[CMD  ] Da dat HTTP -> http://%s:%u\n", cfg.host, (unsigned)cfg.port);
     } else {
       Serial.println("[CMD  ] Dung: HTTP <host> <port>");
@@ -797,6 +868,10 @@ static void handleSerialCommand(char* line) {
     }
   } else if (strcasecmp(cmd, "POLL") == 0) {
     pollPendingCommands();
+  } else if (strcasecmp(cmd, "SYNC") == 0) {
+    triggerNtpSync(true);
+  } else if (strcasecmp(cmd, "SAFESTATE") == 0) {
+    enterSafeState("MANUAL_TEST_TRIGGER");
   } else if (strcasecmp(cmd, "STATUS") == 0) {
     printStatus();
   } else if (strcasecmp(cmd, "HELP") == 0) {
@@ -877,4 +952,6 @@ void loop() {
     lastCommandPollMs = nowMs;
     pollPendingCommands();
   }
+
+  evaluateSafeState(millis());
 }
