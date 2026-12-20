@@ -62,6 +62,7 @@ Chi tiết theo từng thành phần:
 - Backend: [BACKEND_SPECIFICATION.md](docs/specifications/backend/BACKEND_SPECIFICATION.md) mục "Quy ước lập trình — Java / Spring Boot".
 - AI: [AI_SPECIFICATION.md](docs/specifications/ai/AI_SPECIFICATION.md) mục "Quy ước lập trình — Python / FastAPI".
 - Frontend: [FRONTEND_SPECIFICATION.md](docs/specifications/frontend/FRONTEND_SPECIFICATION.md) mục "Quy ước lập trình — React / TypeScript".
+- **Đồng bộ giao diện đa nền tảng (Web / Desktop Electron / Android — BẮT BUỘC):** Trước khi tạo hoặc sửa bất kỳ giao diện nào trong `apps/web/`, `apps/desktop/` hoặc `apps/android/`, agent bắt buộc đọc [`.agents/skills/smart-poultry-glass-ui/SKILL.md`](.agents/skills/smart-poultry-glass-ui/SKILL.md) và đối chiếu `apps/web/src/index.css` + `apps/web/src/api/labels.ts` để đảm bảo cả 3 nền tảng dùng chung 1 Design System (Spatial Glassmorphism Light/Dark).
 - IoT/firmware: [IOT_AND_CONTROL_SPECIFICATION.md](docs/specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) mục "Quy ước lập trình — Firmware ESP32 / Simulator".
 
 ## 5. Quy ước đặt tên & Kỷ luật Repo (BẮT BUỘC — chặn cứng ở `scripts/check_standard.sh` & CI)

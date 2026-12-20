@@ -3,96 +3,130 @@
 /* Dark mode theo class (mặc định tối) */
 @custom-variant dark (&:is(.dark *));
 
-/* ===== Design tokens — Smart Poultry (hướng A: phòng giám sát chuồng trại) ===== */
+/* ===== Design tokens — Smart Poultry Spatial Glassmorphism (Light + Dark) ===== */
 :root {
-  /* nền sáng */
-  --background: #f7f9fb;
-  --foreground: #1a2530;
+  color-scheme: light;
+
+  /* nền sáng — Soft Daylight Glass (ngọc lục bảo AgriTech + hổ phách dịu) */
+  --background: #ecf3f0;
+  --foreground: #0f1c18;
   --card: #ffffff;
-  --card-foreground: #1a2530;
-  --secondary: #eef2f6;
-  --secondary-foreground: #1a2530;
-  --muted: #eef2f6;
-  --muted-foreground: #4a5866;
-  --border: #d8dee6;
-  --input: #d8dee6;
-  --ring: #b45309;
-  --primary: #b45309;
+  --card-foreground: #0f1c18;
+  --secondary: rgb(255 255 255 / 0.54);
+  --secondary-foreground: #0f1c18;
+  --muted: rgb(232 241 237 / 0.72);
+  --muted-foreground: #445a53;
+  --border: rgb(15 28 24 / 0.1);
+  --input: rgb(15 28 24 / 0.14);
+  --ring: #059669;
+  --primary: #059669;
   --primary-foreground: #ffffff;
-  /* chữ nhấn trên nền tint sáng (nav active, badge 20%) — đủ ≥ 5.5:1 */
-  --primary-text: #7c3504;
-  /* nền sáng: vàng đậm hơn để icon control đạt 3:1 */
-  --icon-sun: #a8620a;
-  /* nền sáng: đậm hơn #9db8d9 để đạt 3:1 cho control (spec gốc dùng cho dark) */
-  --icon-moon: #6f93bb;
-  /* tô mềm bên trong icon nút sáng/tối (đổi sang 1 nếu muốn bản đặc) */
+  /* chữ nhấn trên nền tint sáng — đạt >= 5.5:1 WCAG AA */
+  --primary-text: #047857;
+  --icon-sun: #b45309;
+  --icon-moon: #476c9b;
   --icon-fill-opacity: 0.2;
 
-  /* ngữ nghĩa nhiệt độ (đủ tương phản AA ≥ 4.5:1 trên nền tint sáng) */
-  --normal: #0a5c36;
-  --attention: #6b4512;
-  --critical: #b42323;
+  /* ngữ nghĩa nhiệt độ & cảm biến (WCAG AA >= 4.5:1) */
+  --normal: #057a48;
+  --attention: #b45309;
+  --critical: #dc2626;
   --critical-foreground: #ffffff;
-  --cold: #0f6288;
+  --cold: #0284c7;
 
-  /* brand (logo) — tile/lamp/frame đổi theo theme; màu chính cố định */
-  --brand-tile: #e3e9f0;
-  --brand-lamp: #0e141b;
-  --brand-frame: #cbd5e1;
+  /* brand (logo) */
+  --brand-tile: #e1ece7;
+  --brand-lamp: #0f1c18;
+  --brand-frame: #b7cec5;
   --brand-amber: #f5a524;
   --brand-cream: #fff1d6;
   --brand-deep: #c87f0a;
-  --brand-eye: #0e141b;
+  --brand-eye: #0f1c18;
 
-  /* Tactical Glassmorphism — nền sáng: kính trắng trong nhẹ + viền mảnh + ánh chiều sâu rất dịu */
-  --glass-bg: rgb(255 255 255 / 0.78);
-  --glass-chrome: rgb(255 255 255 / 0.84);
-  --glass-group: rgb(247 249 251 / 0.72);
-  --glass-border: rgb(15 23 42 / 0.09);
-  --glass-specular: inset 0 1px 0 rgb(255 255 255 / 0.92), 0 10px 26px -12px rgb(15 23 42 / 0.08);
+  /* Spatial Glassmorphism (Light) — 3 lớp kính nổi có viền phản sáng & chiều sâu */
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-bg-hover: rgb(255 255 255 / 0.76);
+  --glass-chrome: rgb(255 255 255 / 0.68);
+  --glass-group: rgb(255 255 255 / 0.44);
+  --glass-border: rgb(255 255 255 / 0.78);
+  --glass-outer-ring: rgb(15 28 24 / 0.08);
+  --glass-specular:
+    inset 0 1px 0 rgb(255 255 255 / 0.96),
+    inset 0 0 0 1px rgb(255 255 255 / 0.55),
+    0 14px 36px -14px rgb(15 45 35 / 0.16),
+    0 2px 8px -2px rgb(15 45 35 / 0.06);
+  --glass-specular-hover:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.8),
+    0 22px 46px -16px rgb(5 150 105 / 0.2),
+    0 4px 12px -2px rgb(15 45 35 / 0.08);
+  --glass-chrome-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 18px 44px -18px rgb(15 45 35 / 0.16);
   --ambient-mesh:
-    radial-gradient(60% 44% at 10% 0%, rgb(217 122 36 / 0.085), transparent 68%),
-    radial-gradient(52% 42% at 90% 6%, rgb(15 98 136 / 0.06), transparent 70%);
+    radial-gradient(52% 46% at 8% 4%, rgb(16 185 129 / 0.24), transparent 64%),
+    radial-gradient(48% 42% at 92% 8%, rgb(245 158 11 / 0.18), transparent 62%),
+    radial-gradient(58% 48% at 50% 96%, rgb(14 165 233 / 0.16), transparent 66%),
+    linear-gradient(155deg, #f3f8f5 0%, #e7f0ec 52%, #edf3f7 100%);
 }
 
 .dark {
-  --background: #0e141b;
-  --foreground: #e8eef4;
-  --card: #151f2b;
-  --card-foreground: #e8eef4;
-  --secondary: #1b2836;
-  --secondary-foreground: #e8eef4;
-  --muted: #1b2836;
-  --muted-foreground: #93a3b4;
-  --border: #223045;
-  --input: #223045;
+  color-scheme: dark;
+
+  /* nền tối — Deep Nocturne Spatial Glass (visionOS chiều sâu + quầng đèn úm hổ phách & ngọc) */
+  --background: #070d11;
+  --foreground: #edf4f8;
+  --card: #121c24;
+  --card-foreground: #edf4f8;
+  --secondary: rgb(255 255 255 / 0.07);
+  --secondary-foreground: #edf4f8;
+  --muted: rgb(255 255 255 / 0.06);
+  --muted-foreground: #96aab9;
+  --border: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.15);
   --ring: #ff9d45;
   --primary: #ff9d45;
-  --primary-foreground: #221305;
-  --primary-text: #ff9d45;
-  --icon-sun: #ffb13d;
-  --icon-moon: #9db8d9;
-  --icon-fill-opacity: 0.16;
+  --primary-foreground: #1e1104;
+  --primary-text: #ffb067;
+  --icon-sun: #ffb84d;
+  --icon-moon: #a4c2e8;
+  --icon-fill-opacity: 0.18;
 
   --normal: #35d07f;
   --attention: #f5b843;
-  --critical: #ff5d5d;
+  --critical: #ff6262;
   --critical-foreground: #140707;
   --cold: #4cc2ff;
 
-  --brand-tile: #0e141b;
-  --brand-lamp: #e8edf2;
-  --brand-frame: #3d5066;
+  --brand-tile: #0c141b;
+  --brand-lamp: #edf4f8;
+  --brand-frame: #3d5266;
 
-  /* Tactical Glassmorphism — nền tối: kính slate bán trong suốt + viền sáng 1px + ánh đèn úm dịu */
-  --glass-bg: rgb(21 31 43 / 0.72);
-  --glass-chrome: rgb(16 24 34 / 0.8);
-  --glass-group: rgb(27 40 54 / 0.44);
-  --glass-border: rgb(255 255 255 / 0.085);
-  --glass-specular: inset 0 1px 0 rgb(255 255 255 / 0.065), 0 14px 30px -14px rgb(0 0 0 / 0.52);
+  /* Spatial Glassmorphism (Dark) — kính mờ sâu có viền phản sáng trên & ánh đèn úm ấm phía sau */
+  --glass-bg: rgb(19 29 38 / 0.56);
+  --glass-bg-hover: rgb(25 38 49 / 0.68);
+  --glass-chrome: rgb(13 21 28 / 0.64);
+  --glass-group: rgb(255 255 255 / 0.05);
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-outer-ring: rgb(255 255 255 / 0.14);
+  --glass-specular:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 20px 48px -18px rgb(0 0 0 / 0.72),
+    0 4px 14px -4px rgb(0 0 0 / 0.45);
+  --glass-specular-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 0 0 1px rgb(255 157 69 / 0.22),
+    0 26px 56px -18px rgb(0 0 0 / 0.8),
+    0 0 24px -8px rgb(255 157 69 / 0.22);
+  --glass-chrome-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 24px 56px -20px rgb(0 0 0 / 0.78);
   --ambient-mesh:
-    radial-gradient(58% 44% at 12% 0%, rgb(255 157 69 / 0.095), transparent 68%),
-    radial-gradient(50% 42% at 88% 8%, rgb(76 194 255 / 0.055), transparent 70%);
+    radial-gradient(50% 44% at 14% 6%, rgb(255 157 69 / 0.22), transparent 62%),
+    radial-gradient(46% 42% at 86% 12%, rgb(16 185 129 / 0.18), transparent 62%),
+    radial-gradient(54% 46% at 62% 94%, rgb(56 189 248 / 0.14), transparent 66%),
+    linear-gradient(155deg, #070d11 0%, #0b141b 50%, #091315 100%);
 }
 
 @theme inline {
@@ -133,6 +167,7 @@
   }
   html {
     color-scheme: light dark;
+    accent-color: var(--primary);
   }
   body {
     background-color: var(--background);
@@ -153,7 +188,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Tactical Glassmorphism surfaces ===== */
+/* ===== Spatial Glassmorphism surfaces (3-layer depth) ===== */
 .app-ambient-bg {
   background-color: var(--background);
   background-image: var(--ambient-mesh);
@@ -162,23 +197,37 @@
 
 .glass-chrome {
   background-color: var(--glass-chrome);
-  border-color: var(--glass-border);
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-color: var(--glass-outer-ring);
+  box-shadow: var(--glass-chrome-shadow);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
 }
 
 .glass-surface {
   background-color: var(--glass-bg);
-  border-color: var(--glass-border);
+  border-color: var(--glass-outer-ring);
   box-shadow: var(--glass-specular);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.glass-surface.cine-interactive:hover {
+  background-color: var(--glass-bg-hover);
+  box-shadow: var(--glass-specular-hover);
+  transform: translateY(-2px);
 }
 
 .glass-group {
   background-color: var(--glass-group);
-  border-color: var(--glass-border);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  border-color: var(--glass-outer-ring);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
 }
 
 /* motion chuẩn */

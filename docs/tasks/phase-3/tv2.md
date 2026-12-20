@@ -31,6 +31,7 @@
 ## Chặng 2 — Ứng dụng Desktop (`apps/desktop/` — Electron) (`DEC-017`)
 
 ### `P3-TV2-03` — Khởi tạo & đóng gói `apps/desktop/` bằng Electron
+- [ ] **Bắt buộc bám chuẩn UI chung:** đọc [`.agents/skills/smart-poultry-glass-ui/SKILL.md`](../../../.agents/skills/smart-poultry-glass-ui/SKILL.md) để giữ nguyên phong cách Spatial Glassmorphism Light/Dark của `apps/web/`.
 - [ ] Tạo project Electron (`apps/desktop/`) bọc trực tiếp bản build của `apps/web/` (dùng chung toàn bộ giao diện Web UI sau khi TV1 nâng cấp).
 - [ ] Hỗ trợ cấu hình `API_BASE_URL` (mặc định `http://localhost:8080/api/v1`, có màn hình/menu đổi địa chỉ server khi demo trên máy khác).
 - [ ] Tích hợp tính năng đặc thù Desktop: biểu tượng khay hệ thống (System Tray), thông báo native (Desktop Notification) khi có cảnh báo `CRITICAL`, cửa sổ responsive tối thiểu `1200×760`, `contextIsolation: true` & `nodeIntegration: false`.

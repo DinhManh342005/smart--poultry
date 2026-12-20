@@ -277,7 +277,7 @@ export function Layout({
       {/* Sidebar (desktop) */}
       <aside
         className={cn(
-          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-3 md:my-3 md:ml-3 md:flex md:h-[calc(100vh-1.5rem)] md:rounded-2xl md:border",
           collapsed ? "w-[68px]" : "w-64",
           !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
@@ -421,7 +421,7 @@ export function Layout({
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
+        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:top-3 md:mx-6 md:mt-3 md:rounded-2xl md:border md:px-5">
           {/* brand (mobile only) */}
           <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
             <span data-brand-logo="true" className="inline-flex shrink-0">
@@ -603,7 +603,7 @@ function NotificationBell({
         <div
           role="dialog"
           aria-label="Cảnh báo cần chú ý"
-          className="glass-chrome absolute right-0 top-11 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border shadow-xl sm:w-96"
+          className="glass-chrome absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border shadow-2xl sm:w-96"
         >
           <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
             <div className="flex items-center gap-2">

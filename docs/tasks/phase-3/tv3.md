@@ -12,6 +12,7 @@
 ## Chặng 1 — Ứng dụng Android (`apps/android/` — Kotlin / Jetpack Compose) (`DEC-017`)
 
 ### `P3-TV3-01` — Khởi tạo project Android & Đăng nhập / Cấu hình Server
+- [ ] **Bắt buộc bám chuẩn UI chung:** đọc [`.agents/skills/smart-poultry-glass-ui/SKILL.md`](../../../.agents/skills/smart-poultry-glass-ui/SKILL.md) và đối chiếu `apps/web/src/index.css` + `apps/web/src/api/labels.ts` để đồng bộ bảng màu Light/Dark Spatial Glassmorphism, `GlassCard` và nhãn tiếng Việt với Web.
 - [ ] Khởi tạo project Kotlin + Gradle + Jetpack Compose trong `apps/android/` (áp dụng chung bảng màu, typography và chuẩn badge trạng thái từ Design System của TV1).
 - [ ] Màn hình **Đăng nhập** gọi `POST /api/v1/auth/login`, lưu JWT an toàn, hỗ trợ chọn địa chỉ Backend (`http://10.0.2.2:8080/api/v1` cho Emulator hoặc URL Cloudflare Tunnel/LAN cho điện thoại thật) và tự đăng xuất khi nhận `401`.
 - **DoD:** Build xanh bằng `./gradlew assembleDebug`, đăng nhập được cả `ADMIN`, `FARM_MANAGER`, `STAFF`.
