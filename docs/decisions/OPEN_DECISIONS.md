@@ -9,25 +9,25 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 | ID | Decision | Current proposal | Why it matters | Status |
 |---|---|---|---|---|
 | DEC-001 | Primary key strategy | UUID v7 (`ADR-001`) | DB/API consistency | APPROVED |
-| DEC-002 | Authentication token lifecycle | HS256 JWT: access 15 phút + refresh 7 ngày, thu hồi qua bảng `revoked_tokens` khi logout; chưa có endpoint `/auth/refresh` — implemented by TV2 (2026-12-09), see [ADR-002](ADR-002-authentication.md) | Security and client behavior | PROPOSED (owner sign-off pending) |
+| DEC-002 | Authentication token lifecycle | HS256 JWT stateless + `revoked_tokens` khi logout, auto-logout khi `401` trên Web; chưa mở `/auth/refresh` trong kỳ đồ án ([ADR-002](ADR-002-authentication.md)) | Security and client behavior | APPROVED |
 | DEC-003 | Database migration tool | Flyway SQL migrations (`ADR-003`) | Schema lifecycle | APPROVED |
 | DEC-004 | File storage | Backblaze B2 (S3-compatible) via `MediaStorage` abstraction + local fallback (`ADR-004`) | Media upload and 2-phase deployment | APPROVED |
-| DEC-005 | AI job execution | In-process worker initially; queue if needed later | Async reliability | OPEN |
-| DEC-006 | Device communication | HTTP initially vs MQTT | Simulator and future hardware | OPEN |
-| DEC-007 | Device authentication | Pre-shared per-device token trong header `X-Device-Token` (cấp qua POST /devices, so sánh constant-time); chưa hash at-rest — implemented by TV2 (2026-12-09), see [ADR-002](ADR-002-authentication.md) | Prevent spoofed telemetry | PROPOSED (owner sign-off pending) |
-| DEC-008 | Sensor sampling interval | Configure per simulator/device | Forecasting and freshness | OPEN |
-| DEC-009 | Flock-house assignment | One active flock per house is proposed | Data integrity and occupancy | OPEN |
-| DEC-010 | Flock daily records | One aggregate/day vs multiple shifts | Reporting and data model | OPEN |
+| DEC-005 | AI job execution | In-process async worker (`AiExecutorConfig`) cho kỳ đồ án; mở rộng queue ngoài khi cần scale | Async reliability | APPROVED |
+| DEC-006 | Device communication | HTTP polling (`POST /telemetry`, `GET /commands/pending`, `POST /ack`) cho kỳ đồ án | Simulator and future hardware | APPROVED |
+| DEC-007 | Device authentication | Pre-shared per-device token trong header `X-Device-Token` (constant-time compare, [ADR-002](ADR-002-authentication.md)) | Prevent spoofed telemetry | APPROVED |
+| DEC-008 | Sensor sampling interval | Cấu hình theo thiết bị/simulator (demo `10s`, chuẩn `60s` khớp `DEC-014`) | Forecasting and freshness | APPROVED |
+| DEC-009 | Flock-house assignment | Tối đa 1 đàn `ACTIVE` trên mỗi chuồng tại một thời điểm | Data integrity and occupancy | APPROVED |
+| DEC-010 | Flock daily records | 1 bản ghi tổng hợp/ngày cho mỗi đàn gà | Reporting and data model | APPROVED |
 | DEC-011 | Simulation clock | Global demo clock vs per-flock simulation date | Reproducible demo | OPEN |
-| DEC-012 | Model choice | Select after dataset/license/hardware evaluation | AI feasibility | OPEN |
+| DEC-012 | Model choice | `chicken_yolov11s` (`conf=0.30`, `DBSCAN eps=0.10, min_samples=4`) + `amazon/chronos-bolt-tiny` + statistical/RoC anomaly ensemble ([AI_EVALUATION_REPORT.md](../specifications/ai/AI_EVALUATION_REPORT.md)) | AI feasibility | APPROVED |
 | DEC-013 | CV region overlap | Center-point assignment (`ADR-013`) | Region count consistency | APPROVED |
 | DEC-014 | Forecast horizon | 10-min horizon, 1-min sampling, 60-min history (`ADR-014`) | Model input/output | APPROVED |
-| DEC-015 | Automatic safe state | Define per actuator and failure mode | Control safety | OPEN |
-| DEC-016 | Threshold source | Versioned, cited husbandry configuration; no hardcoded universal values | Animal welfare and control | OPEN |
-| DEC-017 | Android/Desktop delivery | Web first; confirm whether both are mandatory for final evaluation | Scope and workload | OPEN |
+| DEC-015 | Automatic safe state | Define per actuator and failure mode (khóa `AUTOMATIC` cho tới khi chốt bảng safe-state phần cứng ở `P2-TV3-03`) | Control safety | OPEN |
+| DEC-016 | Threshold source | Ưu tiên `threshold_config` theo chuồng từ Backend + fallback có version & nguồn trích dẫn chăn nuôi (`DEFAULT_FALLBACK_THRESHOLD_VERSION`/`SOURCE`) | Animal welfare and control | APPROVED |
+| DEC-017 | Android/Desktop delivery | Web-only MVP cho kỳ này (`apps/android`, `apps/desktop` là hướng phát triển) | Scope and workload | APPROVED |
 | DEC-018 | Alert lifecycle enums | 3 severity levels (`ADR-018`) and lifecycle enums in [Backend Spec](../specifications/backend/BACKEND_SPECIFICATION.md) | API/UI consistency | APPROVED |
-| DEC-019 | Data retention | Raw telemetry/media/AI artifact retention | Storage and performance | OPEN |
-| DEC-020 | User scope model | Role + farm/house assignment | Authorization model | OPEN |
+| DEC-019 | Data retention | Externalized retention (`90` ngày telemetry, `30` ngày media/AI artifact, dọn media `PENDING` quá hạn `60` phút) | Storage and performance | APPROVED |
+| DEC-020 | User scope model | Role + `user_house_assignments`; `STAFF` chỉ thao tác dữ liệu chuồng được gán, lệnh điều khiển & đổi mode giới hạn cho `ADMIN`/`FARM_MANAGER` | Authorization model | APPROVED |
 
 ## 3. Decision record template
 

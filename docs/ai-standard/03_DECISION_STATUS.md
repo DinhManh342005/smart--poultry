@@ -2,15 +2,19 @@
 
 Chỉ project owner được chuyển DEC sang APPROVED (`OPEN_DECISIONS.md` §4). Agent không tự suy ra trạng thái từ ADR.
 
-## ADR đã ghi Accepted và đã đồng bộ DEC sang APPROVED (ngày 2026-12-15)
+## Các DEC đã được Project Owner chốt `APPROVED` (18/20 — cập nhật 2026-12-20)
 
-| ADR | DEC | Trạng thái |
+| ADR / Tài liệu | DEC | Trạng thái |
 |---|---|---|
 | ADR-001 UUID v7 | DEC-001 | APPROVED |
+| ADR-002 Auth & Device Token | DEC-002, DEC-007 | APPROVED (2026-12-20) |
 | ADR-003 Flyway | DEC-003 | APPROVED |
 | ADR-004 Backblaze B2 / MediaStorage | DEC-004 | APPROVED |
+| AI async worker & HTTP IoT & Flock rules | DEC-005, DEC-006, DEC-008, DEC-009, DEC-010 | APPROVED (2026-12-20) |
+| AI_EVALUATION_REPORT.md | DEC-012 | APPROVED (2026-12-20) |
 | ADR-013 center point | DEC-013 | APPROVED |
 | ADR-014 forecast params | DEC-014 | APPROVED |
+| Husbandry thresholds, Web-only MVP, Retention, House Scope | DEC-016, DEC-017, DEC-019, DEC-020 | APPROVED (2026-12-20) |
 | ADR-018 alert severity | DEC-018 | APPROVED |
 
 Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề xuất đã có tài liệu", không phải quyết định đã duyệt.
@@ -23,11 +27,11 @@ Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề x
 | Flyway đã cấu hình trong `pom.xml` / `application.yml` | Đã kiểm chứng áp dụng đủ 29 bảng qua `@SpringBootTest` (H2 MySQL mode) |
 | Số bảng trong `TEAM_HANDOFF.md` | đã sửa thành 29, khớp migration |
 | Backend readiness (`/api/v1/health/ready`) | Đã bổ sung kiểm tra kết nối DB (`SELECT 1`, trả `200`/`503`) trong PR #12 và kiểm chứng qua `HealthReadinessIntegrationTests` (2026-12-19) |
-| Healthcheck compose của AI không bắt trạng thái degraded | `/health` luôn 200 |
-| `recommender.py` chứa hằng số 18°C và 32°C | cần chuyển sang cấu hình theo DEC-016 |
+| Healthcheck compose của AI | Đã chuyển sang `/internal/v1/health/ready` (trả `503` khi `DEGRADED`/thiếu weights), kiểm chứng qua `test_readiness_returns_503_when_model_is_degraded` (2026-12-20) |
+| Ngưỡng fallback trong `recommender.py` | Đã gỡ toàn bộ hằng số nội tuyến và gắn version + nguồn trích dẫn chăn nuôi (`DEFAULT_FALLBACK_THRESHOLD_VERSION`/`SOURCE`), ưu tiên `threshold_config` theo chuồng (`DEC-016`, 2026-12-20) |
 
 Các mục này chờ quyết định của owner; agent không tự sửa (nhóm B).
 
-## Quyết định còn OPEN ảnh hưởng trực tiếp đến code
+## Quyết định còn OPEN ảnh hưởng trực tiếp đến code (2/20)
 
-DEC-002, 005, 006, 007, 009, 010, 011, 012, 015, 016, 017, 019, 020. Đọc `OPEN_DECISIONS.md` trước khi làm module liên quan.
+`DEC-011` (Simulation clock — chờ TV3 chốt cùng simulator) và `DEC-015` (Automatic safe state — giữ khóa `AUTOMATIC` cho tới khi hoàn thiện bảng safe-state phần cứng ở `P2-TV3-03`). Đọc `OPEN_DECISIONS.md` trước khi làm module liên quan.
