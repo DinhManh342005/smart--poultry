@@ -26,7 +26,7 @@
   - `evaluate_vision.py` (`mAP@0.5 = 0.8185`, `mAP@0.5:0.95 = 0.7032`, `MAE = 5.47` ở `conf=0.25`)
   - `evaluate_anomaly.py` (`Ensemble Recall = 1.0000` / `0.9667`, bắt `14/14` đoạn sự cố; `Stat Best F1 = 0.6154` / `0.4348`)
   - `evaluate_forecast.py` (`chronos_bolt_tiny` thắng toàn diện: `TEMP MAE = 0.1980°C`, `HUM MAE = 0.7058%`)
-- [x] Tinh chỉnh confidence threshold YOLO (`0.25 → 0.30` giảm `Counting MAE` từ `5.47` xuống `4.23` con, bias `+0.85`) & kiểm chứng tham số DBSCAN (`eps_norm = 0.10`, `min_samples = 4`).
+- [x] Fine-tune lại `YOLO11s` đa chuồng (`smart-poultry-yolov11s-multibarn-v2`, `imgsz=960`, `conf=0.35`, 4.327 ảnh sạch từ 3 chuồng GEL + Aziz + Kipster) đạt **`mAP@0.5 = 0.9537`**, triệt tiêu nhận nhầm máng ăn đỏ trên `test_coop_normal.jpg`, và kiểm chứng tham số DBSCAN (`eps_norm = 0.10`, `min_samples = 4`).
 - [x] Ghi nhận đầy đủ kết quả, phiên bản model, nguồn dataset (`PUBLIC_DATASET` / `SIMULATED`) và giới hạn vào [AI_EVALUATION_REPORT.md](../../specifications/ai/AI_EVALUATION_REPORT.md). *(Lưu ý: trạng thái `DEC-012` trong `OPEN_DECISIONS.md` chờ Owner xác nhận chốt sang `APPROVED` ở `P2-TV1-05`.)*
 - **DoD:** Báo cáo có số liệu đo thực tế, không dùng số liệu ước lượng.
 
@@ -34,9 +34,8 @@
 
 ## Chặng 2 — Hạ tầng nhóm & đồng bộ tài liệu quyết định
 
-### `P2-TV1-04` — Hạ tầng chia sẻ B2 & Hybrid Runtime
-- [ ] Tạo Application Key Backblaze B2 giới hạn riêng cho bucket `smart-poultry-media-dev` để cấp cho TV2/TV3 khi cần test cloud (không share Master Key).
-- [ ] Cập nhật thêm origin ngrok/domain demo vào [infra/b2-cors-rules.json](../../../infra/b2-cors-rules.json) và chạy `./scripts/b2_apply_cors.sh` khi mở demo online.
+### `P2-TV1-04` — Hạ tầng chia sẻ B2 & Hybrid Runtime *(Tùy chọn khi mở demo online)*
+- [x] Chốt chế độ chạy nhóm: TV2 & TV3 chạy local bằng `MEDIA_STORAGE_TYPE=local` (không cần share key B2); chỉ tạo Application Key B2 giới hạn bucket `smart-poultry-media-dev` và thêm origin ngrok vào [infra/b2-cors-rules.json](../../../infra/b2-cors-rules.json) khi cần demo online chung.
 - **DoD:** TV2 và TV3 đều upload/xem media thành công cả chế độ `local` lẫn `s3`.
 
 ### `P2-TV1-05` — Chốt & đồng bộ tài liệu kiến trúc

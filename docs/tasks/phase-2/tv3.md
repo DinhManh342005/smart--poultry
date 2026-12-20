@@ -12,13 +12,8 @@
 ## Chặng 1 — Kết nối khép kín IoT / Wokwi / Simulator với Backend mới
 
 ### `P2-TV3-01` — Đồng bộ Firmware ESP32/Wokwi & Simulator với Backend hiện tại
-- [ ] Kiểm tra và cập nhật `iot/firmware/` và `iot/simulator/` gửi đúng payload [TELEMETRY_CONTRACT.md](../../contracts/iot/TELEMETRY_CONTRACT.md):
-  - Header `X-Device-Token` và `ngrok-skip-browser-warning: true` (khi chạy qua tunnel).
-  - Trường `messageId` duy nhất để Backend dedup đúng, `sourceType: "SIMULATED"`.
-- [ ] Hoàn thiện vòng lặp polling lệnh theo [COMMAND_CONTRACT.md](../../contracts/iot/COMMAND_CONTRACT.md):
-  - `GET /api/v1/devices/{deviceId}/commands/pending`
-  - Cập nhật trạng thái quạt/đèn úm trên Wokwi/simulator
-  - Gửi `POST /api/v1/devices/{deviceId}/commands/{commandId}/ack` trả kết quả thực tế.
+- [x] Đã kiểm chứng thực địa `iot/simulator/tv3-wokwi/sketch.ino` gửi đúng payload [TELEMETRY_CONTRACT.md](../../contracts/iot/TELEMETRY_CONTRACT.md) qua Cloudflare Tunnel (`X-Device-Token`, `messageId`, `sourceType: "SIMULATED"`) và bổ sung re-sync NTP định kỳ 90s chống trôi giờ `STALE` (`2026-12-20`).
+- [x] Đã kiểm chứng khép kín vòng lặp điều khiển quạt `GET .../commands/pending` → bật LED `GPIO26` → `POST .../ack` → Web `#/control` cập nhật `ACKNOWLEDGED` (`Đã xác nhận`), và `#/iot` hiển thị `ZONE_A`/`ZONE_B` trạng thái `GOOD` (`Tốt`).
 - **DoD:** Gửi lệnh bật/tắt quạt từ Web UI → Wokwi/Simulator nhận được lệnh và gửi ACK → Web UI chuyển trạng thái lệnh sang `ACKNOWLEDGED`.
 
 ### `P2-TV3-02` — Bộ 3 kịch bản mô phỏng môi trường 1-lệnh (`DEC-008`, `DEC-011`)

@@ -21,7 +21,7 @@ Bộ tài liệu này chuyển đặc tả tổng thể dự án thành các đ�
 | DOC-01 | [01_SRS_REQUIREMENTS.md](01_SRS_REQUIREMENTS.md) | Yêu cầu chức năng, phi chức năng, nghiệp vụ |
 | DOC-02 | [02_SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) | Kiến trúc tổng thể và ranh giới thành phần |
 | DOC-03 | [03_BACKEND_SPECIFICATION.md](specifications/backend/BACKEND_SPECIFICATION.md) | Đặc tả Backend Spring Boot |
-| DOC-04 | [04_AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md) | Đặc tả AI Service và thực nghiệm mô hình |
+| DOC-04 | [04_AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md) | Đặc tả AI Service và thực nghiệm mô hình (xem thêm [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md)) |
 | DOC-05 | [05_IOT_AND_CONTROL_SPECIFICATION.md](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) | IoT, telemetry và điều khiển tự động |
 | DOC-06 | [06_DATABASE_DESIGN.md](architecture/DATA_ARCHITECTURE.md) | Mô hình dữ liệu và quy tắc lưu trữ |
 | DOC-07 | [07_API_CONTRACT.md](contracts/api/API_CONTRACT.md) | Hợp đồng API liên thành phần |

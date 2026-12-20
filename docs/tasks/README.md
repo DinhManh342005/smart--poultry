@@ -6,11 +6,11 @@ Thư mục này quản lý kế hoạch công việc theo từng giai đoạn (P
 
 Mỗi giai đoạn nằm trong 1 thư mục riêng (`phase-2/`, `phase-3/`, ...):
 
-| Thành viên | Vai trò chính | Thư mục sở hữu chính | File nhiệm vụ Phase 2 | Tiến độ hiện tại (2026-12-19) |
+| Thành viên | Vai trò chính | Thư mục sở hữu chính | File nhiệm vụ Phase 2 | Tiến độ hiện tại (2026-12-21) |
 |---|---|---|---|---|
-| **TV1 — Mạnh** | AI Service, Hạ tầng B2/Hybrid, Project Owner | `services/ai/`, `infra/`, `docs/decisions/` | [phase-2/tv1-manh.md](phase-2/tv1-manh.md) | Đã xong toàn bộ Chặng 1 (`P2-TV1-01` → `03`) + 1 phần `P2-TV1-05` trên nhánh `feature/ai-eval-and-thresholds`; còn `P2-TV1-04` (App Key B2 / CORS demo) & chốt `OPEN_DECISIONS` |
-| **TV2 — Đạt** | Backend Core & Web Frontend | `services/backend/`, `apps/web/` | [phase-2/tv2.md](phase-2/tv2.md) | Đã merge PR #11 & PR #12 (automated lint/test/build pass); còn chờ chốt `DEC-002`/`DEC-015` & test E2E chạy stack thật |
-| **TV3 — Thiều** | IoT / ESP32 / Wokwi / Simulator & E2E QA | `iot/`, `docs/quality/` | [phase-2/tv3.md](phase-2/tv3.md) | Chưa có PR Phase 2 (`P2-TV3-01` → `04`) |
+| **TV1 — Mạnh** | AI Service, Hạ tầng B2/Hybrid, Project Owner | `services/ai/`, `infra/`, `docs/decisions/` | [phase-2/tv1-manh.md](phase-2/tv1-manh.md) | **Hoàn tất** (`P2-TV1-01` → `05`, fine-tune YOLO11s đa chuồng `mAP@0.5=0.9537`, chốt 18/20 `OPEN_DECISIONS`) |
+| **TV2 — Đạt** | Backend Core & Web Frontend | `services/backend/`, `apps/web/` | [phase-2/tv2.md](phase-2/tv2.md) | **Hoàn tất** (PR #11 & #12 đã merge, full UI test Chrome 5/5 luồng PASS + vá 3 lỗi UI & gom nhóm Zone) |
+| **TV3 — Thiều** | IoT / ESP32 / Wokwi / Simulator & E2E QA | `iot/`, `docs/quality/` | [phase-2/tv3.md](phase-2/tv3.md) | Đã thông E2E Wokwi ↔ Web (`P2-TV3-01`); còn tùy chọn `P2-TV3-02..04` (simulator local / safe-state `DEC-015` / biên bản QA) |
 
 ## 2. Bước 0 — Chốt nhanh `OPEN_DECISIONS` trước khi code Phase 2
 
@@ -38,8 +38,8 @@ Hiện đã có **18/20 quyết định đạt `APPROVED`** (Owner Mạnh chốt
 ## 4. Mốc ghép nối (Integration Milestones) Phase 2
 
 - **Mốc 1 (Cuối Chặng 1):**
-  - [x] TV1 xong ngưỡng động `recommender.py` + healthcheck AI `DEGRADED` (`503`) + báo cáo đánh giá & tinh chỉnh model (`feature/ai-eval-and-thresholds`, `20/20` pytest pass).
-  - [x] TV2 xong phân quyền `STAFF` theo chuồng + auto-logout khi `401` + sửa lỗi form `422` & lọc media `PENDING` + `/api/v1/health/ready` + job dọn media `PENDING` quá hạn (PR #11 & PR #12 đã merge, automated tests pass; cần smoke test tay trên stack thật).
-  - [ ] TV3 xong Wokwi/Simulator gửi telemetry + nhận lệnh + trả ACK khép kín với Backend.
+  - [x] TV1 xong ngưỡng động `recommender.py` + healthcheck AI `DEGRADED` (`503`) + fine-tune YOLO11s đa chuồng (`mAP@0.5 = 0.9537`) & báo cáo đánh giá (`20/20` pytest pass).
+  - [x] TV2 xong phân quyền `STAFF` theo chuồng + auto-logout khi `401` + sửa lỗi form `422` & lọc media `PENDING` + `/api/v1/health/ready` + job dọn media `PENDING` quá hạn + gom Zone `#/iot` (full Chrome UI test 5/5 PASS).
+  - [x] TV3 xong Wokwi gửi telemetry `GOOD` + nhận lệnh quạt `TURN_ON` + trả `ACK` khép kín với Backend/Web (qua Cloudflare Tunnel + NTP re-sync 90s).
 - **Mốc 2 (Cuối Chặng 2 — Nghiệm thu E2E):**
   - [ ] Chạy trọn 2 luồng E2E: (1) `IoT → Backend → Alert/AI Risk → Web → Lệnh quạt → IoT ACK`; (2) `Web Upload → B2 → Backend Complete → AI YOLO/DBSCAN → Web hiển thị kết quả`.

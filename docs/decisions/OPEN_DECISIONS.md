@@ -19,7 +19,7 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 | DEC-009 | Flock-house assignment | Tối đa 1 đàn `ACTIVE` trên mỗi chuồng tại một thời điểm | Data integrity and occupancy | APPROVED |
 | DEC-010 | Flock daily records | 1 bản ghi tổng hợp/ngày cho mỗi đàn gà | Reporting and data model | APPROVED |
 | DEC-011 | Simulation clock | Global demo clock vs per-flock simulation date | Reproducible demo | OPEN |
-| DEC-012 | Model choice | `chicken_yolov11s` (`conf=0.30`, `DBSCAN eps=0.10, min_samples=4`) + `amazon/chronos-bolt-tiny` + statistical/RoC anomaly ensemble ([AI_EVALUATION_REPORT.md](../specifications/ai/AI_EVALUATION_REPORT.md)) | AI feasibility | APPROVED |
+| DEC-012 | Model choice | `chicken_yolov11s_finetuned` (`smart-poultry-yolov11s-multibarn-v2`, `imgsz=960`, `conf=0.35`, `mAP@0.5=0.9537`; `DBSCAN eps=0.10, min_samples=4`) + `amazon/chronos-bolt-tiny` + statistical/RoC anomaly ensemble ([AI_EVALUATION_REPORT.md](../specifications/ai/AI_EVALUATION_REPORT.md)) | AI feasibility | APPROVED |
 | DEC-013 | CV region overlap | Center-point assignment (`ADR-013`) | Region count consistency | APPROVED |
 | DEC-014 | Forecast horizon | 10-min horizon, 1-min sampling, 60-min history (`ADR-014`) | Model input/output | APPROVED |
 | DEC-015 | Automatic safe state | Define per actuator and failure mode (khóa `AUTOMATIC` cho tới khi chốt bảng safe-state phần cứng ở `P2-TV3-03`) | Control safety | OPEN |
