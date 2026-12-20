@@ -22,6 +22,8 @@ static DhtSensor dht(15);
 static RelayActuator fan(26, FAILSAFE_FAN_ON);
 static uint32_t lastSendMs = 0;
 static uint32_t messageSeq = 0;
+static uint8_t consecutiveSensorFaults = 0;
+static bool safeStateActive = false;
 
 void setup() {
     Serial.begin(115200);
@@ -37,9 +39,25 @@ void loop() {
         lastSendMs = now;
         ++messageSeq;
 
+        const SensorReading tempReading = dht.readTemperature();
+        const SensorReading humReading = dht.readHumidity();
+        if (tempReading.state == SensorState::ERROR && humReading.state == SensorState::ERROR) {
+            if (consecutiveSensorFaults < 250) {
+                ++consecutiveSensorFaults;
+            }
+            if (consecutiveSensorFaults >= SENSOR_FAULT_SAFE_THRESHOLD && !safeStateActive) {
+                safeStateActive = true;
+                fan.applyFailsafe();
+                Serial.println(F("[SAFE ] Consecutive sensor fault -> fan failsafe applied"));
+            }
+            return;
+        }
+        consecutiveSensorFaults = 0;
+        safeStateActive = false;
+
         const TelemetryMetricInput items[2] = {
-            {"TEMPERATURE", dht.readTemperature()},
-            {"HUMIDITY", dht.readHumidity()},
+            {"TEMPERATURE", tempReading},
+            {"HUMIDITY", humReading},
         };
 
         char messageId[96];
