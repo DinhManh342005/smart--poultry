@@ -25,6 +25,7 @@ import type {
   SeriesSet,
 } from "../api/dashboard";
 import { formatVn, minutesSince } from "../api/dashboard";
+import { useAuth } from "../auth/AuthContext";
 import { useDashboard } from "../hooks/useDashboard";
 import { cn } from "../lib/utils";
 import { TEMP_LEVEL_LABELS, type TempLevel } from "../lib/temperature";
@@ -60,6 +61,7 @@ const STAGE_LABELS: Record<"BROODING" | "GROWING" | "FINISHING", string> = {
 };
 
 export function DashboardPage() {
+  const { isStaffOnly } = useAuth();
   const { status, model, error, source, refreshing, loadLive, loadDemo, refresh } = useDashboard();
 
   if (status === "loading") {
@@ -69,7 +71,7 @@ export function DashboardPage() {
     return <DashboardError message={error} onRetry={loadLive} onDemo={loadDemo} />;
   }
   if (status === "empty" || !model) {
-    return <DashboardEmpty onDemo={loadDemo} />;
+    return <DashboardEmpty onDemo={loadDemo} isStaffOnly={isStaffOnly} />;
   }
   return (
     <div className="cine-page space-y-4 motion-safe-fade">
@@ -1036,7 +1038,15 @@ function TempChartCard({ model }: { model: DashboardModel }) {
 }
 
 function SeriesCaption({ set }: { set: SeriesSet }) {
-  const temps = set.points.map((point) => point.temp);
+  const temps = set.points.map((point) => point.temp).filter((v) => Number.isFinite(v));
+  if (temps.length === 0) {
+    return (
+      <>
+        {set.houseCode} · chưa có dữ liệu nhiệt độ · {set.sampleCount} điểm thật từ{" "}
+        <span className="font-mono text-xs">/reports/houses/…/environment</span>
+      </>
+    );
+  }
   const min = Math.min(...temps);
   const max = Math.max(...temps);
   return (
@@ -1285,23 +1295,35 @@ function DashboardError({
   );
 }
 
-function DashboardEmpty({ onDemo }: { onDemo: () => void }) {
+function DashboardEmpty({
+  onDemo,
+  isStaffOnly,
+}: {
+  onDemo: () => void;
+  isStaffOnly: boolean;
+}) {
   return (
     <div className="mx-auto max-w-md rounded-md border border-border bg-card p-8 text-center">
       <div className="text-3xl" aria-hidden>
         🏠
       </div>
-      <h2 className="mt-3 text-base font-bold text-foreground">Chưa có dữ liệu</h2>
+      <h2 className="mt-3 text-base font-bold text-foreground">
+        {isStaffOnly ? "Chưa được phân công chuồng" : "Chưa có dữ liệu"}
+      </h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        Trại chưa có trang trại hoặc chuồng trại nào. Hãy tạo trang trại đầu tiên để bắt đầu.
+        {isStaffOnly
+          ? "Tài khoản STAFF của bạn hiện chưa được gán chuồng nào. Vui lòng liên hệ Quản trị viên hoặc Quản lý trang trại để được phân công."
+          : "Trại chưa có trang trại hoặc chuồng trại nào. Hãy tạo trang trại đầu tiên để bắt đầu."}
       </p>
       <div className="mt-4 flex justify-center gap-2">
-        <a href="#/farms">
-          <Button>
-            Đến Trang trại
-            <ChevronRight className="h-4 w-4" aria-hidden />
-          </Button>
-        </a>
+        {!isStaffOnly ? (
+          <a href="#/farms">
+            <Button>
+              Đến Trang trại
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </Button>
+          </a>
+        ) : null}
         <Button variant="outline" onClick={onDemo}>
           Xem dữ liệu mẫu
         </Button>

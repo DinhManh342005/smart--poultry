@@ -638,10 +638,26 @@ export function CameraVisionPage() {
             Chưa có hình ảnh hoặc video chuồng nào
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bấm <strong>Tải ảnh / video lên</strong> để gửi tệp media qua Backend sang FastAPI AI
-            Service nhận diện YOLO.
+            {canUpload ? (
+              <>
+                Bấm <strong>Tải ảnh / video lên</strong> để gửi tệp media qua Backend sang FastAPI
+                AI Service nhận diện YOLO.
+              </>
+            ) : (
+              "Tài khoản STAFF chưa được gán chuồng nào nên chưa thể tải tệp media lên."
+            )}
           </p>
-          <Button size="sm" className="mt-4" onClick={() => fileInputRef.current?.click()}>
+          <Button
+            size="sm"
+            className="mt-4"
+            disabled={uploading || analyzing || !canUpload}
+            title={
+              !canUpload
+                ? "Tài khoản STAFF chưa được gán chuồng nào để tải tệp media"
+                : undefined
+            }
+            onClick={() => fileInputRef.current?.click()}
+          >
             <Upload className="size-4" aria-hidden />
             Tải ảnh đầu tiên
           </Button>
