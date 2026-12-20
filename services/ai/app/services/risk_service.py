@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from app.core.config import settings
 from app.core.errors import InferenceError, ModelNotLoadedError
 from app.core.logging import get_logger
 from app.pipelines.risk.aggregator import evaluate_risk
@@ -31,7 +32,8 @@ class RiskService:
                         code="FALLBACK_THRESHOLDS_USED",
                         message=(
                             "House-specific threshold_config was not provided for one or more "
-                            "metrics; service fallback configuration was applied (DEC-016)"
+                            f"metrics; fallback version={settings.fallback_threshold_version} "
+                            f"({settings.fallback_threshold_source}) was applied"
                         ),
                     )
                 )

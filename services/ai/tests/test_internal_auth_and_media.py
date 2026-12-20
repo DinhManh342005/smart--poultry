@@ -85,7 +85,9 @@ def test_sample_frames_downloads_presigned_http_image_and_handles_expired_url() 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        valid_url = f"http://127.0.0.1:{port}/media/valid/original.png?X-Amz-Signature=supersecret123"
+        valid_url = (
+            f"http://127.0.0.1:{port}/media/valid/original.png?X-Amz-Signature=supersecret123"
+        )
         frames, duration = asyncio.run(sample_frames(valid_url))
         assert len(frames) == 1
         assert duration is None

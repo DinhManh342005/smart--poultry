@@ -278,6 +278,7 @@ static void maintainWifi() {
     } else if (nowMs - lastNtpSyncMs >= NTP_RESYNC_INTERVAL_MS) {
       // Wokwi mo phong dong ho cham hon thoi gian thuc -> resync NTP dinh ky de tranh bi danh dau STALE
       triggerNtpSync(false);
+      Serial.println("[TIME ] Dong bo lai NTP (UTC) chong troi gio mo phong.");
     }
     return;
   }

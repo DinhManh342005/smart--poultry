@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 router = APIRouter()
@@ -34,16 +35,19 @@ async def health_check() -> HealthResponse:
 
 
 @router.get("/health/ready")
-async def readiness_check() -> dict[str, object]:
-    """Readiness probe - service ready to accept inference traffic."""
+async def readiness_check() -> JSONResponse:
+    """Readiness probe - returns 200 when all models are ready, 503 when degraded."""
     from app.services.model_registry import model_registry
 
     models_status = model_registry.get_status()
-    return {
-        "ready": all(models_status.values()),
+    is_ready = all(models_status.values())
+    payload = {
+        "ready": is_ready,
+        "status": "UP" if is_ready else "DEGRADED",
         "models": models_status,
         "instantiated": model_registry.get_loaded_flags(),
     }
+    return JSONResponse(status_code=200 if is_ready else 503, content=payload)
 
 
 @router.get("/health/live")
