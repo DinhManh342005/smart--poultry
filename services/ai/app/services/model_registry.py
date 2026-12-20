@@ -80,6 +80,11 @@ class ModelRegistry:
             return settings.yolo_model_path
 
         candidates = [
+            settings.models_dir / "chicken_yolov11s_finetuned.pt",
+            Path(__file__).resolve().parents[2]
+            / "artifacts"
+            / "models"
+            / "chicken_yolov11s_finetuned.pt",
             settings.models_dir / "chicken_yolov11s.pt",
             Path(__file__).resolve().parents[2] / "artifacts" / "models" / "chicken_yolov11s.pt",
             settings.models_dir / "yolov8n.pt",
@@ -135,7 +140,10 @@ class ModelRegistry:
             model.to(device)
 
             self._models["yolo"] = model
-            if "chicken_yolov11s" in model_path.name:
+            if "finetuned" in model_path.name:
+                self._names["yolo"] = "chicken_yolov11s_finetuned"
+                self._versions["yolo"] = "smart-poultry-yolov11s-multibarn-v2"
+            elif "chicken_yolov11s" in model_path.name:
                 self._names["yolo"] = "chicken_yolov11s"
                 self._versions["yolo"] = "icekhoffi-yolov11s-best-v1"
             else:

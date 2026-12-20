@@ -75,11 +75,11 @@ class Settings(BaseSettings):
     yolo_hf_repo_type: str = "model"
     auto_download_models: bool = True
 
-    # Inference & vision tuning (conf=0.30 tuned via 100-image sweep in AI_EVALUATION_REPORT.md)
-    default_confidence_threshold: float = 0.30
+    # Inference & vision tuning (multibarn fine-tuned YOLO11s trained at imgsz=960, conf=0.35)
+    default_confidence_threshold: float = 0.35
     default_iou_threshold: float = 0.45
     max_image_size: int = 1280
-    yolo_inference_imgsz: int = 640
+    yolo_inference_imgsz: int = 960
     max_video_duration_sec: int = 300
     max_frames_per_video: int = 50
     allowed_detection_classes: list[str] = Field(

@@ -67,6 +67,22 @@ Báo cáo này ghi nhận kết quả đánh giá định lượng độc lập 
 
 > **Quyết định tinh chỉnh (`P2-TV1-03`):** cập nhật `default_confidence_threshold = 0.30` trong `services/ai/app/core/config.py` và `app/schemas/vision.py`; giữ `dbscan_eps_norm = 0.10`, `dbscan_min_samples = 4`. Ghi nhận số liệu làm cơ sở đề xuất Owner chốt `DEC-012` (`chicken_yolov11s` + `amazon/chronos-bolt-tiny`).
 
+### 2.5. Fine-tune YOLO11s Đa Chuồng (`smart-poultry-yolov11s-multibarn-v2`, `2026-12-21`)
+
+Để khắc phục hiện tượng **domain shift** của trọng số gốc `IceKhoffi/chicken-object-detection-yolov11s` (overfit 1 góc camera Kipster Farm, hay nhận nhầm máng ăn treo màu đỏ và bỏ sót gà ở chuồng khác), nhóm đã gộp và kiểm tra nhãn trực tiếp bằng mắt từ **3 nguồn chuồng gà thịt công nghiệp** (loại bỏ 2 bộ nhãn bẩn: bộ ảnh cân gà và bộ thiếu nhãn):
+- `GEL Broiler Chicken` (`2.597` ảnh `1280×1280`, CC BY 4.0)
+- `Aziz Chicken detection` (`1.430` ảnh có đường ống nước núm đỏ & máng ăn treo, CC BY 4.0)
+- `Kipster Farm` (`300` ảnh mật độ cao)
+- **Tổng bộ train sạch (`prepare_yolo_dataset.py`):** **4.327 ảnh** (`3.678` train / `649` val), **166.125 bounding box** (`0: chicken`), train 40 epochs ở `imgsz=960` trên Google Colab Tesla T4 GPU (`scripts/finetune_broiler_yolo11s.ipynb`).
+
+| Chỉ số đánh giá | Trước fine-tune (`chicken_yolov11s`, `imgsz=640`) | Sau fine-tune (`chicken_yolov11s_finetuned`, `imgsz=960`, `conf=0.35`) |
+|---|---:|---:|
+| Tập val đa chuồng (649 ảnh / 25.920 gà) | — | **`mAP@0.5 = 0.9537`**, `P = 0.919`, `R = 0.911`, `mAP@0.5:0.95 = 0.6697` |
+| Kipster 100 ảnh (`Counting MAE`) | `5.47` con | **`5.43` con** (`mAP_small` tăng `0.1098 → 0.1200`) |
+| Ảnh chuồng mới có máng ăn đỏ (`test_coop_normal.jpg`, ~28–32 gà) | `13` box (nhận nhầm **2 máng ăn đỏ**, sót >50% đàn) | **`24` box (`conf=0.35`, 0 máng ăn đỏ bị nhận nhầm)** / `28` box (`conf=0.30`) |
+
+> `ModelRegistry` đã ưu tiên nạp `chicken_yolov11s_finetuned.pt` (`smart-poultry-yolov11s-multibarn-v2`, `imgsz=960`, `conf=0.35`) và tự fallback về `chicken_yolov11s.pt` nếu máy chưa tải file fine-tune.
+
 ---
 
 ## 3. Dự báo chuỗi thời gian cảm biến (`AI-TS-02`, `AI-TS-03`)
@@ -144,7 +160,39 @@ HF_HUB_DISABLE_XET=1 uv run python scripts/evaluate_anomaly.py \
   --output artifacts/eval_results/anomaly_humidity_metrics.json
 HF_HUB_DISABLE_XET=1 uv run python scripts/evaluate_vision.py \
   --data-dir artifacts/eval_data/vision \
-  --model-path artifacts/models/chicken_yolov11s.pt \
+  --model-path artifacts/models/chicken_yolov11s_finetuned.pt \
   --max-images 100 \
-  --output artifacts/eval_results/vision_metrics.json
+  --conf-threshold 0.35 \
+  --output artifacts/eval_results/vision_finetuned_metrics.json
 ```
+
+---
+
+## 7. Giải thích các chỉ số & tham số quan trọng (Tra cứu báo cáo)
+
+### 7.1. Chỉ số đánh giá nhận diện đối tượng (Object Detection — YOLO)
+| Chỉ số | Ý nghĩa thực tế | Ghi chú kết quả đạt được |
+|---|---|---|
+| **Precision (`P`)** | Tỉ lệ dự đoán đúng trong tất cả các khung model khoanh là "gà". Càng cao càng ít nhận nhầm máng ăn/nền trống. | `0.919` (91.9%) trên tập val đa chuồng |
+| **Recall (`R`)** | Tỉ lệ cá thể gà thật được model tìm thấy. Càng cao càng ít đếm thiếu gà xa hoặc bị che khuất. | `0.911` (91.1%) trên tập val đa chuồng |
+| **IoU** | *Intersection over Union* — tỉ lệ diện tích chồng lấn giữa khung dự đoán và khung nhãn thật (`0%`–`100%`). | Ngưỡng chuẩn COCO: `0.50` (50%) |
+| **`mAP@0.5`** | Chỉ số tổng hợp chuẩn của Object Detection (kết hợp Precision & Recall) ở ngưỡng `IoU >= 0.50`. | **`0.9537`** (95.4%) trên 649 ảnh / 25.920 gà |
+| **`mAP@0.5:0.95`** | Trung bình mAP qua 10 ngưỡng IoU từ `0.50` đến `0.95` — đánh giá mức độ ôm sát thân gà của khung box. | `0.6697` (67.0%) |
+| **`mAP_small / medium / large`** | Độ chính xác phân theo kích thước gà trên ảnh (`small`: gà xa cuối chuồng; `large`: gà gần camera). | `mAP_small` tăng `0.1098 → 0.1200` sau fine-tune ở `imgsz=960` |
+
+### 7.2. Chỉ số đếm đàn & gom cụm phân bố
+- **`Counting MAE`:** Sai số tuyệt đối trung bình mỗi khung hình (lệch bao nhiêu con so với số thật, không phân biệt thừa/thiếu). Bản fine-tune đạt `5.43` con trên đàn trung bình ~118 con (~4.6%).
+- **`Counting RMSE`:** Căn bậc hai sai số bình phương trung bình — phạt nặng các khung hình đếm lệch lớn.
+- **`Counting Bias`:** Độ lệch có dấu (`+` là hay đếm thừa, `-` là hay đếm thiếu; càng gần `0` càng tốt).
+- **`DBSCAN (eps_norm = 0.10, min_samples = 4)`:** Thuật toán gom cụm phát hiện tụm đàn bất thường: `eps_norm = 0.10` là bán kính lân cận bằng 10% kích thước ảnh; `min_samples = 4` yêu cầu tối thiểu 4 con đứng sát nhau trong bán kính đó mới tính là 1 cụm tụ đàn.
+
+### 7.3. Tham số huấn luyện & suy luận (`config.py` & `finetune_broiler_yolo11s.ipynb`)
+- **`imgsz = 960`:** Kích thước ảnh đầu vào (nâng từ `640` lên `960` giúp giữ chi tiết cho gà nhỏ ở cuối chuồng).
+- **`conf = 0.35` (`default_confidence_threshold`):** Ngưỡng tin cậy tối thiểu để giữ khung box; cân bằng giữa tránh nhận nhầm máng ăn đỏ (như khi để `0.15–0.25`) và tránh bỏ sót gà xa (khi để `>= 0.50`).
+- **`iou = 0.45` (NMS):** Ngưỡng khử khung trùng lặp (*Non-Maximum Suppression*) — nếu 2 khung chồng nhau >45% sẽ giữ khung tự tin cao hơn để không đếm 1 con thành 2.
+- **`epochs = 40`, `batch = 16`, `patience = 12`:** Số vòng học toàn bộ tập train (`3.678` ảnh), số ảnh xử lý song song mỗi bước (~8.9 GB VRAM T4), và ngưỡng dừng sớm (*early stopping*) chống overfit.
+- **`mosaic`, `mixup`, `hsv`, `scale`, `fliplr`:** Các kỹ thuật tăng cường dữ liệu (ghép 4 ảnh, đổi ánh sáng/màu sắc, thu phóng, lật ngang) giúp model tổng quát hóa sang nhiều chuồng và góc camera khác nhau.
+
+### 7.4. Chỉ số chuỗi thời gian cảm biến (Forecast & Anomaly)
+- **`MAE / RMSE / MAPE` (Forecast):** Sai số dự báo nhiệt độ/độ ẩm ở chân trời 10 phút (`ADR-014`); `amazon/chronos-bolt-tiny` đạt `TEMP MAE = 0.198°C` (giảm 26.2% so với Persistence).
+- **`Precision / Recall / F1 / False Alert Rate / Detection Delay` (Anomaly):** Tổ hợp `Chronos Residual + Stat + RoC` đạt Recall `100%` theo đợt sự cố (`14/14` đoạn lỗi) với độ trễ trung vị `0.0 phút`.

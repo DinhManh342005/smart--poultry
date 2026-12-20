@@ -133,7 +133,7 @@ class AnalyzeImageRequest(BaseModel):
         default=None,
         description="Frame sampling config: {'type': 'uniform', 'interval_sec': 5}",
     )
-    confidence_threshold: float = Field(default=0.30, ge=0.0, le=1.0)
+    confidence_threshold: float = Field(default=0.35, ge=0.0, le=1.0)
     max_frames_per_video: int = Field(default=50, ge=1, le=200)
     save_annotated: bool = Field(
         default=False,
