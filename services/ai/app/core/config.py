@@ -8,18 +8,28 @@ from typing import Any
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Versioned & cited fallback thresholds (DEC-016).
+# House-specific `threshold_config` from Backend always takes priority over these defaults.
+DEFAULT_FALLBACK_THRESHOLD_VERSION = "2026.1-broiler-ref"
+DEFAULT_FALLBACK_THRESHOLD_SOURCE = (
+    "Ross 308 / Cobb500 Broiler Management Handbook (grow-out reference; "
+    "house threshold_config takes precedence per DEC-016)"
+)
+
 DEFAULT_FALLBACK_THRESHOLDS: dict[str, dict[str, float]] = {
     "TEMPERATURE": {
         "normal_max": 30.0,
         "attention_max": 33.0,
         "critical_min": 15.0,
         "critical_max": 36.0,
+        "brooding_min": 28.0,
     },
     "HUMIDITY": {
         "normal_max": 70.0,
         "attention_max": 80.0,
         "critical_min": 30.0,
         "critical_max": 90.0,
+        "early_stage_min": 40.0,
     },
     "AIR_QUALITY": {
         "normal_max": 100.0,
@@ -65,8 +75,8 @@ class Settings(BaseSettings):
     yolo_hf_repo_type: str = "model"
     auto_download_models: bool = True
 
-    # Inference & vision tuning
-    default_confidence_threshold: float = 0.25
+    # Inference & vision tuning (conf=0.30 tuned via 100-image sweep in AI_EVALUATION_REPORT.md)
+    default_confidence_threshold: float = 0.30
     default_iou_threshold: float = 0.45
     max_image_size: int = 1280
     yolo_inference_imgsz: int = 640
@@ -94,6 +104,8 @@ class Settings(BaseSettings):
 
     # Risk & configurable fallback thresholds (DEC-016: house threshold_config takes priority)
     risk_rule_version: str = "1.1.0"
+    fallback_threshold_version: str = DEFAULT_FALLBACK_THRESHOLD_VERSION
+    fallback_threshold_source: str = DEFAULT_FALLBACK_THRESHOLD_SOURCE
     fallback_thresholds: dict[str, dict[str, float]] = Field(
         default_factory=lambda: {k: dict(v) for k, v in DEFAULT_FALLBACK_THRESHOLDS.items()}
     )

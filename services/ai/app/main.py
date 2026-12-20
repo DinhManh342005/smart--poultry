@@ -56,15 +56,22 @@ app.add_middleware(
 )
 
 
+_PUBLIC_HEALTH_PATHS = {
+    "/internal/v1/health",
+    "/internal/v1/health/ready",
+    "/internal/v1/health/live",
+}
+
+
 @app.middleware("http")
 async def verify_internal_token(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    """Enforce `X-AI-Internal-Token` on `/internal/v1/*` (except `/health`) when configured."""
+    """Enforce `X-AI-Internal-Token` on `/internal/v1/*` (except health probes) when configured."""
     expected = settings.ai_internal_token.strip()
     path = request.url.path
-    if expected and path.startswith("/internal/v1/") and path != "/internal/v1/health":
+    if expected and path.startswith("/internal/v1/") and path not in _PUBLIC_HEALTH_PATHS:
         provided = request.headers.get("X-AI-Internal-Token", "").strip()
         if not provided or not hmac.compare_digest(provided, expected):
             request_id = request.headers.get("X-Request-ID", "unknown")

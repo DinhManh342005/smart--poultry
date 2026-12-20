@@ -1,6 +1,6 @@
 # Báo cáo thực nghiệm và đánh giá mô hình AI (AI Evaluation Report)
 
-**Trạng thái:** `PROPOSED` (Số liệu thực nghiệm chạy ngày `2026-12-10` cho `TASK-AI-001`, `TASK-AI-002`, `TASK-AI-004`, `TASK-AI-005`, `TASK-INT-003`)  
+**Trạng thái:** `PROPOSED` (Chạy gốc ngày `2026-12-10`, tái kiểm chứng và tinh chỉnh tham số Phase 2 ngày `2026-12-20` cho `P2-TV1-03` / `DEC-012`)  
 **Đối chiếu đặc tả:** [AI_SPECIFICATION.md](AI_SPECIFICATION.md) §5, §10, §11; Manifest quản trị: [`data/ai_models_and_datasets_manifest.json`](../../../data/ai_models_and_datasets_manifest.json)
 
 ---
@@ -43,6 +43,29 @@ Báo cáo này ghi nhận kết quả đánh giá định lượng độc lập 
 | Toàn tập kiểm thử nhanh | 100 | `117.81` | `0.8185` | `0.7808` | `0.7032` | `5.47` (~4.6% sai số) | `8.64` |
 | Nhóm đông đúc (`gt >= 100` gà/frame) | 98 | `~118.5` | — | — | — | **`4.74`** | **`6.47`** |
 | Phân rã theo kích thước box COCO | 100 | — | — | — | `Small: 0.1098` / `Medium: 0.6665` / `Large: 0.8876` | — | — |
+
+### 2.4. Tinh chỉnh ngưỡng confidence YOLO & tham số DBSCAN cụm tụ đàn (`2026-12-20`, 100 ảnh chuẩn)
+
+**Sweep `confidence_threshold` (`chicken_yolov11s`, `IoU NMS = 0.45`):**
+
+| `conf_threshold` | `Counting MAE` (con) | `Counting RMSE` (con) | `Counting Bias` (con) | Nhận xét |
+|---:|---:|---:|---:|---|
+| `0.15` | `9.5000` | `11.4114` | `+7.9400` | Đếm thừa nặng do box nhiễu |
+| `0.20` | `7.0000` | `9.6530` | `+5.1200` | Còn đếm thừa |
+| `0.25` (mặc định cũ) | `5.4700` | `8.6447` | `+3.0700` | Hơi thiên về đếm thừa |
+| **`0.30` (chọn làm mặc định mới)** | **`4.2300`** | **`8.0765`** | **`+0.8500`** | **Giảm 22.7% MAE so với `0.25`, bias gần 0 nhất** |
+| `0.35` | `4.1500` | `7.9806` | `-1.3300` | MAE thấp nhất nhưng bắt đầu bỏ sót nhẹ |
+| `0.40` | `5.0000` | `8.4923` | `-3.4000` | Đếm thiếu ở vùng gà xa/che khuất |
+
+**Sweep DBSCAN (`dbscan_eps_norm`, `dbscan_min_samples` trên tọa độ chuẩn hóa `[0, 1]`):**
+
+| `eps_norm` | `min_samples` | Số cụm trung bình / frame | Tỉ lệ gà thuộc cụm (%) | Nhận xét |
+|---:|---:|---:|---:|---|
+| `0.08` | `4` | `1.04` | `87.9%` | Tách nhỏ hơn ở vùng rìa |
+| **`0.10` (giữ nguyên mặc định)** | **`4`** | **`1.02`** | **`94.8%`** | **Cân bằng ổn định trên đàn mật độ cao (~118 con/frame)** |
+| `0.12` | `4` | `1.00` | `95.7%` | Dễ gộp toàn đàn thành 1 cụm lớn |
+
+> **Quyết định tinh chỉnh (`P2-TV1-03`):** cập nhật `default_confidence_threshold = 0.30` trong `services/ai/app/core/config.py` và `app/schemas/vision.py`; giữ `dbscan_eps_norm = 0.10`, `dbscan_min_samples = 4`. Ghi nhận số liệu làm cơ sở đề xuất Owner chốt `DEC-012` (`chicken_yolov11s` + `amazon/chronos-bolt-tiny`).
 
 ---
 
@@ -105,6 +128,7 @@ Báo cáo này ghi nhận kết quả đánh giá định lượng độc lập 
 
 ```bash
 cd services/ai
+uv sync --extra eval
 HF_HUB_DISABLE_XET=1 uv run python scripts/generate_synthetic_sensor_data.py --days 2
 HF_HUB_DISABLE_XET=1 uv run python scripts/evaluate_forecast.py \
   --data-dir artifacts/eval_data/timeseries --metric TEMPERATURE \

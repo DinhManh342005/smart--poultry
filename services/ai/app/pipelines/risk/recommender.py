@@ -128,12 +128,12 @@ def get_recommendations_for_evidence(
         if temps:
             max_temp = max(temps)
             min_temp = min(temps)
-            att_max = temp_thresholds.get("attention_max", 33.0)
-            norm_max = temp_thresholds.get("normal_max", 30.0)
-            crit_min = temp_thresholds.get("critical_min", 15.0)
-            brooding_floor = crit_min + 3.0
+            att_max = temp_thresholds.get("attention_max")
+            norm_max = temp_thresholds.get("normal_max")
+            crit_min = temp_thresholds.get("critical_min")
+            brooding_floor = temp_thresholds.get("brooding_min", crit_min)
 
-            if max_temp > att_max:
+            if att_max is not None and max_temp > att_max:
                 recommendations.append(
                     make_recommendation(
                         action_code="INCREASE_VENTILATION",
@@ -146,7 +146,7 @@ def get_recommendations_for_evidence(
                         valid_until=valid_until,
                     )
                 )
-            elif max_temp > norm_max:
+            elif norm_max is not None and max_temp > norm_max:
                 recommendations.append(
                     make_recommendation(
                         action_code="ADJUST_VENTILATION",
@@ -159,8 +159,11 @@ def get_recommendations_for_evidence(
                         valid_until=valid_until,
                     )
                 )
-            elif min_temp < crit_min or (
-                flock_age_days is not None and flock_age_days < 14 and min_temp < brooding_floor
+            elif (crit_min is not None and min_temp < crit_min) or (
+                flock_age_days is not None
+                and flock_age_days < 14
+                and brooding_floor is not None
+                and min_temp < brooding_floor
             ):
                 recommendations.append(
                     make_recommendation(
@@ -179,7 +182,11 @@ def get_recommendations_for_evidence(
         if hums:
             max_hum = max(hums)
             min_hum = min(hums)
-            if max_hum > hum_thresholds.get("attention_max", 80.0):
+            hum_att_max = hum_thresholds.get("attention_max")
+            hum_early_min = hum_thresholds.get(
+                "early_stage_min", hum_thresholds.get("critical_min")
+            )
+            if hum_att_max is not None and max_hum > hum_att_max:
                 recommendations.append(
                     make_recommendation(
                         action_code="INCREASE_VENTILATION",
@@ -190,7 +197,8 @@ def get_recommendations_for_evidence(
                     )
                 )
             elif (
-                min_hum < hum_thresholds.get("critical_min", 30.0) + 10.0
+                hum_early_min is not None
+                and min_hum < hum_early_min
                 and flock_age_days is not None
                 and flock_age_days < 14
             ):
@@ -212,7 +220,8 @@ def get_recommendations_for_evidence(
                 overrides.get(gas_metric),
             )
             vals = [e.value for e in by_metric[gas_metric] if e.value is not None]
-            if vals and max(vals) > gas_thresholds.get("attention_max", 200.0):
+            gas_att_max = gas_thresholds.get("attention_max")
+            if vals and gas_att_max is not None and max(vals) > gas_att_max:
                 recommendations.append(
                     make_recommendation(
                         action_code="INCREASE_VENTILATION",
