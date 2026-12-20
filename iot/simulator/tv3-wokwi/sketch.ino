@@ -45,6 +45,7 @@ static const char*    WIFI_PASSWORD           = "";
 static const int      WIFI_CHANNEL            = 6;
 static const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 static const uint32_t WIFI_RETRY_INTERVAL_MS  = 30000;
+static const uint32_t NTP_RESYNC_INTERVAL_MS  = 90000;  // Re-sync NTP moi 90s chong troi gio mo phong Wokwi -> STALE
 
 // --- Chu ky & Backoff (khong dung delay() chan loop) ---
 // Moi zone gui moi 15s (2 zone xen ke cach nhau 7.5s) de tranh don dap TLS tren Wokwi
@@ -131,6 +132,7 @@ static RuntimeConfig cfg;
 static ActuatorState actuator = { false, 0 };
 
 static bool     ntpStarted        = false;
+static uint32_t lastNtpSyncMs     = 0;
 static uint32_t lastZoneStepMs    = 0;
 static size_t   nextZoneIndex     = 0;
 static uint32_t lastCommandPollMs = 0;
@@ -251,10 +253,16 @@ static void startWifi() {
 
 static void maintainWifi() {
   if (WiFi.status() == WL_CONNECTED) {
-    if (!ntpStarted) {
+    uint32_t now = millis();
+    if (!ntpStarted || (now - lastNtpSyncMs >= NTP_RESYNC_INTERVAL_MS)) {
       configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-      ntpStarted = true;
-      Serial.println("[TIME ] Da yeu cau dong bo NTP (UTC)...");
+      lastNtpSyncMs = now;
+      if (!ntpStarted) {
+        ntpStarted = true;
+        Serial.println("[TIME ] Da yeu cau dong bo NTP (UTC)...");
+      } else {
+        Serial.println("[TIME ] Dong bo lai NTP (UTC) chong troi gio mo phong.");
+      }
     }
     return;
   }

@@ -183,33 +183,54 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
 
       <h3 className="text-base font-semibold text-foreground">Cảm biến mới nhất</h3>
       {shownLatest && shownLatest.sensors.length > 0 ? (
-        <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shownLatest.sensors.map((sensor) => (
-            <Card key={sensor.id} className="cine-interactive p-4">
-              <div className="text-xs font-semibold text-muted-foreground">
-                {METRIC_LABELS[sensor.metric]}
+        <div className="space-y-4">
+          {Array.from(
+            shownLatest.sensors.reduce((acc, s) => {
+              const zone = s.zoneId?.trim() || "Toàn chuồng";
+              const list = acc.get(zone) ?? [];
+              list.push(s);
+              acc.set(zone, list);
+              return acc;
+            }, new Map<string, typeof shownLatest.sensors>()),
+          )
+            .sort(([a], [b]) =>
+              a === "Toàn chuồng" ? 1 : b === "Toàn chuồng" ? -1 : a.localeCompare(b, "vi"),
+            )
+            .map(([zone, zoneSensors]) => (
+              <div key={zone} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <StatusBadge tone="secondary">Khu vực: {zone}</StatusBadge>
+                </div>
+                <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {zoneSensors.map((sensor) => (
+                    <Card key={sensor.id} className="cine-interactive p-4">
+                      <div className="text-xs font-semibold text-muted-foreground">
+                        {METRIC_LABELS[sensor.metric]}
+                      </div>
+                      <div className="mt-1 text-2xl font-bold text-foreground tabular">
+                        {formatNumber(sensor.value)}{" "}
+                        <span className="text-sm font-medium text-muted-foreground">
+                          {sensor.unit ?? METRIC_UNITS[sensor.metric]}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {sensor.deviceCode ?? "—"}
+                        </span>
+                        {sensor.qualityStatus ? (
+                          <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                            {QUALITY_LABELS[sensor.qualityStatus]}
+                          </StatusBadge>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {formatDate(sensor.measuredAt)}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
               </div>
-              <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                {formatNumber(sensor.value)}{" "}
-                <span className="text-sm font-medium text-muted-foreground">
-                  {sensor.unit ?? METRIC_UNITS[sensor.metric]}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-muted-foreground">
-                  {sensor.deviceCode ?? "—"}
-                </span>
-                {sensor.qualityStatus ? (
-                  <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
-                    {QUALITY_LABELS[sensor.qualityStatus]}
-                  </StatusBadge>
-                ) : null}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {formatDate(sensor.measuredAt)}
-              </div>
-            </Card>
-          ))}
+            ))}
         </div>
       ) : (
         <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
