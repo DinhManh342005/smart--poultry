@@ -103,6 +103,39 @@ function ThresholdBar({
   );
 }
 
+const METRIC_ORDER: Record<SensorReading["metric"], number> = {
+  TEMPERATURE: 0,
+  HUMIDITY: 1,
+  NH3: 2,
+  AIR_QUALITY: 3,
+  CO2: 4,
+  LIGHT_INTENSITY: 5,
+};
+
+function groupSensorsByZone(items: SensorReading[]): Array<{ zone: string; sensors: SensorReading[] }> {
+  const byZone = new Map<string, SensorReading[]>();
+  for (const sensor of items) {
+    const zone = sensor.zoneId?.trim() || "Toàn chuồng";
+    const list = byZone.get(zone) ?? [];
+    list.push(sensor);
+    byZone.set(zone, list);
+  }
+  return Array.from(byZone.entries())
+    .sort(([a], [b]) => {
+      if (a === "Toàn chuồng") return 1;
+      if (b === "Toàn chuồng") return -1;
+      return a.localeCompare(b, "vi");
+    })
+    .map(([zone, list]) => ({
+      zone,
+      sensors: [...list].sort(
+        (x, y) =>
+          (METRIC_ORDER[x.metric] ?? 99) - (METRIC_ORDER[y.metric] ?? 99) ||
+          (x.deviceCode ?? "").localeCompare(y.deviceCode ?? ""),
+      ),
+    }));
+}
+
 export function IotMonitoringPage() {
   const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const [houses, setHouses] = useState<House[]>(() => (isDemo ? DEMO_HOUSES : []));
@@ -169,18 +202,24 @@ export function IotMonitoringPage() {
     () => (isDemo && houseId ? buildDemoHouseDetail(houseId) : null),
     [isDemo, houseId],
   );
-  const shownSensors = demoDetail ? demoDetail.latest.sensors : sensors;
+  const shownSensors = useMemo(
+    () => (demoDetail ? demoDetail.latest.sensors : sensors),
+    [demoDetail, sensors],
+  );
+  const groupedZones = useMemo(() => groupSensorsByZone(shownSensors), [shownSensors]);
   const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
   const shownTrends = isDemo ? DEMO_ENVIRONMENT.metrics : trends;
 
   const trendFor = (metric: SensorReading["metric"]) =>
     shownTrends.find((item) => item.metric === metric);
 
-  const levels = shownSensors.map((sensor) => {
+  const classifySensor = (sensor: SensorReading): Level => {
     const value = Number(sensor.value);
     const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
     return Number.isFinite(value) ? classifyReading(value, threshold) : "unknown";
-  });
+  };
+
+  const levels = shownSensors.map(classifySensor);
   const worst: Level = levels.includes("critical")
     ? "critical"
     : levels.includes("attention")
@@ -283,58 +322,84 @@ export function IotMonitoringPage() {
               telemetry.
             </Card>
           ) : (
-            <div className="cine-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {shownSensors.map((sensor, index) => {
-                const value = Number(sensor.value);
-                const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
-                const level = levels[index] ?? "unknown";
-                const trend = trendFor(sensor.metric);
+            <div className="space-y-4">
+              {groupedZones.map((group) => {
+                const devices = Array.from(
+                  new Set(group.sensors.map((s) => s.deviceCode).filter(Boolean)),
+                );
                 return (
-                  <Card key={sensor.id} className="cine-interactive p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <Gauge className="size-3.5" aria-hidden />
-                        {METRIC_LABELS[sensor.metric]}
-                      </span>
-                      <StatusBadge tone={LEVEL_TONE[level]}>{LEVEL_LABEL[level]}</StatusBadge>
-                    </div>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                      <div
-                        className={cn(
-                          "font-mono text-3xl font-bold tabular",
-                          level === "critical"
-                            ? "text-critical"
-                            : level === "attention"
-                              ? "text-attention"
-                              : level === "normal"
-                                ? "text-normal"
-                                : "text-foreground",
-                        )}
-                      >
-                        {Number.isFinite(value) ? formatNumber(value) : "—"}
-                        <span className="ml-1 text-sm font-medium text-muted-foreground">
-                          {sensor.unit ?? METRIC_UNITS[sensor.metric]}
-                        </span>
+                  <div key={group.zone} className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1.5">
+                      <div className="flex items-center gap-2">
+                        <StatusBadge tone="secondary">Khu vực: {group.zone}</StatusBadge>
+                        {devices.length > 0 ? (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {devices.join(", ")}
+                          </span>
+                        ) : null}
                       </div>
-                      {trend ? (
-                        <Sparkline
-                          series={trend.series}
-                          label={`Xu hướng 24 giờ ${METRIC_LABELS[sensor.metric]}`}
-                        />
-                      ) : null}
+                      <span className="text-xs text-muted-foreground">
+                        {group.sensors.length} chỉ số
+                      </span>
                     </div>
-                    {Number.isFinite(value) ? (
-                      <ThresholdBar value={value} threshold={threshold} />
-                    ) : null}
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                      <span className="font-mono">{sensor.deviceCode ?? "—"}</span>
-                      {sensor.qualityStatus ? (
-                        <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
-                          {QUALITY_LABELS[sensor.qualityStatus]}
-                        </StatusBadge>
-                      ) : null}
+                    <div className="cine-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {group.sensors.map((sensor) => {
+                        const value = Number(sensor.value);
+                        const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
+                        const level = classifySensor(sensor);
+                        const trend = trendFor(sensor.metric);
+                        return (
+                          <Card key={sensor.id} className="cine-interactive p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                                <Gauge className="size-3.5" aria-hidden />
+                                {METRIC_LABELS[sensor.metric]}
+                              </span>
+                              <StatusBadge tone={LEVEL_TONE[level]}>
+                                {LEVEL_LABEL[level]}
+                              </StatusBadge>
+                            </div>
+                            <div className="mt-2 flex items-end justify-between gap-2">
+                              <div
+                                className={cn(
+                                  "font-mono text-3xl font-bold tabular",
+                                  level === "critical"
+                                    ? "text-critical"
+                                    : level === "attention"
+                                      ? "text-attention"
+                                      : level === "normal"
+                                        ? "text-normal"
+                                        : "text-foreground",
+                                )}
+                              >
+                                {Number.isFinite(value) ? formatNumber(value) : "—"}
+                                <span className="ml-1 text-sm font-medium text-muted-foreground">
+                                  {sensor.unit ?? METRIC_UNITS[sensor.metric]}
+                                </span>
+                              </div>
+                              {trend ? (
+                                <Sparkline
+                                  series={trend.series}
+                                  label={`Xu hướng 24 giờ ${METRIC_LABELS[sensor.metric]}`}
+                                />
+                              ) : null}
+                            </div>
+                            {Number.isFinite(value) ? (
+                              <ThresholdBar value={value} threshold={threshold} />
+                            ) : null}
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                              <span className="font-mono">{sensor.deviceCode ?? "—"}</span>
+                              {sensor.qualityStatus ? (
+                                <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                                  {QUALITY_LABELS[sensor.qualityStatus]}
+                                </StatusBadge>
+                              ) : null}
+                            </div>
+                          </Card>
+                        );
+                      })}
                     </div>
-                  </Card>
+                  </div>
                 );
               })}
             </div>

@@ -121,3 +121,118 @@ def test_bad_sensor_quality_triggers_connectivity_check_not_thermal_action() -> 
     codes = {r["action_code"] for r in recs}
     assert "CHECK_SENSOR_CONNECTIVITY" in codes
     assert "ADJUST_HEATING" not in codes
+
+
+def test_custom_house_thresholds_drive_ventilation_and_heating_recommendations() -> None:
+    """Custom per-house thresholds (DEC-016) control risk & recommendations without hardcode."""
+    now = datetime.now(UTC).isoformat()
+
+    # Brooding house: 32.0 Cel is within custom normal_max=33.0 -> NORMAL, no warning
+    brooding_cfg = {
+        "normal_max": 33.0,
+        "attention_max": 35.0,
+        "critical_min": 28.0,
+        "critical_max": 37.0,
+        "brooding_min": 29.0,
+    }
+    ok_resp = client.post(
+        "/internal/v1/risk/evaluate",
+        json={
+            "house_id": "house-brood",
+            "flock_age_days": 5,
+            "sensor_values": [
+                {
+                    "metric": "TEMPERATURE",
+                    "value": 32.0,
+                    "unit": "Cel",
+                    "measured_at": now,
+                    "quality": "GOOD",
+                    "threshold_config": brooding_cfg,
+                }
+            ],
+        },
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["result"]["level"] == "NORMAL"
+    assert ok_resp.json()["result"]["recommendations"] == []
+    assert ok_resp.json()["warnings"] == []
+
+    # Same brooding house at 26.5 Cel (< critical_min=28.0) -> ADJUST_HEATING
+    cold_resp = client.post(
+        "/internal/v1/risk/evaluate",
+        json={
+            "house_id": "house-brood",
+            "flock_age_days": 5,
+            "sensor_values": [
+                {
+                    "metric": "TEMPERATURE",
+                    "value": 26.5,
+                    "unit": "Cel",
+                    "measured_at": now,
+                    "quality": "GOOD",
+                    "threshold_config": brooding_cfg,
+                }
+            ],
+        },
+    )
+    assert cold_resp.status_code == 200
+    cold_codes = {r["action_code"] for r in cold_resp.json()["result"]["recommendations"]}
+    assert "ADJUST_HEATING" in cold_codes
+    assert cold_resp.json()["warnings"] == []
+
+    # Finishing house with lower thresholds: 28.5 Cel (> attention_max=27.0) -> INCREASE_VENTILATION
+    finishing_cfg = {
+        "normal_max": 24.0,
+        "attention_max": 27.0,
+        "critical_min": 16.0,
+        "critical_max": 30.0,
+    }
+    hot_resp = client.post(
+        "/internal/v1/risk/evaluate",
+        json={
+            "house_id": "house-finish",
+            "flock_age_days": 38,
+            "sensor_values": [
+                {
+                    "metric": "TEMPERATURE",
+                    "value": 28.5,
+                    "unit": "Cel",
+                    "measured_at": now,
+                    "quality": "GOOD",
+                    "threshold_config": finishing_cfg,
+                }
+            ],
+        },
+    )
+    assert hot_resp.status_code == 200
+    hot_codes = {r["action_code"] for r in hot_resp.json()["result"]["recommendations"]}
+    assert "INCREASE_VENTILATION" in hot_codes
+    assert hot_resp.json()["warnings"] == []
+
+
+def test_fallback_warning_includes_threshold_version_and_source() -> None:
+    """When house threshold_config is omitted, fallback warning cites version and source."""
+    from app.core.config import settings
+
+    now = datetime.now(UTC).isoformat()
+    resp = client.post(
+        "/internal/v1/risk/evaluate",
+        json={
+            "house_id": "house-fallback",
+            "sensor_values": [
+                {
+                    "metric": "TEMPERATURE",
+                    "value": 34.0,
+                    "unit": "Cel",
+                    "measured_at": now,
+                    "quality": "GOOD",
+                }
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    warnings = resp.json()["warnings"]
+    fallback_warnings = [w for w in warnings if w["code"] == "FALLBACK_THRESHOLDS_USED"]
+    assert len(fallback_warnings) == 1
+    assert settings.fallback_threshold_version in fallback_warnings[0]["message"]
+    assert "DEC-016" in fallback_warnings[0]["message"]

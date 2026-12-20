@@ -85,7 +85,7 @@ services:
       - ../services/ai/artifacts/annotated:/app/artifacts/annotated
       - ai_hf_cache:/root/.cache/huggingface
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import json,sys,urllib.request; r=urllib.request.urlopen('http://localhost:8001/internal/v1/health'); d=json.loads(r.read()); sys.exit(0 if r.status==200 and d.get('status')=='UP' else 1)\""]
+      test: ["CMD-SHELL", "python -c \"import json,sys,urllib.request; r=urllib.request.urlopen('http://localhost:8001/internal/v1/health/ready'); d=json.loads(r.read()); sys.exit(0 if r.status==200 and d.get('ready') is True else 1)\""]
       interval: 15s
       timeout: 5s
       retries: 10

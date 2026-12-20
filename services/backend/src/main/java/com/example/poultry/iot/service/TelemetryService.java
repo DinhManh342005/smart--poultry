@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -235,7 +236,24 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 			latestByStream.putIfAbsent(streamKey,
 					SensorReadingResponse.from(reading, codeByDeviceId.get(reading.getDeviceId())));
 		}
-		return List.copyOf(latestByStream.values());
+		List<SensorReadingResponse> sorted = new ArrayList<>(latestByStream.values());
+		sorted.sort(Comparator
+			.comparing((SensorReadingResponse r) -> r.zoneId() == null || r.zoneId().isBlank() ? "\uffff" : r.zoneId(),
+					String.CASE_INSENSITIVE_ORDER)
+			.thenComparingInt(r -> metricDisplayOrder(r.metric()))
+			.thenComparing(r -> r.deviceCode() == null ? "" : r.deviceCode(), String.CASE_INSENSITIVE_ORDER));
+		return List.copyOf(sorted);
+	}
+
+	private static int metricDisplayOrder(SensorMetric metric) {
+		return switch (metric) {
+			case TEMPERATURE -> 0;
+			case HUMIDITY -> 1;
+			case NH3 -> 2;
+			case AIR_QUALITY -> 3;
+			case CO2 -> 4;
+			case LIGHT_INTENSITY -> 5;
+		};
 	}
 
 	private Map<String, String> resolveDeviceCodes(List<SensorReadingEntity> readings) {
