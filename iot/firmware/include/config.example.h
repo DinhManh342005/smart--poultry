@@ -25,7 +25,14 @@
 #define HUMIDITY_VALID_MIN_PCT 0.0f
 #define HUMIDITY_VALID_MAX_PCT 100.0f
 
-// Safe state applied when connectivity is lost (DEC-015 is still open).
-#define FAILSAFE_FAN_ON false
+// Tunnel & NTP sync helpers
+#define NGROK_SKIP_BROWSER_WARNING_HEADER "ngrok-skip-browser-warning"
+#define NTP_RESYNC_INTERVAL_MS 60000
+
+// Watchdog & Safe state applied when connectivity or sensors fail (DEC-015).
+#define BACKEND_WATCHDOG_TIMEOUT_MS 90000
+#define SENSOR_FAULT_SAFE_THRESHOLD 3
+#define FAILSAFE_FAN_ON true
+#define FAILSAFE_FAN_SPEED_PCT 50
 #define FAILSAFE_LIGHT_ON false
 #define FAILSAFE_HEATER_ON false
