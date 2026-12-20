@@ -2,7 +2,7 @@
 
 Chỉ project owner được chuyển DEC sang APPROVED (`OPEN_DECISIONS.md` §4). Agent không tự suy ra trạng thái từ ADR.
 
-## Các DEC đã được Project Owner chốt `APPROVED` (18/20 — cập nhật 2026-12-20)
+## Các DEC đã được Project Owner chốt `APPROVED` (20/20 — cập nhật 2026-12-21)
 
 | ADR / Tài liệu | DEC | Trạng thái |
 |---|---|---|
@@ -11,10 +11,12 @@ Chỉ project owner được chuyển DEC sang APPROVED (`OPEN_DECISIONS.md` §4
 | ADR-003 Flyway | DEC-003 | APPROVED |
 | ADR-004 Backblaze B2 / MediaStorage | DEC-004 | APPROVED |
 | AI async worker & HTTP IoT & Flock rules | DEC-005, DEC-006, DEC-008, DEC-009, DEC-010 | APPROVED (2026-12-20) |
-| AI_EVALUATION_REPORT.md | DEC-012 | APPROVED (2026-12-20) |
+| Simulation Clock (Phase 3) | DEC-011 | APPROVED (2026-12-21) |
+| AI_EVALUATION_REPORT.md (Fine-tuned YOLO11s v2 + Chronos) | DEC-012 | APPROVED (2026-12-21) |
 | ADR-013 center point | DEC-013 | APPROVED |
 | ADR-014 forecast params | DEC-014 | APPROVED |
-| Husbandry thresholds, Web-only MVP, Retention, House Scope | DEC-016, DEC-017, DEC-019, DEC-020 | APPROVED (2026-12-20) |
+| Safe-State Matrix (`iot/README.md`) & Automatic Mode (Phase 3) | DEC-015 | APPROVED (2026-12-21) |
+| Husbandry thresholds, Multi-platform Web+Desktop+Android, Retention, House Scope | DEC-016, DEC-017, DEC-019, DEC-020 | APPROVED (2026-12-21) |
 | ADR-018 alert severity | DEC-018 | APPROVED |
 
 Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề xuất đã có tài liệu", không phải quyết định đã duyệt.
@@ -32,6 +34,6 @@ Mọi ADR mới chưa được owner xác nhận vẫn được coi là "đề x
 
 Các mục này chờ quyết định của owner; agent không tự sửa (nhóm B).
 
-## Quyết định còn OPEN ảnh hưởng trực tiếp đến code (2/20)
+## Quyết định còn OPEN ảnh hưởng trực tiếp đến code (0/20)
 
-`DEC-011` (Simulation clock — chờ TV3 chốt cùng simulator) và `DEC-015` (Automatic safe state — giữ khóa `AUTOMATIC` cho tới khi hoàn thiện bảng safe-state phần cứng ở `P2-TV3-03`). Đọc `OPEN_DECISIONS.md` trước khi làm module liên quan.
+Toàn bộ **20/20 quyết định (`DEC-001` → `DEC-020`)** đã được Project Owner chốt `APPROVED`. Lưu ý khi triển khai `DEC-015` (chế độ `AUTOMATIC` ở Phase 3): vẫn phải giữ đầy đủ safety checks (freshness `GOOD` only, policy active, hard bounds, audit log) theo [01_DOMAIN_SAFETY_RULES.md](01_DOMAIN_SAFETY_RULES.md).

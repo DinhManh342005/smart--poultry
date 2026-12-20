@@ -18,13 +18,13 @@ Record unresolved decisions here. Do not silently treat proposals as approved. F
 | DEC-008 | Sensor sampling interval | Cấu hình theo thiết bị/simulator (demo `10s`, chuẩn `60s` khớp `DEC-014`) | Forecasting and freshness | APPROVED |
 | DEC-009 | Flock-house assignment | Tối đa 1 đàn `ACTIVE` trên mỗi chuồng tại một thời điểm | Data integrity and occupancy | APPROVED |
 | DEC-010 | Flock daily records | 1 bản ghi tổng hợp/ngày cho mỗi đàn gà | Reporting and data model | APPROVED |
-| DEC-011 | Simulation clock | Global demo clock vs per-flock simulation date | Reproducible demo | OPEN |
+| DEC-011 | Simulation clock | Global demo simulation clock (`GET/PUT /api/v1/simulation/clock`, chế độ `REALTIME` / `SIMULATED`) để demo nhanh chu kỳ nuôi & đồng bộ simulator; mọi dữ liệu sinh ra gắn nhãn `SIMULATED` | Reproducible demo | APPROVED |
 | DEC-012 | Model choice | `chicken_yolov11s_finetuned` (`smart-poultry-yolov11s-multibarn-v2`, `imgsz=960`, `conf=0.35`, `mAP@0.5=0.9537`; `DBSCAN eps=0.10, min_samples=4`) + `amazon/chronos-bolt-tiny` + statistical/RoC anomaly ensemble ([AI_EVALUATION_REPORT.md](../specifications/ai/AI_EVALUATION_REPORT.md)) | AI feasibility | APPROVED |
 | DEC-013 | CV region overlap | Center-point assignment (`ADR-013`) | Region count consistency | APPROVED |
 | DEC-014 | Forecast horizon | 10-min horizon, 1-min sampling, 60-min history (`ADR-014`) | Model input/output | APPROVED |
-| DEC-015 | Automatic safe state | Define per actuator and failure mode (khóa `AUTOMATIC` cho tới khi chốt bảng safe-state phần cứng ở `P2-TV3-03`) | Control safety | OPEN |
+| DEC-015 | Automatic safe state | Chốt bảng Safe-State Matrix theo thiết bị tại [iot/README.md](../../iot/README.md) (`watchdog=90s`, `sensor-fault=3` chu kỳ, quạt giữ thông gió an toàn `50%`, đèn sưởi tắt khi quá nhiệt); mở chế độ `AUTOMATIC` trên Backend ở Phase 3 kèm kiểm tra policy, freshness (`GOOD` only) & hard bounds | Control safety | APPROVED |
 | DEC-016 | Threshold source | Ưu tiên `threshold_config` theo chuồng từ Backend + fallback có version & nguồn trích dẫn chăn nuôi (`DEFAULT_FALLBACK_THRESHOLD_VERSION`/`SOURCE`) | Animal welfare and control | APPROVED |
-| DEC-017 | Android/Desktop delivery | Web-only MVP cho kỳ này (`apps/android`, `apps/desktop` là hướng phát triển) | Scope and workload | APPROVED |
+| DEC-017 | Android/Desktop delivery | Đầy đủ 3 nền tảng giao diện: Web MVP (`apps/web`, đã hoàn tất Phase 2 & nâng cấp UX ở Phase 3), Desktop (`apps/desktop` — Electron bọc Web) và Android (`apps/android` — Kotlin/Compose) triển khai trong Phase 3 | Scope and workload | APPROVED |
 | DEC-018 | Alert lifecycle enums | 3 severity levels (`ADR-018`) and lifecycle enums in [Backend Spec](../specifications/backend/BACKEND_SPECIFICATION.md) | API/UI consistency | APPROVED |
 | DEC-019 | Data retention | Externalized retention (`90` ngày telemetry, `30` ngày media/AI artifact, dọn media `PENDING` quá hạn `60` phút) | Storage and performance | APPROVED |
 | DEC-020 | User scope model | Role + `user_house_assignments`; `STAFF` chỉ thao tác dữ liệu chuồng được gán, lệnh điều khiển & đổi mode giới hạn cho `ADMIN`/`FARM_MANAGER` | Authorization model | APPROVED |
