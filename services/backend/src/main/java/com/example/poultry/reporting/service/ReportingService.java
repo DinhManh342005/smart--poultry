@@ -49,6 +49,7 @@ import com.example.poultry.reporting.dto.response.FlockReportResponse;
 import com.example.poultry.reporting.dto.response.FlockReportResponse.FlockReportSummary;
 import com.example.poultry.reporting.dto.response.HouseEnvironmentReportResponse;
 import com.example.poultry.reporting.dto.response.HouseEnvironmentReportResponse.MetricSeriesSummary;
+import com.example.poultry.simulation.service.SimulationClockService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -78,9 +79,12 @@ public class ReportingService {
 
 	private final ControlService controlService;
 
+	private final SimulationClockService simulationClockService;
+
 	public ReportingService(FarmService farmService, FlockService flockService, CareService careService,
 			TelemetryService telemetryService, DeviceService deviceService, DeviceCommandService deviceCommandService,
-			AlertService alertService, AiIntegrationService aiIntegrationService, ControlService controlService) {
+			AlertService alertService, AiIntegrationService aiIntegrationService, ControlService controlService,
+			SimulationClockService simulationClockService) {
 		this.farmService = farmService;
 		this.flockService = flockService;
 		this.careService = careService;
@@ -90,6 +94,7 @@ public class ReportingService {
 		this.alertService = alertService;
 		this.aiIntegrationService = aiIntegrationService;
 		this.controlService = controlService;
+		this.simulationClockService = simulationClockService;
 	}
 
 	@Transactional(readOnly = true)
@@ -161,7 +166,7 @@ public class ReportingService {
 	public HouseEnvironmentReportResponse getHouseEnvironmentReport(String houseId, Instant from, Instant to,
 			String zoneId) {
 		HouseResponse house = this.farmService.getHouse(houseId);
-		Instant effectiveTo = to == null ? Instant.now() : to;
+		Instant effectiveTo = to == null ? this.simulationClockService.currentInstant() : to;
 		Instant effectiveFrom = from == null ? effectiveTo.minus(Duration.ofHours(24)) : from;
 		if (effectiveFrom.isAfter(effectiveTo)) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "'from' timestamp must not be after 'to'");

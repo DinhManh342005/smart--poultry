@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import com.example.poultry.care.domain.CareRecordEntity;
 import com.example.poultry.care.domain.CareScheduleEntity;
 import com.example.poultry.care.domain.CareScheduleStatus;
+import com.example.poultry.care.domain.CareSourceType;
 import com.example.poultry.care.domain.FeedRecordEntity;
 import com.example.poultry.care.domain.FeedTypeEntity;
 import com.example.poultry.care.domain.VaccinationEntity;
@@ -42,6 +43,7 @@ import com.example.poultry.flock.domain.FlockStatus;
 import com.example.poultry.flock.service.FlockCatalogService;
 import com.example.poultry.flock.service.FlockCatalogService.FlockSummary;
 import com.example.poultry.identity.service.IdentityService;
+import com.example.poultry.simulation.service.SimulationClockService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -70,11 +72,13 @@ public class CareService {
 
 	private final HouseAccessService houseAccessService;
 
+	private final SimulationClockService simulationClockService;
+
 	public CareService(FeedTypeRepository feedTypeRepository, FeedRecordRepository feedRecordRepository,
 			WaterRecordRepository waterRecordRepository, CareScheduleRepository careScheduleRepository,
 			CareRecordRepository careRecordRepository, VaccinationRepository vaccinationRepository,
 			FlockCatalogService flockCatalogService, IdentityService identityService,
-			HouseAccessService houseAccessService) {
+			HouseAccessService houseAccessService, SimulationClockService simulationClockService) {
 		this.feedTypeRepository = feedTypeRepository;
 		this.feedRecordRepository = feedRecordRepository;
 		this.waterRecordRepository = waterRecordRepository;
@@ -84,6 +88,7 @@ public class CareService {
 		this.flockCatalogService = flockCatalogService;
 		this.identityService = identityService;
 		this.houseAccessService = houseAccessService;
+		this.simulationClockService = simulationClockService;
 	}
 
 	@Transactional(readOnly = true)
@@ -122,8 +127,9 @@ public class CareService {
 		}
 
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		CareSourceType effectiveSource = resolveSourceType(request.sourceType());
 		FeedRecordEntity entity = new FeedRecordEntity(UuidV7Generator.generate(), flock.id(), feedTypeId,
-				request.recordDate(), request.amount(), request.unit(), request.sourceType(), request.notes(), actorId);
+				request.recordDate(), request.amount(), request.unit(), effectiveSource, request.notes(), actorId);
 		this.feedRecordRepository.save(entity);
 		return FeedRecordResponse.from(entity, feedTypeName);
 	}
@@ -155,8 +161,9 @@ public class CareService {
 	public WaterRecordResponse addWaterRecord(String flockId, CreateWaterRecordRequest request) {
 		FlockSummary flock = requireModifiableFlock(flockId);
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		CareSourceType effectiveSource = resolveSourceType(request.sourceType());
 		WaterRecordEntity entity = new WaterRecordEntity(UuidV7Generator.generate(), flock.id(), request.recordDate(),
-				request.amount(), request.unit(), request.sourceType(), request.notes(), actorId);
+				request.amount(), request.unit(), effectiveSource, request.notes(), actorId);
 		this.waterRecordRepository.save(entity);
 		return WaterRecordResponse.from(entity);
 	}
@@ -180,9 +187,10 @@ public class CareService {
 			assigneeId = request.assignee().trim();
 			this.identityService.requireUserExists(assigneeId);
 		}
+		CareSourceType effectiveSource = resolveSourceType(request.sourceType());
 		CareScheduleEntity entity = new CareScheduleEntity(UuidV7Generator.generate(), flock.id(),
 				request.title().trim(), request.type(), request.scheduledAt(), request.frequency(), assigneeId,
-				request.description(), request.sourceType());
+				request.description(), effectiveSource);
 		this.careScheduleRepository.save(entity);
 		log.info("Created care schedule {} ({}) for flock {}", entity.getId(), entity.getCareType(), flock.id());
 		return CareScheduleResponse.from(entity);
@@ -231,10 +239,11 @@ public class CareService {
 	public VaccinationResponse addVaccination(String flockId, CreateVaccinationRequest request) {
 		FlockSummary flock = requireModifiableFlock(flockId);
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		CareSourceType effectiveSource = resolveSourceType(request.sourceType());
 		VaccinationEntity entity = new VaccinationEntity(UuidV7Generator.generate(), flock.id(),
 				request.vaccineName().trim(), request.vaccineType(), trimOrNull(request.manufacturer()),
 				trimOrNull(request.batchNumber()), request.administeredAt(), trimOrNull(request.dosage()),
-				request.route(), actorId, request.notes(), request.sourceType());
+				request.route(), actorId, request.notes(), effectiveSource);
 		this.vaccinationRepository.save(entity);
 		log.info("Recorded vaccination {} ({}) for flock {}", entity.getId(), entity.getVaccineName(), flock.id());
 		return VaccinationResponse.from(entity);
@@ -276,6 +285,10 @@ public class CareService {
 			slug = "FEED_" + UuidV7Generator.generate().substring(0, 8).toUpperCase(Locale.ROOT);
 		}
 		return slug.length() > 50 ? slug.substring(0, 50) : slug;
+	}
+
+	private CareSourceType resolveSourceType(CareSourceType requested) {
+		return this.simulationClockService.isSimulated() ? CareSourceType.SIMULATED : requested;
 	}
 
 	private String trimOrNull(String value) {
