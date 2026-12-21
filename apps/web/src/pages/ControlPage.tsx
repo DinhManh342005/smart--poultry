@@ -6,7 +6,6 @@ import {
   Fan,
   Flame,
   Lightbulb,
-  Lock,
   Pencil,
   Plus,
   Power,
@@ -38,7 +37,7 @@ import {
   DEMO_HOUSE_NAMES,
   fetchDeviceCommands,
   fetchDevices,
-  isActuator,
+  isControllableDevice,
   sendDeviceCommand,
 } from "../api/devices";
 import {
@@ -53,6 +52,7 @@ import type {
   CommandType,
   ControlDecision,
   ControlMode,
+  ControlModeType,
   ControlPolicy,
   Device,
   DeviceCommandDetail,
@@ -223,7 +223,9 @@ export function ControlPage() {
         setLiveDevices(allDevices);
         setError(null);
 
-        const houseActuators = allDevices.filter((d) => d.houseId === houseId && isActuator(d));
+        const houseActuators = allDevices.filter(
+          (d) => d.houseId === houseId && isControllableDevice(d),
+        );
         const cmdLists = await Promise.all(
           houseActuators.slice(0, 5).map((d) => fetchDeviceCommands(d.id, 0, 5).catch(() => [])),
         );
@@ -266,7 +268,7 @@ export function ControlPage() {
   const shownRecommendations = isDemo ? (demoRecs[houseId] ?? []) : recommendations;
   const shownActuators = useMemo(() => {
     const source = isDemo ? demoDevices : liveDevices;
-    return source.filter((d) => d.houseId === houseId && isActuator(d));
+    return source.filter((d) => d.houseId === houseId && isControllableDevice(d));
   }, [isDemo, demoDevices, liveDevices, houseId]);
   const shownCommands = isDemo ? demoCommands : liveCommands;
 
@@ -275,7 +277,7 @@ export function ControlPage() {
     [shownPolicies],
   );
 
-  const handleSelectMode = async (nextMode: "MANUAL" | "AI_ASSISTED") => {
+  const handleSelectMode = async (nextMode: ControlModeType) => {
     if (!houseId || !canManage) return;
     setUpdatingMode(true);
     setError(null);
@@ -310,8 +312,7 @@ export function ControlPage() {
 
   const handleToggleEnabled = async () => {
     if (!houseId || !canManage || !shownMode) return;
-    const safeMode: "MANUAL" | "AI_ASSISTED" =
-      shownMode.mode === "AI_ASSISTED" ? "AI_ASSISTED" : "MANUAL";
+    const safeMode: ControlModeType = shownMode.mode;
     setUpdatingMode(true);
     setError(null);
     setNotice(null);
@@ -624,7 +625,7 @@ export function ControlPage() {
           <span className="inline-flex items-center gap-2">
             <ShieldAlert className="size-4 shrink-0 text-attention" aria-hidden />
             <span className="text-xs font-semibold sm:text-sm">
-              Rào chắn an toàn đang bật (DEC-015) · Chế độ Tự động khoá tạm thời
+              Rào chắn an toàn đang bật (DEC-015) · Tự động có kiểm soát Safe-State
             </span>
           </span>
           <span className="text-xs font-semibold text-attention group-open:hidden">Chi tiết</span>
@@ -633,10 +634,9 @@ export function ControlPage() {
           </span>
         </summary>
         <p className="mt-2 border-t border-attention/25 pt-2 text-xs leading-relaxed text-muted-foreground">
-          Chế độ Tự động (AUTOMATIC) bị khoá cho tới khi chính sách trạng thái an toàn khi mất kết
-          nối (safe state) được triển khai xong ở Phase 3. AI không bao giờ điều khiển trực tiếp
-          thiết bị; mọi đề xuất được duyệt đều qua kiểm tra an toàn và độ tươi dữ liệu cảm biến ở
-          backend.
+          Chế độ Tự động (AUTOMATIC) chỉ phát lệnh khi có chính sách an toàn đang áp dụng và dữ liệu
+          cảm biến tươi, hợp lệ (GOOD); tự chặn nếu cảm biến lỗi/STALE và thiết bị tự về Safe-State
+          khi mất kết nối. AI không bao giờ điều khiển trực tiếp thiết bị.
         </p>
       </details>
 
@@ -767,6 +767,11 @@ export function ControlPage() {
                     title: "AI hỗ trợ",
                     desc: "AI tạo đề xuất theo dữ liệu cảm biến; quản lý xem xét và duyệt từng lệnh.",
                   },
+                  {
+                    value: "AUTOMATIC" as const,
+                    title: "Tự động",
+                    desc: "Tự điều khiển quạt theo ngưỡng & chính sách an toàn (DEC-015); tự chặn khi cảm biến lỗi.",
+                  },
                 ] as const
               ).map((item) => {
                 const selected = shownMode?.mode === item.value;
@@ -796,26 +801,6 @@ export function ControlPage() {
                   </Card>
                 );
               })}
-
-              <Card className="flex flex-col justify-between gap-3 border-dashed p-4 opacity-80">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                      <Lock className="size-4 text-attention" aria-hidden />
-                      Tự động
-                    </span>
-                    <StatusBadge tone="attention">Khoá · DEC-015</StatusBadge>
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Bị vô hiệu hoá cho đến khi hoàn thiện và phê duyệt chính sách trạng thái an toàn
-                    (safe state) khi mất kết nối.
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" disabled aria-disabled="true">
-                  <Lock className="size-3.5" aria-hidden />
-                  Không khả dụng
-                </Button>
-              </Card>
             </div>
 
             {shownMode?.changedAt ? (
@@ -856,7 +841,8 @@ export function ControlPage() {
                   const targetC = actuator.configuration?.targetC;
                   const isFan =
                     actuator.deviceType === "ACTUATOR_FAN" ||
-                    actuator.deviceType === "ACTUATOR_VENT";
+                    actuator.deviceType === "ACTUATOR_VENT" ||
+                    actuator.deviceType === "GATEWAY";
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
                   const isOn = power === "ON";
                   const DeviceIcon = isFan ? Fan : isHeater ? Flame : Lightbulb;

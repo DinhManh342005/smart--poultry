@@ -180,13 +180,6 @@ export function updateControlMode(
   houseId: string,
   input: UpdateControlModeInput | { mode: ControlModeType; policyId?: string; enabled?: boolean },
 ): Promise<ControlMode> {
-  if (input.mode === "AUTOMATIC") {
-    return Promise.reject(
-      new Error(
-        "Chế độ Tự động (AUTOMATIC) bị khoá cho đến khi chốt chính sách safe state (DEC-015).",
-      ),
-    );
-  }
   return api.put<ControlMode>(`/houses/${houseId}/control-mode`, input);
 }
 

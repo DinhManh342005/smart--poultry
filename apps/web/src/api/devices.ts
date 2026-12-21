@@ -191,6 +191,11 @@ export function isActuator(device: Pick<Device, "deviceType">): boolean {
   return device.deviceType.startsWith("ACTUATOR_");
 }
 
+/** Thiết bị có thể nhận lệnh điều khiển quạt/đèn trực tiếp (bao gồm Gateway ESP32 tích hợp quạt GPIO). */
+export function isControllableDevice(device: Pick<Device, "deviceType">): boolean {
+  return isActuator(device) || device.deviceType === "GATEWAY";
+}
+
 export function fetchLatestHouseSensors(houseId: string): Promise<LatestHouseSensors> {
   return api.get<LatestHouseSensors>(`/houses/${houseId}/sensors/latest`);
 }
