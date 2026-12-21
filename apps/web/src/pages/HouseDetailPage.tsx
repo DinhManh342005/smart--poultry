@@ -233,18 +233,18 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
             ))}
         </div>
       ) : (
-        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="glass-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
           Chưa có dữ liệu cảm biến. Chờ thiết bị IoT gửi telemetry đầu tiên.
         </div>
       )}
 
       <h3 className="text-base font-semibold text-foreground">Ngưỡng cảnh báo</h3>
       {shownThresholds.length === 0 ? (
-        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="glass-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
           Chưa cấu hình ngưỡng. Cấu hình ngưỡng nhiệt độ/độ ẩm để hệ thống cảnh báo.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border bg-card">
+        <div className="glass-surface overflow-x-auto rounded-2xl border">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
               <tr>

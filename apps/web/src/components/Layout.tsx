@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -41,6 +42,7 @@ import { useMotionPreference } from "../lib/motion";
 import { useSidebarPreference } from "../lib/sidebar";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
+import { CommandPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { MotionToggle } from "./MotionToggle";
 import { SidebarNav } from "./SidebarNav";
@@ -182,12 +184,25 @@ export function Layout({
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const [demoAlerts, setDemoAlerts] = useState<Alert[]>(() => getDemoAlerts());
   const [liveAlerts, setLiveAlerts] = useState<Alert[]>([]);
   const [alertRefreshTick, setAlertRefreshTick] = useState(0);
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
   const showTip = useCallback((label: string, element: HTMLElement) => {
     const rect = element.getBoundingClientRect();
     setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
@@ -274,12 +289,12 @@ export function Layout({
 
   return (
     <div className="app-ambient-bg flex min-h-screen">
-      {/* Sidebar (desktop) */}
+      {/* Sidebar (desktop) — full height frosted glass matching demoUI.html */}
       <aside
         className={cn(
-          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-3 md:my-3 md:ml-3 md:flex md:h-[calc(100vh-1.5rem)] md:rounded-2xl md:border",
-          collapsed ? "w-[68px]" : "w-64",
-          !reduced && "transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+          collapsed ? "w-[72px]" : "w-64",
+          !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
       >
         <button
@@ -299,19 +314,24 @@ export function Layout({
               : undefined
           }
           onBlur={collapsed ? hideTip : undefined}
-          className="glass-chrome absolute -right-3 top-4 z-20 flex h-6 w-6 items-center justify-center rounded-full border text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="absolute -right-3 top-6 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           <ChevronLeft
             className={cn(
               "h-3.5 w-3.5",
-              !reduced && "transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              !reduced && "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
               collapsed && "rotate-180",
             )}
             aria-hidden
           />
         </button>
 
-        <div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border/70 pl-[15px] pr-3">
+        <div
+          className={cn(
+            "flex h-16 shrink-0 items-center overflow-hidden border-b border-border",
+            collapsed ? "justify-center px-2" : "px-4",
+          )}
+        >
           <span data-brand-logo="true" className="inline-flex shrink-0">
             <Logo className="h-9 w-9 shrink-0" />
           </span>
@@ -324,8 +344,10 @@ export function Layout({
               collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[172px] opacity-100",
             )}
           >
-            <div className="truncate text-sm font-bold text-foreground">Smart Poultry</div>
-            <div className="truncate text-xs text-muted-foreground">Trại gà thịt Đức Hoà</div>
+            <div className="truncate text-base font-bold tracking-tight text-foreground">
+              SmartPoultry
+            </div>
+            <div className="truncate text-[11px] text-muted-foreground">AI Monitoring · Đức Hoà</div>
           </div>
         </div>
 
@@ -338,8 +360,8 @@ export function Layout({
           onHideTip={hideTip}
         />
 
-        <div className="overflow-hidden border-t border-border/70 px-2.5 py-2.5">
-          <div className="glass-group space-y-1 overflow-hidden rounded-md border p-1">
+        <div className="overflow-hidden border-t border-border p-3">
+          <div className="space-y-1">
             {user ? (
               <a
                 href="#/settings"
@@ -358,27 +380,28 @@ export function Layout({
                 }
                 onBlur={collapsed ? hideTip : undefined}
                 className={cn(
-                  "flex items-center rounded-sm px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                  "flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                  collapsed
+                    ? "mx-auto h-10 w-10 justify-center rounded-full"
+                    : "rounded-lg px-2 py-2 text-xs",
                   settingsActive
-                    ? "bg-primary/15 text-primary-text"
-                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
+                    ? "bg-primary/10 text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                <UserCog className="h-4 w-4 shrink-0" aria-hidden />
-                <div
-                  aria-hidden={collapsed || undefined}
-                  className={cn(
-                    "min-w-0 overflow-hidden whitespace-nowrap leading-tight",
-                    !reduced &&
-                      "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                    collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[168px] flex-1 opacity-100",
-                  )}
-                >
-                  <div className="truncate font-semibold text-foreground">{user.username}</div>
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    {user.roles.map((role) => ROLE_LABELS[role]).join(", ")} · Hồ sơ
+                <span className="gradient-blue flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">
+                  {user.username.slice(0, 2).toUpperCase()}
+                </span>
+                {!collapsed ? (
+                  <div className="ml-2.5 min-w-0 flex-1 overflow-hidden whitespace-nowrap leading-tight">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {user.username}
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+                    </div>
                   </div>
-                </div>
+                ) : null}
               </a>
             ) : null}
             <button
@@ -391,19 +414,15 @@ export function Layout({
               onMouseLeave={collapsed ? hideTip : undefined}
               onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
               onBlur={collapsed ? hideTip : undefined}
-              className="flex h-9 w-full items-center rounded-sm px-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className={cn(
+                "flex items-center font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                collapsed
+                  ? "mx-auto h-9 w-9 justify-center rounded-lg"
+                  : "h-9 w-full rounded-lg px-2.5 text-xs",
+              )}
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden />
-              <span
-                className={cn(
-                  "overflow-hidden whitespace-nowrap",
-                  !reduced &&
-                    "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                  collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[120px] opacity-100",
-                )}
-              >
-                Đăng xuất
-              </span>
+              {!collapsed ? <span className="ml-2.5 truncate">Đăng xuất</span> : null}
             </button>
           </div>
         </div>
@@ -421,13 +440,13 @@ export function Layout({
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:top-3 md:mx-6 md:mt-3 md:rounded-2xl md:border md:px-5">
+        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
           {/* brand (mobile only) */}
           <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
             <span data-brand-logo="true" className="inline-flex shrink-0">
               <Logo className="h-8 w-8" />
             </span>
-            <span className="text-sm font-bold">Smart Poultry</span>
+            <span className="text-sm font-bold">SmartPoultry</span>
           </span>
 
           <nav
@@ -446,11 +465,13 @@ export function Layout({
             <span className="truncate font-semibold text-foreground">{crumb.title}</span>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="ml-auto flex items-center gap-2">
             <span
               className={cn(
-                "hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline-flex",
-                isDemo ? "bg-attention/15 text-attention" : "bg-normal/15 text-normal",
+                "hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex",
+                isDemo
+                  ? "bg-attention/15 text-attention"
+                  : "bg-normal/15 text-normal",
               )}
             >
               <span
@@ -460,13 +481,24 @@ export function Layout({
               {isDemo ? "Chế độ Demo" : "Đang trực tiếp"}
             </span>
 
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Tìm kiếm nhanh (Ctrl+K)"
+              title="Tìm kiếm nhanh (Ctrl+K)"
+              className="hidden sm:inline-flex"
+            >
+              <Search className="h-4 w-4" aria-hidden />
+            </Button>
+
             <NotificationBell
               route={route}
               alerts={activeAlerts}
               onAcknowledge={handleQuickAcknowledge}
             />
 
-            <div className="hidden items-center gap-1.5 md:flex">
+            <div className="hidden items-center gap-1 md:flex">
               <MotionToggle variant="header" />
               <ThemeButton theme={theme} onClick={toggle} />
             </div>
@@ -495,7 +527,7 @@ export function Layout({
             ref={mobileIndicatorRef}
             aria-hidden
             style={{ opacity: 0 }}
-            className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-primary/15"
+            className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-primary/15"
           />
           {navGroups
             .flatMap((group) => group.items)
@@ -509,11 +541,11 @@ export function Layout({
                   href={`#${item.path}`}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150",
+                    "relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
                     active ? "text-primary-text" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className="h-4 w-4" aria-hidden />
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
                   {item.label}
                   {item.badge ? (
                     <span className="rounded-full bg-critical/15 px-1.5 py-0.5 text-[11px] font-bold text-critical tabular">
@@ -525,9 +557,12 @@ export function Layout({
             })}
         </nav>
 
-        <main className="app-shell-main flex-1 p-4 md:p-6">{children}</main>
+        <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">
+          {children}
+        </main>
       </div>
 
+      <CommandPalette open={paletteOpen} onClose={closePalette} />
       <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
     </div>
   );

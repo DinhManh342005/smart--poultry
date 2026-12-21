@@ -3,17 +3,17 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular",
+  "inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-0.5 text-xs font-medium tabular",
   {
     variants: {
       variant: {
-        default: "bg-primary/15 text-primary-text",
-        normal: "bg-normal/15 text-normal",
-        attention: "bg-attention/15 text-attention",
-        critical: "bg-critical/15 text-critical",
-        cold: "bg-cold/15 text-cold",
-        secondary: "bg-secondary text-muted-foreground",
-        outline: "border border-border text-muted-foreground",
+        default: "bg-primary/14 border-primary/25 text-primary-text",
+        normal: "bg-normal/14 border-normal/25 text-normal",
+        attention: "bg-attention/14 border-attention/25 text-attention",
+        critical: "bg-critical/14 border-critical/25 text-critical",
+        cold: "bg-cold/14 border-cold/25 text-cold",
+        secondary: "bg-secondary/80 border-border/60 text-muted-foreground",
+        outline: "border-border/80 bg-card/40 text-muted-foreground",
       },
     },
     defaultVariants: { variant: "secondary" },

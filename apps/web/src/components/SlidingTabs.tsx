@@ -31,7 +31,7 @@ export function SlidingTabs<T extends string>({
   className?: string;
 }) {
   const [containerRef, indicatorRef] = useSlidingIndicator<HTMLDivElement>(value);
-  const radius = shape === "pill" ? "rounded-full" : "rounded-md";
+  const radius = shape === "pill" ? "rounded-full" : "rounded-xl";
   const padding = size === "sm" ? "px-2.5 py-1" : "px-3 py-1.5";
 
   return (
@@ -41,7 +41,7 @@ export function SlidingTabs<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "relative flex flex-wrap items-center gap-1.5",
-        framed && cn("gap-1 border border-border bg-secondary/30 p-0.5", radius),
+        framed && cn("gap-1 border border-border/80 bg-secondary/45 p-0.5 backdrop-blur-md", radius),
         className,
       )}
     >

@@ -3,6 +3,9 @@ import {
   ArrowRight,
   Check,
   Cpu,
+  Fan,
+  Flame,
+  Lightbulb,
   Lock,
   Pencil,
   Plus,
@@ -58,6 +61,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { commandStatusTone, controlModeTone, deviceStatusTone } from "../components/badges";
+import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -66,7 +70,7 @@ import { formatDate, formatRelative } from "../lib/format";
 import { cn } from "../lib/utils";
 
 const selectClass =
-  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 const REC_STATUS_LABELS: Record<RecommendationStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
@@ -598,7 +602,7 @@ export function ControlPage() {
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="#/reports"
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary-text transition-colors hover:bg-secondary"
+            className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-card/60 px-3 py-1.5 text-xs font-semibold text-primary-text backdrop-blur-md transition-colors hover:bg-secondary/75"
           >
             Lịch sử điều khiển
             <ArrowRight className="size-3.5" aria-hidden />
@@ -615,20 +619,26 @@ export function ControlPage() {
         </div>
       </div>
 
-      <div
-        role="note"
-        className="cine-sheen flex items-start gap-3 rounded-md border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
-      >
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
-        <div className="space-y-0.5">
-          <p className="font-semibold">Rào chắn an toàn đang bật (DEC-015)</p>
-          <p className="text-xs text-muted-foreground">
-            Chế độ Tự động (AUTOMATIC) bị khoá cho tới khi chính sách trạng thái an toàn khi mất kết
-            nối (safe state) được phê duyệt. AI không bao giờ điều khiển trực tiếp thiết bị; mọi đề
-            xuất được duyệt đều qua kiểm tra an toàn và độ tươi dữ liệu cảm biến ở backend.
-          </p>
-        </div>
-      </div>
+      <details className="glass-surface group rounded-2xl border border-attention/35 bg-attention/10 px-4 py-2.5 text-sm text-foreground">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
+          <span className="inline-flex items-center gap-2">
+            <ShieldAlert className="size-4 shrink-0 text-attention" aria-hidden />
+            <span className="text-xs font-semibold sm:text-sm">
+              Rào chắn an toàn đang bật (DEC-015) · Chế độ Tự động khoá tạm thời
+            </span>
+          </span>
+          <span className="text-xs font-semibold text-attention group-open:hidden">Chi tiết</span>
+          <span className="hidden text-xs font-semibold text-muted-foreground group-open:inline">
+            Thu gọn
+          </span>
+        </summary>
+        <p className="mt-2 border-t border-attention/25 pt-2 text-xs leading-relaxed text-muted-foreground">
+          Chế độ Tự động (AUTOMATIC) bị khoá cho tới khi chính sách trạng thái an toàn khi mất kết
+          nối (safe state) được triển khai xong ở Phase 3. AI không bao giờ điều khiển trực tiếp
+          thiết bị; mọi đề xuất được duyệt đều qua kiểm tra an toàn và độ tươi dữ liệu cảm biến ở
+          backend.
+        </p>
+      </details>
 
       {isStaffOnly ? (
         <div
@@ -660,34 +670,54 @@ export function ControlPage() {
         </div>
       ) : null}
 
-      <Card className="flex flex-wrap items-end justify-between gap-3 p-3">
-        <label className="text-xs font-semibold text-muted-foreground">
-          <span className="mb-1 block">Chọn chuồng vận hành</span>
-          <select
-            className={selectClass}
-            value={houseId}
-            onChange={(event) => {
-              setHouseId(event.target.value);
-              setNotice(null);
-            }}
-          >
-            {houseOptions.length === 0 ? <option value="">Chưa có chuồng</option> : null}
-            {houseOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Chuồng vận hành
+          </span>
+          {houseOptions.length > 0 && houseOptions.length <= 6 ? (
+            <SlidingTabs
+              role="group"
+              ariaLabel="Chọn chuồng vận hành"
+              size="sm"
+              value={houseId}
+              onChange={(next) => {
+                setHouseId(next);
+                setNotice(null);
+              }}
+              items={houseOptions.map((option) => ({
+                value: option.id,
+                label: option.name.split("—")[0]?.trim() || option.name,
+              }))}
+            />
+          ) : (
+            <select
+              aria-label="Chọn chuồng vận hành"
+              className={selectClass}
+              value={houseId}
+              onChange={(event) => {
+                setHouseId(event.target.value);
+                setNotice(null);
+              }}
+            >
+              {houseOptions.length === 0 ? <option value="">Chưa có chuồng</option> : null}
+              {houseOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
 
         {shownMode ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Hiện tại:</span>
+            <span>Trạng thái chuồng:</span>
             <StatusBadge tone={controlModeTone(shownMode.mode)}>
               {COMMAND_SOURCE_LABELS[shownMode.mode]}
             </StatusBadge>
             <StatusBadge tone={shownMode.enabled ? "normal" : "critical"}>
-              {shownMode.enabled ? "Đang cho phép thực thi" : "Đang tạm dừng"}
+              {shownMode.enabled ? "Cho phép thực thi" : "Tạm dừng"}
             </StatusBadge>
           </div>
         ) : null}
@@ -828,55 +858,83 @@ export function ControlPage() {
                     actuator.deviceType === "ACTUATOR_FAN" ||
                     actuator.deviceType === "ACTUATOR_VENT";
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
+                  const isOn = power === "ON";
+                  const DeviceIcon = isFan ? Fan : isHeater ? Flame : Lightbulb;
 
                   return (
                     <Card
                       key={actuator.id}
-                      className="cine-interactive flex flex-col justify-between gap-3 p-4"
+                      className={cn(
+                        "cine-interactive flex flex-col justify-between gap-4 p-5",
+                        isOn && "border-primary/45",
+                      )}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-sm font-bold text-foreground">
-                            {actuator.deviceCode}
-                          </span>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={cn(
+                                "glass-medallion h-11 w-11 shrink-0",
+                                isOn
+                                  ? isHeater
+                                    ? "border-attention/50 text-attention"
+                                    : "border-primary/50 text-primary-text"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              <DeviceIcon
+                                className={cn(
+                                  "size-5",
+                                  isFan && isOn && "motion-safe:animate-[spin_3s_linear_infinite]",
+                                )}
+                                aria-hidden
+                              />
+                            </span>
+                            <div>
+                              <span className="font-mono text-sm font-bold text-foreground">
+                                {actuator.deviceCode}
+                              </span>
+                              <p className="text-xs text-muted-foreground">
+                                {DEVICE_TYPE_LABELS[actuator.deviceType]} · {actuator.protocol}
+                              </p>
+                            </div>
+                          </div>
                           <StatusBadge tone={deviceStatusTone(actuator.status)}>
                             {DEVICE_STATUS_LABELS[actuator.status]}
                           </StatusBadge>
                         </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {DEVICE_TYPE_LABELS[actuator.deviceType]} · {actuator.protocol}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+
+                        <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                           {typeof power === "string" ? (
-                            <StatusBadge tone={power === "ON" ? "normal" : "secondary"}>
-                              Nguồn: {power}
+                            <StatusBadge tone={isOn ? "normal" : "secondary"}>
+                              {isOn ? "Đang bật (ON)" : "Đang tắt (OFF)"}
                             </StatusBadge>
                           ) : null}
                           {typeof speed === "number" ? (
-                            <StatusBadge tone="default">Tốc độ: {speed}%</StatusBadge>
+                            <StatusBadge tone="default">Tốc độ {speed}%</StatusBadge>
                           ) : null}
                           {typeof targetC === "number" ? (
-                            <StatusBadge tone="attention">Mục tiêu: {targetC}°C</StatusBadge>
+                            <StatusBadge tone="attention">Mục tiêu {targetC}°C</StatusBadge>
                           ) : null}
                         </div>
                       </div>
 
-                      <div className="space-y-2 border-t border-border/60 pt-3">
+                      <div className="space-y-2.5 border-t border-border/50 pt-3.5">
                         <div className="flex gap-2">
                           <Button
                             size="sm"
-                            className="flex-1"
+                            className="flex-1 rounded-full"
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_ON", { power: "ON" })
                             }
                           >
-                            Bật
+                            Bật thiết bị
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1"
+                            className="flex-1 rounded-full"
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_OFF", { power: "OFF" })
@@ -886,45 +944,59 @@ export function ControlPage() {
                           </Button>
                         </div>
                         {isFan ? (
-                          <div className="flex items-center justify-between gap-1.5 text-xs">
-                            <span className="text-muted-foreground">Tốc độ:</span>
-                            {[40, 70, 100].map((pct) => (
-                              <button
-                                key={pct}
-                                type="button"
-                                disabled={!canManage || busy}
-                                onClick={() =>
-                                  void handleDispatchCommand(actuator, "SET_SPEED", {
-                                    power: "ON",
-                                    speedPercent: pct,
-                                  })
-                                }
-                                className="rounded-md border border-border bg-secondary/60 px-2 py-1 font-mono text-xs font-semibold text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
-                              >
-                                {pct}%
-                              </button>
-                            ))}
+                          <div className="glass-subtile flex items-center justify-between gap-1 rounded-full p-1 text-xs">
+                            <span className="pl-2.5 text-muted-foreground">Công suất:</span>
+                            <div className="flex items-center gap-1">
+                              {[40, 70, 100].map((pct) => (
+                                <button
+                                  key={pct}
+                                  type="button"
+                                  disabled={!canManage || busy}
+                                  onClick={() =>
+                                    void handleDispatchCommand(actuator, "SET_SPEED", {
+                                      power: "ON",
+                                      speedPercent: pct,
+                                    })
+                                  }
+                                  className={cn(
+                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    speed === pct && isOn
+                                      ? "bg-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-secondary/80",
+                                  )}
+                                >
+                                  {pct}%
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         ) : null}
                         {isHeater ? (
-                          <div className="flex items-center justify-between gap-1.5 text-xs">
-                            <span className="text-muted-foreground">Đặt nhiệt:</span>
-                            {[28, 30, 32].map((deg) => (
-                              <button
-                                key={deg}
-                                type="button"
-                                disabled={!canManage || busy}
-                                onClick={() =>
-                                  void handleDispatchCommand(actuator, "SET_TARGET", {
-                                    power: "ON",
-                                    targetC: deg,
-                                  })
-                                }
-                                className="rounded-md border border-border bg-secondary/60 px-2 py-1 font-mono text-xs font-semibold text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
-                              >
-                                {deg}°C
-                              </button>
-                            ))}
+                          <div className="glass-subtile flex items-center justify-between gap-1 rounded-full p-1 text-xs">
+                            <span className="pl-2.5 text-muted-foreground">Nhiệt sưởi:</span>
+                            <div className="flex items-center gap-1">
+                              {[28, 30, 32].map((deg) => (
+                                <button
+                                  key={deg}
+                                  type="button"
+                                  disabled={!canManage || busy}
+                                  onClick={() =>
+                                    void handleDispatchCommand(actuator, "SET_TARGET", {
+                                      power: "ON",
+                                      targetC: deg,
+                                    })
+                                  }
+                                  className={cn(
+                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    targetC === deg && isOn
+                                      ? "bg-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-secondary/80",
+                                  )}
+                                >
+                                  {deg}°C
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         ) : null}
                       </div>

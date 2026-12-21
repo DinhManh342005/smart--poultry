@@ -22,7 +22,7 @@ Phong cách thống nhất toàn hệ thống: **Spatial Glassmorphism (visionOS
   3. **KHÔNG tự sáng tạo theme mới, bảng màu mới hay thuật ngữ mới** làm lệch với giao diện Web.
 - **Checklist đồng bộ 5 điểm bắt buộc kiểm tra trước khi hoàn thành màn hình:**
   - [ ] Hỗ trợ song song cả **Light Daylight Glass** và **Dark Nocturne Glass** (đúng mã màu ở §1).
-  - [ ] Có đủ **3 lớp chiều sâu** (nền ambient có quầng sáng mềm → thanh điều hướng kính mờ → thẻ bo góc `16px–18px` có viền phản sáng trên/trái).
+  - [ ] Có đủ **3 lớp chiều sâu visionOS** (nền ambient có quầng sáng chuyển động mềm → thanh Dock/Topbar kính nổi capsule → thẻ Bento bo góc `22px–26px` có viền phản sáng định hướng trên/trái, thẻ `.glass-spotlight` và nút tròn `.glass-medallion`).
   - [ ] Khớp 1-1 màu sắc & nhãn trạng thái (`Bình thường` / `Cảnh báo` / `Nguy hiểm` / `Trễ` / `Trực tuyến` / `Ngoại tuyến`).
   - [ ] Khớp cấu trúc thông tin với Web: Dashboard KPI + biểu đồ, Giám sát IoT gom theo **Khu vực (`ZONE_A`, `ZONE_B`)**, Điều khiển 3 chế độ (`Thủ công` / `AI hỗ trợ` / `Tự động`), Camera AI Vision, và ẩn/khóa thao tác vượt quyền cho `STAFF`.
   - [ ] Số đo dùng font monospace / `tabular-nums` để không bị nhảy cột khi cập nhật realtime.
@@ -54,10 +54,10 @@ Không bao giờ đặt thẻ phẳng đơn điệu trên nền một màu. Mọ
 2. **Layer 1 — Floating Chrome / Sidebar / Shell (`.glass-chrome`):**
    - Light: `rgb(255 255 255 / 0.68)`, `backdrop-filter: blur(24px) saturate(175%)`, viền phản sáng `1px solid rgb(255 255 255 / 0.82)`, đổ bóng mềm nhiều tầng + `inset 0 1px 0 rgb(255 255 255 / 0.9)`.
    - Dark: `rgb(14 23 30 / 0.62)`, `backdrop-filter: blur(26px) saturate(180%)`, viền phản sáng trên/trái `1px solid rgb(255 255 255 / 0.14)`, đổ bóng sâu `0 20px 50px -16px rgb(0 0 0 / 0.65)` + `inset 0 1px 0 rgb(255 255 255 / 0.16)`.
-3. **Layer 2 — Elevated Glass Cards & Pills (`.glass-surface`, `Card`):**
-   - Bo góc lớn hiện đại: **`16px` (`rounded-2xl`)** cho card, **`999px` (`rounded-full`)** cho pill/badge/toggle.
-   - Light: `rgb(255 255 255 / 0.62)`, `blur(20px) saturate(165%)`, viền `rgb(255 255 255 / 0.78)` + outer border `rgb(15 23 42 / 0.08)`, hover nâng nhẹ `-2px` kèm viền sáng hơn.
-   - Dark: `rgb(22 33 44 / 0.56)`, `blur(22px) saturate(170%)`, viền `rgb(255 255 255 / 0.13)`, `inset 0 1px 0 rgb(255 255 255 / 0.14)`, hover sáng viền `rgb(255 255 255 / 0.24)`.
+3. **Layer 2 — Elevated Spatial Bento Cards, Spotlights & Medallions (`.glass-surface`, `.glass-spotlight`, `.glass-subtile`, `.glass-medallion`):**
+   - Bo góc lớn chuẩn visionOS Spatial Bento: **`22px–26px` (`rounded-2xl` = `1.625rem`)** cho card chính, **`18px–20px` (`.glass-subtile`)** cho ô con bên trong, **`999px` (`rounded-full`)** cho thanh Topbar, pill lọc chuồng, nút tròn `.glass-medallion` và nút hành động.
+   - Viền phản sáng định hướng (`border-top-color` sáng hơn cạnh bên/dưới) + `backdrop-filter: blur(26px–30px) saturate(190%–200%)` để ánh sáng từ 2 quầng orb nền khúc xạ sống động qua kính.
+   - **UX chuẩn thao tác 1 chạm:** Luôn dùng **Pill chọn chuồng 1 chạm** thay cho dropdown rườm rà khi `<= 6` chuồng; đặt nút chuyển nhanh `Cảm biến ↔ Điều khiển ↔ Camera AI ↔ Cảnh báo` ngay trên thanh điều hướng ngữ cảnh và hỗ trợ tìm nhanh `Ctrl+K`.
 
 ---
 

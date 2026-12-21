@@ -82,7 +82,7 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
             if (!isDemo) setLoading(true);
             setFilterFarmId(event.target.value);
           }}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:border-ring"
+          className="h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus:border-ring"
         >
           <option value="">Tất cả trang trại</option>
           {farms.map((farm) => (
@@ -108,11 +108,11 @@ export function HousesPage({ farmId }: { farmId: string | null }) {
           Đang tải…
         </div>
       ) : visibleHouses.length === 0 ? (
-        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="glass-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
           Chưa có chuồng nào. Hãy tạo chuồng cho trang trại.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border bg-card">
+        <div className="glass-surface overflow-x-auto rounded-2xl border">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
               <tr>

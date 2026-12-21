@@ -11,13 +11,14 @@
 ## Chặng 1 — Design System chung & Nâng cấp nền tảng Web UI
 
 ### `P3-TV1-01` — Chốt Design System chung cho 3 nền tảng (Web, Desktop Electron, Android)
-- [ ] Xác định bảng màu AgriTech hiện đại (Light/Dark nhất quán), hệ thống typography, spacing, bo góc, độ tương phản WCAG AA và chuẩn hiển thị trạng thái (`NORMAL` / `ATTENTION` / `CRITICAL` / `STALE` / `OFFLINE`).
-- [ ] Ghi gọn chuẩn thiết kế chung để TV2 (`apps/desktop`) và TV3 (`apps/android`) dùng cùng 1 ngôn ngữ giao diện.
+- [x] Xác định bảng màu AgriTech Spatial Glassmorphism (Light Daylight Glass + Dark Nocturne Glass), hệ thống typography, spacing, bo góc `rounded-2xl`, độ tương phản WCAG AA và chuẩn hiển thị trạng thái (`NORMAL` / `ATTENTION` / `CRITICAL` / `STALE` / `OFFLINE`).
+- [x] Tạo workspace skill [`.agents/skills/smart-poultry-glass-ui/SKILL.md`](../../../.agents/skills/smart-poultry-glass-ui/SKILL.md) và cập nhật `AGENTS.md` để TV2 (`apps/desktop`) và TV3 (`apps/android`) dùng cùng 1 ngôn ngữ giao diện đồng bộ với `apps/web/`.
 - **DoD:** Màu sắc, font chữ, badge trạng thái và bố cục thống nhất, dễ đọc, không rối mắt.
 
 ### `P3-TV1-02` — Nâng cấp Layout, Điều hướng & Trang Dashboard (`#/`)
-- [ ] Làm mới Shell/Sidebar/Topbar gọn gàng, tối ưu không gian hiển thị (chạy mượt cả trên trình duyệt lẫn cửa sổ Desktop Electron).
-- [ ] Nâng cấp Dashboard: thẻ KPI sắc nét, biểu đồ nhiệt/ẩm/NH₃ trực quan, hiển thị nhanh trạng thái chuồng & cảnh báo nóng, bổ sung thanh hiển thị/điều khiển `Simulation Clock` (`DEC-011`) khi Backend mở API.
+- [x] Làm mới Shell/Sidebar/Topbar nổi dạng Spatial Glassmorphism gọn gàng, tối ưu không gian hiển thị (chạy mượt cả trên trình duyệt lẫn cửa sổ Desktop Electron).
+- [x] Nâng cấp Dashboard theo bố cục thoáng: thanh tiêu đề + tóm tắt trại glass, 4 thẻ KPI nổi ngay đầu trang, lưới 2 cột (biểu đồ nhiệt độ 24h + sơ đồ trang trại bên trái; AI Vision + rủi ro + đề xuất điều khiển bên phải), tiến độ đàn bên dưới.
+- [ ] Bổ sung thanh hiển thị/điều khiển `Simulation Clock` (`DEC-011`) khi TV2 hoàn thiện Backend API.
 - **DoD:** `eslint` 0 warnings, `vitest` pass 100%, `vite build` pass, kiểm tra trực tiếp trên Chrome không có lỗi console/layout.
 
 ---

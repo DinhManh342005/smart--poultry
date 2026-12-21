@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Gauge, RefreshCw, Wifi } from "lucide-react";
+import {
+  Activity,
+  Droplets,
+  Gauge,
+  RefreshCw,
+  SlidersHorizontal,
+  Sun,
+  Thermometer,
+  Wifi,
+  Wind,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { buildDemoHouseDetail, DEMO_HOUSES, fetchHouses, fetchHouseThresholds } from "../api/farms";
 import { fetchLatestHouseSensors } from "../api/devices";
 import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
@@ -110,6 +121,24 @@ const METRIC_ORDER: Record<SensorReading["metric"], number> = {
   AIR_QUALITY: 3,
   CO2: 4,
   LIGHT_INTENSITY: 5,
+};
+
+const SENSOR_ICON: Record<SensorReading["metric"], LucideIcon> = {
+  TEMPERATURE: Thermometer,
+  HUMIDITY: Droplets,
+  NH3: Wind,
+  AIR_QUALITY: Wind,
+  CO2: Activity,
+  LIGHT_INTENSITY: Sun,
+};
+
+const SENSOR_TONE: Record<SensorReading["metric"], string> = {
+  TEMPERATURE: "text-primary-text",
+  HUMIDITY: "text-cold",
+  NH3: "text-attention",
+  AIR_QUALITY: "text-normal",
+  CO2: "text-attention",
+  LIGHT_INTENSITY: "text-primary-text",
 };
 
 function groupSensorsByZone(items: SensorReading[]): Array<{ zone: string; sensors: SensorReading[] }> {
@@ -270,10 +299,18 @@ export function IotMonitoringPage() {
               ))}
             </select>
           ) : null}
+          <a
+            href="#/control"
+            className="glass-subtile inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-primary-text transition-colors hover:border-primary/45"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden />
+            Điều khiển thiết bị
+          </a>
           {!isDemo ? (
             <Button
               variant="outline"
               size="sm"
+              className="rounded-full"
               disabled={loading || !houseId}
               onClick={() => setReloadKey((k) => k + 1)}
             >
@@ -348,11 +385,15 @@ export function IotMonitoringPage() {
                         const threshold = shownThresholds.find((t) => t.metric === sensor.metric);
                         const level = classifySensor(sensor);
                         const trend = trendFor(sensor.metric);
+                        const SensorIcon = SENSOR_ICON[sensor.metric] ?? Gauge;
+                        const iconTone = SENSOR_TONE[sensor.metric] ?? "text-primary-text";
                         return (
-                          <Card key={sensor.id} className="cine-interactive p-4">
+                          <Card key={sensor.id} className="cine-interactive p-5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                                <Gauge className="size-3.5" aria-hidden />
+                              <span className="inline-flex items-center gap-2.5 text-xs font-semibold text-foreground">
+                                <span className={cn("glass-medallion h-9 w-9 shrink-0", iconTone)}>
+                                  <SensorIcon className="size-4" aria-hidden />
+                                </span>
                                 {METRIC_LABELS[sensor.metric]}
                               </span>
                               <StatusBadge tone={LEVEL_TONE[level]}>

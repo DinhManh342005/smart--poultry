@@ -58,7 +58,7 @@ const TASK_OPTIONS: AnalysisTaskType[] = ["DETECTION", "COUNTING", "BEHAVIOR"];
 const SOURCE_OPTIONS: MediaSourceType[] = ["USER_UPLOAD", "REAL_OBSERVATION", "PUBLIC_DATASET"];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 let localUidSeq = 0;
 function makeVisionUid(prefix: string): string {
