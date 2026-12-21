@@ -40,6 +40,7 @@ import com.example.poultry.media.repository.MediaFileRepository;
 import com.example.poultry.media.storage.MediaStorage;
 import com.example.poultry.media.storage.MediaStorage.ObjectMetadata;
 import com.example.poultry.media.storage.MediaStorage.PresignedUpload;
+import com.example.poultry.simulation.service.SimulationClockService;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,15 +81,18 @@ public class MediaService implements MediaCatalogService {
 
 	private final HouseAccessService houseAccessService;
 
+	private final SimulationClockService simulationClockService;
+
 	public MediaService(MediaFileRepository mediaFileRepository, MediaProperties mediaProperties,
 			MediaStorage mediaStorage, HouseCatalogService houseCatalogService, FlockCatalogService flockCatalogService,
-			HouseAccessService houseAccessService) {
+			HouseAccessService houseAccessService, SimulationClockService simulationClockService) {
 		this.mediaFileRepository = mediaFileRepository;
 		this.mediaProperties = mediaProperties;
 		this.mediaStorage = mediaStorage;
 		this.houseCatalogService = houseCatalogService;
 		this.flockCatalogService = flockCatalogService;
 		this.houseAccessService = houseAccessService;
+		this.simulationClockService = simulationClockService;
 	}
 
 	@Transactional
@@ -111,11 +115,11 @@ public class MediaService implements MediaCatalogService {
 		PresignedUpload presigned = this.mediaStorage.presignPut(objectKey, format.canonicalMime(), putTtl);
 
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		MediaSourceType effectiveSource = resolveMediaSourceType(request.sourceType());
 		MediaFileEntity entity = new MediaFileEntity(mediaId, objectKey, sanitizedOriginal, format.mediaType(),
 				request.fileSize(), format.canonicalMime(), null, null, null, normalizedHouseId, normalizedFlockId,
-				request.sourceType() == null ? MediaSourceType.REAL_OBSERVATION : request.sourceType(),
-				trimOrNull(request.sourceDataset()), request.capturedAt(), actorId, this.mediaStorage.provider(),
-				MediaUploadStatus.PENDING);
+				effectiveSource, trimOrNull(request.sourceDataset()), request.capturedAt(), actorId,
+				this.mediaStorage.provider(), MediaUploadStatus.PENDING);
 		this.mediaFileRepository.save(entity);
 
 		log.info("Issued upload ticket for media {} (provider={}, key={})", mediaId, this.mediaStorage.provider(),
@@ -211,10 +215,10 @@ public class MediaService implements MediaCatalogService {
 		}
 
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		MediaSourceType effectiveSource = resolveMediaSourceType(sourceType);
 		MediaFileEntity entity = new MediaFileEntity(mediaId, storageKey, sanitizedOriginal, format.mediaType(),
 				file.getSize(), format.canonicalMime(), width, height, null, normalizedHouseId, normalizedFlockId,
-				sourceType == null ? MediaSourceType.REAL_OBSERVATION : sourceType, trimOrNull(sourceDataset),
-				capturedAt, actorId, provider, MediaUploadStatus.READY);
+				effectiveSource, trimOrNull(sourceDataset), capturedAt, actorId, provider, MediaUploadStatus.READY);
 		this.mediaFileRepository.save(entity);
 		log.info("Stored media {} (provider={}, type={}, size={}, key={})", mediaId, provider, format.mediaType(),
 				file.getSize(), storageKey);
@@ -373,6 +377,13 @@ public class MediaService implements MediaCatalogService {
 			}
 		}
 		return format;
+	}
+
+	private MediaSourceType resolveMediaSourceType(MediaSourceType requested) {
+		if (this.simulationClockService.isSimulated() && requested != MediaSourceType.PUBLIC_DATASET) {
+			return MediaSourceType.SIMULATED;
+		}
+		return requested == null ? MediaSourceType.REAL_OBSERVATION : requested;
 	}
 
 	private String trimOrNull(String value) {

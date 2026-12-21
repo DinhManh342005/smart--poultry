@@ -106,22 +106,41 @@ public class ControlService implements RecommendationRegistry {
 		this.houseCatalogService.requireHouseExists(houseId);
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 
-		if (request.mode() == ControlModeType.AUTOMATIC) {
-			this.auditPublisher
-				.recordAudit(new AuditEventDraft(actorId, AuditActorType.USER, "CONTROL_MODE_CHANGE_BLOCKED", "HOUSE",
-						houseId, null, Map.of("requestedMode", "AUTOMATIC"), AuditOutcome.FAILURE,
-						"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved"));
-			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
-					"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved");
-		}
-
 		String resolvedPolicyId = null;
+		Integer resolvedPolicyVersion = null;
 		if (request.policyId() != null && !request.policyId().isBlank()) {
 			ControlPolicyEntity policy = this.policyRepository.findById(request.policyId().trim())
 				.filter(p -> p.getHouseId().equals(houseId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
 						"Control policy not found for this house"));
+			if (request.mode() == ControlModeType.AUTOMATIC && !policy.isActive()) {
+				this.auditPublisher
+					.recordAudit(new AuditEventDraft(actorId, AuditActorType.USER, "CONTROL_MODE_CHANGE_BLOCKED",
+							"HOUSE", houseId, null, Map.of("requestedMode", "AUTOMATIC", "policyId", policy.getId()),
+							AuditOutcome.FAILURE, "Cannot enable AUTOMATIC mode with an inactive control policy"));
+				throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+						"Cannot enable AUTOMATIC mode with an inactive control policy");
+			}
+			if (request.mode() == ControlModeType.AUTOMATIC) {
+				validateSafetyBounds(policy.getSafetyBounds());
+			}
 			resolvedPolicyId = policy.getId();
+			resolvedPolicyVersion = policy.getVersion();
+		}
+		else if (request.mode() == ControlModeType.AUTOMATIC) {
+			ControlPolicyEntity activePolicy = this.policyRepository
+				.findFirstByHouseIdAndActiveTrueOrderByVersionDesc(houseId)
+				.orElseThrow(() -> {
+					this.auditPublisher
+						.recordAudit(new AuditEventDraft(actorId, AuditActorType.USER, "CONTROL_MODE_CHANGE_BLOCKED",
+								"HOUSE", houseId, null, Map.of("requestedMode", "AUTOMATIC"), AuditOutcome.FAILURE,
+								"Cannot enable AUTOMATIC mode without an active control policy for this house"));
+					return new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+							"Cannot enable AUTOMATIC mode without an active control policy for this house");
+				});
+			validateSafetyBounds(activePolicy.getSafetyBounds());
+			resolvedPolicyId = activePolicy.getId();
+			resolvedPolicyVersion = activePolicy.getVersion();
 		}
 
 		Optional<ControlModeEntity> existingOpt = this.modeRepository.findByHouseId(houseId);
@@ -141,10 +160,20 @@ public class ControlService implements RecommendationRegistry {
 		}
 		this.modeRepository.save(entity);
 
+		Map<String, Object> afterState = new LinkedHashMap<>();
+		afterState.put("mode", entity.getMode().name());
+		afterState.put("enabled", entity.isEnabled());
+		if (resolvedPolicyId != null) {
+			afterState.put("policyId", resolvedPolicyId);
+		}
+		if (resolvedPolicyVersion != null) {
+			afterState.put("policyVersion", resolvedPolicyVersion);
+		}
+
 		this.auditPublisher.recordAudit(new AuditEventDraft(actorId, AuditActorType.USER, "CONTROL_MODE_UPDATED",
-				"HOUSE", houseId, beforeState, Map.of("mode", entity.getMode().name(), "enabled", entity.isEnabled()),
-				AuditOutcome.SUCCESS, null));
-		log.info("Updated control mode for house {} to {} by {}", houseId, entity.getMode(), actorId);
+				"HOUSE", houseId, beforeState, afterState, AuditOutcome.SUCCESS, null));
+		log.info("Updated control mode for house {} to {} (policy={}) by {}", houseId, entity.getMode(),
+				resolvedPolicyId, actorId);
 		return ControlModeResponse.from(entity);
 	}
 
@@ -169,9 +198,23 @@ public class ControlService implements RecommendationRegistry {
 		this.houseAccessService.requireHouseAccess(houseId);
 		this.houseCatalogService.requireHouseExists(houseId);
 		validateSafetyBounds(request.safetyBounds());
+		validatePolicyConfig(request.config());
 		String actorId = SecurityUtils.requireCurrentUser().userId();
 
 		boolean makeActive = Boolean.TRUE.equals(request.active());
+		if (Boolean.FALSE.equals(request.active())) {
+			Optional<ControlModeEntity> currentMode = this.modeRepository.findByHouseId(houseId);
+			if (currentMode.isPresent() && currentMode.get().getMode() == ControlModeType.AUTOMATIC
+					&& currentMode.get().isEnabled()) {
+				boolean anotherActiveExists = this.policyRepository.findByHouseIdAndActiveTrue(houseId)
+					.stream()
+					.anyMatch(p -> !p.getId().equals(policyId));
+				if (!anotherActiveExists) {
+					throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+							"Switch house out of AUTOMATIC mode before deactivating its active control policy");
+				}
+			}
+		}
 		if (makeActive) {
 			for (ControlPolicyEntity activePolicy : this.policyRepository.findByHouseIdAndActiveTrue(houseId)) {
 				if (!activePolicy.getId().equals(policyId)) {
@@ -483,6 +526,42 @@ public class ControlService implements RecommendationRegistry {
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
 					"minFanSpeed must be less than or equal to maxFanSpeed");
 		}
+	}
+
+	private void validatePolicyConfig(Map<String, Object> config) {
+		if (config == null) {
+			return;
+		}
+		Double hysteresis = extractDoubleBound(config, "hysteresisC", "hysteresis");
+		if (hysteresis != null && hysteresis < 0.0) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "hysteresisC must be >= 0");
+		}
+		Integer cooldown = extractIntBound(config, "cooldownSeconds", "minSwitchIntervalSeconds");
+		if (cooldown != null && cooldown < 0) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "cooldownSeconds must be >= 0");
+		}
+		Integer manualCooldown = extractIntBound(config, "manualOverrideCooldownSeconds", "manualCooldownSeconds");
+		if (manualCooldown != null && manualCooldown < 0) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "manualOverrideCooldownSeconds must be >= 0");
+		}
+		validateOptionalPercent(config, "attentionFanSpeed");
+		validateOptionalPercent(config, "criticalFanSpeed");
+		validateOptionalPercent(config, "normalFanSpeed");
+	}
+
+	private void validateOptionalPercent(Map<String, Object> config, String key) {
+		Object val = config.get(key);
+		if (val instanceof Number n) {
+			int speed = n.intValue();
+			if (speed < 0 || speed > 100) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR, key + " must be between 0 and 100");
+			}
+		}
+	}
+
+	private Double extractDoubleBound(Map<String, Object> map, String primaryKey, String secondaryKey) {
+		Object val = map.containsKey(primaryKey) ? map.get(primaryKey) : map.get(secondaryKey);
+		return (val instanceof Number n) ? n.doubleValue() : null;
 	}
 
 	private Integer extractIntBound(Map<String, Object> bounds, String primaryKey, String secondaryKey) {

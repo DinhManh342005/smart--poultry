@@ -26,6 +26,7 @@ import com.example.poultry.iot.domain.CommandStatus;
 import com.example.poultry.iot.domain.CommandType;
 import com.example.poultry.iot.domain.DeviceCommandEntity;
 import com.example.poultry.iot.domain.DeviceEntity;
+import com.example.poultry.iot.domain.DeviceStatus;
 import com.example.poultry.iot.dto.request.AckDeviceCommandRequest;
 import com.example.poultry.iot.dto.request.CreateDeviceCommandRequest;
 import com.example.poultry.iot.dto.response.CommandAckResponse;
@@ -78,12 +79,12 @@ public class DeviceCommandService {
 	public CommandCreatedResponse createCommand(String deviceIdOrCode, CreateDeviceCommandRequest request,
 			String headerIdempotencyKey, String actorUserId) {
 		if (request.sourceMode() == CommandSourceMode.AUTOMATIC) {
-			this.auditPublisher
-				.recordAudit(new AuditEventDraft(actorUserId, AuditActorType.USER, "DEVICE_COMMAND_BLOCKED", "DEVICE",
-						null, null, Map.of("device", deviceIdOrCode, "sourceMode", "AUTOMATIC"), AuditOutcome.FAILURE,
-						"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved"));
+			this.auditPublisher.recordAudit(new AuditEventDraft(actorUserId, AuditActorType.USER,
+					"DEVICE_COMMAND_BLOCKED", "DEVICE", null, null,
+					Map.of("device", deviceIdOrCode, "sourceMode", "AUTOMATIC"), AuditOutcome.FAILURE,
+					"Direct AUTOMATIC commands are not allowed; enable AUTOMATIC mode with an active control policy"));
 			throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
-					"AUTOMATIC control mode is disabled until safe-state policy (DEC-015) is approved");
+					"Direct AUTOMATIC commands are not allowed; enable AUTOMATIC mode with an active control policy");
 		}
 
 		String effectiveIdempotencyKey = resolveIdempotencyKey(headerIdempotencyKey, request.idempotencyKey());
@@ -124,6 +125,70 @@ public class DeviceCommandService {
 		log.info("Created command {} ({}) for device {} by actor {}", command.getId(), command.getCommandType(),
 				device.getId(), actorUserId);
 		return CommandCreatedResponse.from(command);
+	}
+
+	@Transactional
+	public CommandCreatedResponse createAutomaticCommand(String deviceId, CommandType commandType,
+			Map<String, Object> desiredState, String idempotencyKey, Instant issuedAt) {
+		String effectiveKey = resolveIdempotencyKey(idempotencyKey, null);
+		DeviceEntity device = this.deviceTokenVerifier.resolveDeviceOrThrowNotFound(deviceId);
+		if (device.getStatus() != DeviceStatus.ONLINE) {
+			throw new BusinessException(ErrorCode.DEVICE_UNAVAILABLE,
+					"Cannot dispatch AUTOMATIC command to non-ONLINE device " + device.getDeviceCode() + " (status="
+							+ device.getStatus() + ")");
+		}
+
+		Optional<DeviceCommandEntity> existingByKey = this.deviceCommandRepository.findByIdempotencyKey(effectiveKey);
+		if (existingByKey.isPresent()) {
+			DeviceCommandEntity existing = existingByKey.get();
+			if (!existing.getDeviceId().equals(device.getId())) {
+				throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
+						"Idempotency key is already used for another device");
+			}
+			return CommandCreatedResponse.from(existing);
+		}
+
+		validateDesiredState(commandType, desiredState);
+
+		Instant now = issuedAt == null ? Instant.now() : issuedAt;
+		List<DeviceCommandEntity> activeCommands = expireStaleInFlightCommands(device.getId(), now);
+		if (!activeCommands.isEmpty()) {
+			throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
+					"Device already has an active pending command; wait for ACK or timeout");
+		}
+
+		DeviceCommandEntity command = new DeviceCommandEntity(UuidV7Generator.generate(), device.getId(), commandType,
+				desiredState == null ? Map.of() : desiredState, CommandSourceMode.AUTOMATIC, effectiveKey, null, now);
+		this.deviceCommandRepository.save(command);
+
+		this.auditPublisher.recordAudit(new AuditEventDraft(null, AuditActorType.SYSTEM, "DEVICE_COMMAND_CREATED",
+				"DEVICE_COMMAND", command.getId(), null,
+				Map.of("deviceId", device.getId(), "commandType", command.getCommandType().name(), "sourceMode",
+						CommandSourceMode.AUTOMATIC.name(), "desiredState", command.getDesiredState()),
+				AuditOutcome.SUCCESS, null));
+
+		log.info("Created AUTOMATIC command {} ({}) for device {}", command.getId(), command.getCommandType(),
+				device.getId());
+		return CommandCreatedResponse.from(command);
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<DeviceCommandDetailResponse> findLatestCommand(String deviceId) {
+		return this.deviceCommandRepository.findFirstByDeviceIdOrderByIssuedAtDesc(deviceId)
+			.map(DeviceCommandDetailResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<DeviceCommandDetailResponse> findLatestManualCommand(String deviceId) {
+		return this.deviceCommandRepository
+			.findFirstByDeviceIdAndSourceModeOrderByIssuedAtDesc(deviceId, CommandSourceMode.MANUAL)
+			.map(DeviceCommandDetailResponse::from);
+	}
+
+	@Transactional
+	public boolean hasActiveInFlightCommand(String deviceId, Instant now) {
+		Instant effectiveNow = now == null ? Instant.now() : now;
+		return !expireStaleInFlightCommands(deviceId, effectiveNow).isEmpty();
 	}
 
 	@Transactional(readOnly = true)

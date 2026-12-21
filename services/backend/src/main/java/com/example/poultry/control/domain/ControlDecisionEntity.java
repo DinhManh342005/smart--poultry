@@ -111,6 +111,15 @@ public class ControlDecisionEntity {
 		this.executed = false;
 	}
 
+	public void markAutomaticExecuted(String dispatchedCommandId, Instant executedAt) {
+		Map<String, Object> updated = new LinkedHashMap<>(this.decision);
+		updated.put("status", "EXECUTED");
+		updated.put("executedAt", executedAt.toString());
+		this.decision = updated;
+		this.executed = true;
+		this.commandId = dispatchedCommandId;
+	}
+
 	public String getId() {
 		return this.id;
 	}

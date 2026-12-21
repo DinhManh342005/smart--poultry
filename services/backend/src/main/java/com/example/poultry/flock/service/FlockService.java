@@ -22,6 +22,7 @@ import com.example.poultry.farm.service.HouseCatalogService.HouseSummary;
 import com.example.poultry.flock.domain.FlockDailyRecordEntity;
 import com.example.poultry.flock.domain.FlockEntity;
 import com.example.poultry.flock.domain.FlockEventEntity;
+import com.example.poultry.flock.domain.FlockSourceType;
 import com.example.poultry.flock.domain.FlockStatus;
 import com.example.poultry.flock.dto.request.CreateFlockDailyRecordRequest;
 import com.example.poultry.flock.dto.request.CreateFlockEventRequest;
@@ -33,6 +34,7 @@ import com.example.poultry.flock.dto.response.FlockResponse;
 import com.example.poultry.flock.repository.FlockDailyRecordRepository;
 import com.example.poultry.flock.repository.FlockEventRepository;
 import com.example.poultry.flock.repository.FlockRepository;
+import com.example.poultry.simulation.service.SimulationClockService;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,14 +58,17 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	private final HouseAccessService houseAccessService;
 
+	private final SimulationClockService simulationClockService;
+
 	public FlockService(FlockRepository flockRepository, FlockDailyRecordRepository dailyRecordRepository,
 			FlockEventRepository eventRepository, HouseCatalogService houseCatalogService,
-			HouseAccessService houseAccessService) {
+			HouseAccessService houseAccessService, SimulationClockService simulationClockService) {
 		this.flockRepository = flockRepository;
 		this.dailyRecordRepository = dailyRecordRepository;
 		this.eventRepository = eventRepository;
 		this.houseCatalogService = houseCatalogService;
 		this.houseAccessService = houseAccessService;
+		this.simulationClockService = simulationClockService;
 	}
 
 	@Transactional(readOnly = true)
@@ -124,8 +129,10 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 		String normalizedBreed = (request.breedType() == null || request.breedType().isBlank()) ? null
 				: request.breedType().trim();
+		FlockSourceType effectiveSource = this.simulationClockService.isSimulated() ? FlockSourceType.SIMULATED
+				: request.sourceType();
 		FlockEntity entity = new FlockEntity(UuidV7Generator.generate(), house.id(), normalizedCode, normalizedBreed,
-				request.startDate(), request.initialCount(), request.sourceType(), request.notes());
+				request.startDate(), request.initialCount(), effectiveSource, request.notes());
 		this.flockRepository.save(entity);
 		log.info("Created flock {} ({}) in house {}", entity.getId(), entity.getCode(), house.id());
 		return toFlockResponse(entity);
@@ -193,9 +200,11 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 		}
 
 		int ageInDays = flock.calculateAgeInDays(request.recordDate());
+		FlockSourceType effectiveSource = this.simulationClockService.isSimulated() ? FlockSourceType.SIMULATED
+				: request.sourceType();
 		FlockDailyRecordEntity record = new FlockDailyRecordEntity(UuidV7Generator.generate(), flock.getId(),
 				request.recordDate(), ageInDays, snapshotCount, request.averageWeight(), request.feedAmount(),
-				request.waterAmount(), mortalityCount, cullCount, request.sourceType(), request.notes());
+				request.waterAmount(), mortalityCount, cullCount, effectiveSource, request.notes());
 		this.dailyRecordRepository.save(record);
 		return FlockDailyRecordResponse.from(record);
 	}
@@ -263,8 +272,10 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 		}
 
 		String actorId = SecurityUtils.requireCurrentUser().userId();
+		FlockSourceType effectiveSource = this.simulationClockService.isSimulated() ? FlockSourceType.SIMULATED
+				: request.sourceType();
 		FlockEventEntity event = new FlockEventEntity(UuidV7Generator.generate(), flock.getId(), request.eventType(),
-				request.quantity(), request.occurredAt(), request.reason(), request.sourceType(), actorId);
+				request.quantity(), request.occurredAt(), request.reason(), effectiveSource, actorId);
 		this.eventRepository.save(event);
 		log.info("Recorded flock event {} ({}, qty={}) for flock {}", event.getId(), event.getEventType(),
 				event.getQuantity(), flock.getId());
@@ -320,7 +331,8 @@ public class FlockService implements FlockCatalogService, ActiveFlockProvider {
 
 	private FlockResponse toFlockResponse(FlockEntity entity) {
 		LocalDate referenceDate = (entity.isCompleted() && entity.getCompletedAt() != null)
-				? entity.getCompletedAt().atZone(ZoneOffset.UTC).toLocalDate() : LocalDate.now(ZoneOffset.UTC);
+				? entity.getCompletedAt().atZone(ZoneOffset.UTC).toLocalDate()
+				: this.simulationClockService.currentBusinessDate();
 		return FlockResponse.from(entity, referenceDate);
 	}
 

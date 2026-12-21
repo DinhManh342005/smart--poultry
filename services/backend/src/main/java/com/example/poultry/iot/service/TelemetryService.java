@@ -33,6 +33,7 @@ import com.example.poultry.iot.domain.DeviceType;
 import com.example.poultry.iot.domain.ReadingQuality;
 import com.example.poultry.iot.domain.SensorMetric;
 import com.example.poultry.iot.domain.SensorReadingEntity;
+import com.example.poultry.iot.domain.TelemetrySourceType;
 import com.example.poultry.iot.dto.request.IngestTelemetryRequest;
 import com.example.poultry.iot.dto.request.TelemetryReadingItemRequest;
 import com.example.poultry.iot.dto.response.IngestTelemetryResponse;
@@ -40,7 +41,12 @@ import com.example.poultry.iot.dto.response.LatestHouseSensorsResponse;
 import com.example.poultry.iot.dto.response.SensorReadingResponse;
 import com.example.poultry.iot.repository.DeviceRepository;
 import com.example.poultry.iot.repository.SensorReadingRepository;
+import com.example.poultry.iot.service.AutomaticTelemetryEvaluator.IngestedReading;
+import com.example.poultry.simulation.service.SimulationClockService;
 import jakarta.persistence.criteria.Predicate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +57,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TelemetryService implements LatestSensorProvider, TelemetryQueryService {
+
+	private static final Logger log = LoggerFactory.getLogger(TelemetryService.class);
 
 	private static final int LATEST_SCAN_LIMIT = 200;
 
@@ -68,9 +76,15 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 
 	private final HouseAccessService houseAccessService;
 
+	private final SimulationClockService simulationClockService;
+
+	private final ObjectProvider<AutomaticTelemetryEvaluator> automaticTelemetryEvaluatorProvider;
+
 	public TelemetryService(DeviceTokenVerifier deviceTokenVerifier, DeviceRepository deviceRepository,
 			SensorReadingRepository sensorReadingRepository, HouseCatalogService houseCatalogService,
-			IotProperties iotProperties, AlertPublisher alertPublisher, HouseAccessService houseAccessService) {
+			IotProperties iotProperties, AlertPublisher alertPublisher, HouseAccessService houseAccessService,
+			SimulationClockService simulationClockService,
+			ObjectProvider<AutomaticTelemetryEvaluator> automaticTelemetryEvaluatorProvider) {
 		this.deviceTokenVerifier = deviceTokenVerifier;
 		this.deviceRepository = deviceRepository;
 		this.sensorReadingRepository = sensorReadingRepository;
@@ -78,6 +92,8 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 		this.iotProperties = iotProperties;
 		this.alertPublisher = alertPublisher;
 		this.houseAccessService = houseAccessService;
+		this.simulationClockService = simulationClockService;
+		this.automaticTelemetryEvaluatorProvider = automaticTelemetryEvaluatorProvider;
 	}
 
 	@Transactional
@@ -104,14 +120,17 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 		}
 
 		Instant serverNow = Instant.now();
-		long skewSeconds = Math.abs(Duration.between(request.measuredAt(), serverNow).getSeconds());
+		boolean simulatedClock = this.simulationClockService.isSimulated();
+		Instant referenceNow = simulatedClock ? this.simulationClockService.currentInstant() : serverNow;
+		long skewSeconds = Math.abs(Duration.between(request.measuredAt(), referenceNow).getSeconds());
 		if (skewSeconds > this.iotProperties.maxClockSkewSeconds()) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR,
-					"measuredAt must be within 24 hours of server UTC time");
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "measuredAt must be within 24 hours of "
+					+ (simulatedClock ? "simulation" : "server") + " UTC time");
 		}
 
-		boolean isStale = Duration.between(request.measuredAt(), serverNow).getSeconds() > this.iotProperties
+		boolean isStale = Duration.between(request.measuredAt(), referenceNow).getSeconds() > this.iotProperties
 			.staleThresholdSeconds();
+		TelemetrySourceType effectiveSourceType = simulatedClock ? TelemetrySourceType.SIMULATED : request.sourceType();
 
 		List<SensorReadingEntity> entities = new ArrayList<>(request.readings().size());
 		for (int i = 0; i < request.readings().size(); i++) {
@@ -129,7 +148,7 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 
 			ReadingQuality quality = resolveReadingQuality(item.quality(), isStale);
 			entities.add(new SensorReadingEntity(UuidV7Generator.generate(), device.getId(), resolvedHouseId,
-					effectiveZoneId, messageId, request.measuredAt(), serverNow, request.sourceType(), metric,
+					effectiveZoneId, messageId, request.measuredAt(), serverNow, effectiveSourceType, metric,
 					item.value(), normalizedUnit, quality));
 		}
 
@@ -138,6 +157,21 @@ public class TelemetryService implements LatestSensorProvider, TelemetryQuerySer
 		this.deviceRepository.save(device);
 
 		evaluateThresholdAndQualityAlerts(resolvedHouseId, device, entities);
+
+		AutomaticTelemetryEvaluator evaluator = this.automaticTelemetryEvaluatorProvider.getIfAvailable();
+		if (evaluator != null) {
+			List<IngestedReading> snapshots = entities.stream()
+				.map(e -> new IngestedReading(e.getMetric(), e.getValue(), e.getUnit(), e.getQualityStatus(),
+						e.getZoneId(), e.getMeasuredAt()))
+				.toList();
+			try {
+				evaluator.evaluateOnTelemetry(resolvedHouseId, device.getId(), snapshots, referenceNow);
+			}
+			catch (RuntimeException ex) {
+				log.error("Automatic control evaluation failed after telemetry ingest for house {}: {}",
+						resolvedHouseId, ex.getMessage(), ex);
+			}
+		}
 
 		return IngestTelemetryResponse.accepted(messageId, entities.size());
 	}

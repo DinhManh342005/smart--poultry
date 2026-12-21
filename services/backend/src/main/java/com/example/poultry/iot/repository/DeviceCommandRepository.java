@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.example.poultry.iot.domain.CommandSourceMode;
 import com.example.poultry.iot.domain.CommandStatus;
 import com.example.poultry.iot.domain.DeviceCommandEntity;
 import org.springframework.data.domain.Page;
@@ -16,6 +17,11 @@ public interface DeviceCommandRepository extends JpaRepository<DeviceCommandEnti
 
 	List<DeviceCommandEntity> findByDeviceIdAndStatusInOrderByIssuedAtAsc(String deviceId,
 			Collection<CommandStatus> statuses);
+
+	Optional<DeviceCommandEntity> findFirstByDeviceIdOrderByIssuedAtDesc(String deviceId);
+
+	Optional<DeviceCommandEntity> findFirstByDeviceIdAndSourceModeOrderByIssuedAtDesc(String deviceId,
+			CommandSourceMode sourceMode);
 
 	Page<DeviceCommandEntity> findByDeviceIdOrderByIssuedAtDesc(String deviceId, Pageable pageable);
 

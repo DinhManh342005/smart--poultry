@@ -55,6 +55,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/v1/health", "/api/v1/health/ready", "/api/v1/auth/login",
 						"/api/v1/iot/telemetry", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
 				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/simulation/clock")
+				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/devices/*/commands/pending")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/v1/devices/*/commands/*/ack")
