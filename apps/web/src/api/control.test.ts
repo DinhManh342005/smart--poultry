@@ -23,12 +23,13 @@ afterEach(() => {
 });
 
 describe("control api", () => {
-  it("chặn bật chế độ AUTOMATIC ngay phía client theo DEC-015 và không gọi fetch", async () => {
-    const fetchSpy = vi.fn();
+  it("cho phép gửi yêu cầu bật chế độ AUTOMATIC theo chính sách safe state (DEC-015)", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(jsonResponse({ success: true, data: { mode: "AUTOMATIC", enabled: true } })));
     vi.stubGlobal("fetch", fetchSpy);
 
-    await expect(updateControlMode("h-a", { mode: "AUTOMATIC" })).rejects.toThrow(/DEC-015/);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    const res = await updateControlMode("h-a", { mode: "AUTOMATIC", enabled: true });
+    expect(res.mode).toBe("AUTOMATIC");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("gọi đúng endpoint chế độ điều khiển, chính sách và đề xuất", async () => {
