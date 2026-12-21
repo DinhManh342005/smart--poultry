@@ -152,6 +152,14 @@ Failure:
 | GET | `/reports/houses/{houseId}/environment` | Environment report |
 | GET | `/reports/control-history` | Control history |
 
+### Simulation & Health
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness probe (public) |
+| GET | `/health/ready` | Readiness probe verifying database connectivity (public) |
+| GET | `/simulation/clock` | Read current global simulation clock (`REALTIME` / `SIMULATED`, readable by clients & IoT simulator) |
+| PUT | `/simulation/clock` | Update/advance/reset simulation clock (`ADMIN` / `FARM_MANAGER`, `DEC-011`) |
+
 ## 4. Inter-service AI contract
 
 Backend → AI Service:
@@ -469,7 +477,7 @@ Request: `{ status: "IN_PROGRESS/RESOLVED/DISMISSED", actorId? }`.
 Response: `{ houseId, mode: "MANUAL/AI_ASSISTED/AUTOMATIC", policyId?, enabled }`.
 
 **PUT /houses/{houseId}/control-mode**
-Request: `{ mode, actorId }`. Response: mode đã thay đổi.
+Request: `{ mode: "MANUAL" | "AI_ASSISTED" | "AUTOMATIC", policyId?, enabled? }` (chỉ `ADMIN` / `FARM_MANAGER`). Khi chọn `AUTOMATIC` (`DEC-015`), chuồng bắt buộc phải có `control_policy` hợp lệ đang `active`; Backend sẽ tự đánh giá telemetry `GOOD` theo ngưỡng chuồng (`house_thresholds`), tôn trọng `safetyBounds`, hysteresis, cooldown, manual override và ghi đủ `control_decisions` + `audit_logs`. Response: mode đã thay đổi.
 
 **GET /houses/{houseId}/control-policies**
 Response: danh sách policy phiên bản.
@@ -513,3 +521,36 @@ Response: biến thiên nhiệt độ, độ ẩm theo khoảng thời gian.
 
 **GET /reports/control-history**
 Response: lịch sử lệnh và quyết định điều khiển.
+
+### Simulation Clock (`DEC-011`)
+
+**GET /simulation/clock** (public read để Web/Desktop/Android và IoT Simulator cùng đồng bộ mốc thời gian)
+Response data:
+```json
+{
+  "mode": "REALTIME | SIMULATED",
+  "simulated": false,
+  "sourceType": "REAL_OBSERVATION | SIMULATED",
+  "currentTime": "2026-12-21T10:00:00Z",
+  "simulationDate": "2026-12-21",
+  "realTime": "2026-12-21T10:00:00Z",
+  "speedMultiplier": 1.0,
+  "offsetSeconds": 0,
+  "updatedBy": "uuid?",
+  "updatedAt": "2026-12-21T10:00:00Z?"
+}
+```
+
+**PUT /simulation/clock** (`ADMIN` / `FARM_MANAGER`)
+Request:
+```json
+{
+  "mode": "REALTIME | SIMULATED",
+  "simulatedAt": "2027-01-05T12:00:00Z (optional)",
+  "simulationDate": "2027-01-05 (optional)",
+  "advanceDays": 7,
+  "advanceMinutes": 0,
+  "speedMultiplier": 1.0
+}
+```
+Response data: `SimulationClockResponse`. Khi `mode = SIMULATED`, tuổi đàn gà (`ageInDays`, `developmentStage`) tính theo `simulationDate`, kiểm tra freshness telemetry đối chiếu với `currentTime`, và mọi bản ghi sinh ra trong chế độ mô phỏng đều tự động gắn `sourceType = SIMULATED` kèm bản ghi `SIMULATION_CLOCK_UPDATED` trong `audit_logs`.
