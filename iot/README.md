@@ -59,10 +59,11 @@ Dùng `iot/simulator/run_scenario.py` (chỉ dùng thư viện chuẩn Python 3,
    python iot/simulator/run_scenario.py --scenario sensor-fault --cycles 6 --interval 5
    ```
 
-**Chế độ kiểm thử không cần Backend (`--dry-run`) & chạy unit test simulator:**
+**Đồng bộ theo `Simulation Clock` (`DEC-011` / `P3-TV3-03`) & chạy unit test simulator:**
 ```powershell
+python iot/simulator/run_scenario.py --scenario normal --use-sim-clock --cycles 6 --interval 5
 python iot/simulator/run_scenario.py --scenario overheat --cycles 2 --interval 0.5 --dry-run
-python -m unittest discover -s iot/simulator -p "test_*.py" -v
+python iot/simulator/test_simulator.py -v
 ```
 
 ## Bảng trạng thái an toàn (Safe-State Matrix — hỗ trợ `DEC-015` / `P2-TV3-03`)
