@@ -1,0 +1,78 @@
+{
+  "name": "smart-poultry-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Smart Poultry Desktop application (Electron shell wrapping apps/web Spatial Glassmorphism UI)",
+  "main": "src/main.cjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs --rebuild",
+    "dev": "node scripts/prepare-web.mjs && electron .",
+    "dev:vite": "electron .",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/prepare-web.mjs --rebuild && node --check src/main.cjs && node --check src/preload.cjs && node --test tests/*.test.mjs",
+    "package:win": "node scripts/prepare-web.mjs --rebuild && electron-builder --win nsis portable",
+    "package:linux": "node scripts/prepare-web.mjs --rebuild && electron-builder --linux AppImage",
+    "dist": "node scripts/prepare-web.mjs --rebuild && electron-builder"
+  },
+  "build": {
+    "appId": "vn.edu.smartpoultry.desktop",
+    "productName": "Smart Poultry Desktop",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "web-dist",
+        "to": "web-dist"
+      },
+      {
+        "from": "assets",
+        "to": "assets"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0"
+  }
+}
