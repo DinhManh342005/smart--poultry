@@ -1,4 +1,4 @@
-.PHONY: help up down logs ps build-images infra-up infra-down backend-run backend-lint backend-format backend-test backend-build ai-run ai-lint ai-format ai-test web-run web-lint web-format web-test lint format test build
+.PHONY: help up down logs ps build-images infra-up infra-down backend-run backend-lint backend-format backend-test backend-build ai-run ai-lint ai-format ai-test web-run web-lint web-format web-test desktop-run desktop-lint desktop-test desktop-build desktop-package-win desktop-package-linux lint format test build
 
 help:
 	@echo "== Full Docker stack =="
@@ -8,6 +8,7 @@ help:
 	@echo "backend-run | backend-lint | backend-format | backend-test | backend-build"
 	@echo "ai-run | ai-lint | ai-format | ai-test"
 	@echo "web-run | web-lint | web-format | web-test"
+	@echo "desktop-run | desktop-lint | desktop-test | desktop-build | desktop-package-win | desktop-package-linux"
 	@echo "== Aggregate =="
 	@echo "lint | format | test | build"
 
@@ -75,7 +76,25 @@ web-format:
 web-test:
 	cd apps/web && npm test
 
-lint: backend-lint ai-lint web-lint
+desktop-run:
+	cd apps/desktop && npm run dev
+
+desktop-lint:
+	cd apps/desktop && npm run lint
+
+desktop-test:
+	cd apps/desktop && npm test
+
+desktop-build:
+	cd apps/desktop && npm run build
+
+desktop-package-win:
+	cd apps/desktop && npm run package:win
+
+desktop-package-linux:
+	cd apps/desktop && npm run package:linux
+
+lint: backend-lint ai-lint web-lint desktop-lint
 
 format: backend-format ai-format web-format
 
