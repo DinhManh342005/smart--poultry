@@ -40,6 +40,35 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def parse_simulation_clock_response(resp: dict[str, Any] | str) -> tuple[str, str, bool] | None:
+    """Extract (iso_utc_time, mode, simulated) from GET /api/v1/simulation/clock response."""
+    if not isinstance(resp, dict) or resp.get("success") is not True:
+        return None
+    data = resp.get("data")
+    if not isinstance(data, dict):
+        return None
+    raw_time = data.get("currentTime")
+    if not isinstance(raw_time, str) or not raw_time.strip():
+        return None
+    normalized = raw_time.strip()
+    if normalized.endswith("+00:00"):
+        normalized = normalized[:-6] + "Z"
+    mode = str(data.get("mode") or "REAL_TIME")
+    simulated = bool(data.get("simulated", False))
+    return normalized, mode, simulated
+
+
+def fetch_simulation_clock_iso(base_url: str, token: str, timeout_sec: float = 5.0) -> tuple[str, str, bool]:
+    """Query Backend GET /api/v1/simulation/clock (DEC-011); fall back to local UTC if unavailable."""
+    clock_url = f"{base_url.rstrip('/')}/api/v1/simulation/clock"
+    status, resp = http_json_request("GET", clock_url, token, timeout_sec=timeout_sec)
+    if 200 <= status < 300:
+        parsed = parse_simulation_clock_response(resp)
+        if parsed is not None:
+            return parsed
+    return utc_now_iso(), "LOCAL_FALLBACK", False
+
+
 @dataclass
 class DeviceRuntimeState:
     fan_on: bool = False
@@ -284,6 +313,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_WATCHDOG_TIMEOUT_SEC,
         help="Backend contact timeout in seconds before entering Safe-State",
     )
+    parser.add_argument(
+        "--use-sim-clock",
+        action="store_true",
+        help="Sync measuredAt from Backend GET /api/v1/simulation/clock (DEC-011)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print JSON payloads without HTTP calls")
     return parser.parse_args(argv)
 
@@ -295,13 +329,20 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"=== Smart Poultry IoT Simulator | scenario={args.scenario} | device={args.device_id} "
-        f"| house={args.house_id} | target={base_url} | dryRun={args.dry_run} ==="
+        f"| house={args.house_id} | target={base_url} | useSimClock={args.use_sim_clock} | dryRun={args.dry_run} ==="
     )
 
     cycle = 0
     try:
         while args.cycles == 0 or cycle < args.cycles:
-            print(f"\n--- Cycle {cycle + 1} ({utc_now_iso()}) ---")
+            if args.use_sim_clock and not args.dry_run:
+                cycle_measured_at, clock_mode, is_sim = fetch_simulation_clock_iso(base_url, args.token)
+                print(
+                    f"\n--- Cycle {cycle + 1} (simClock={cycle_measured_at} mode={clock_mode} simulated={is_sim}) ---"
+                )
+            else:
+                cycle_measured_at = utc_now_iso()
+                print(f"\n--- Cycle {cycle + 1} ({cycle_measured_at}) ---")
             for zone_id in ZONES:
                 readings = generate_zone_readings(args.scenario, cycle, zone_id)
                 if readings is None:
@@ -317,7 +358,13 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     state.consecutive_sensor_faults = 0
 
-                payload = build_telemetry_payload(args.device_id, args.house_id, zone_id, readings)
+                payload = build_telemetry_payload(
+                    args.device_id,
+                    args.house_id,
+                    zone_id,
+                    readings,
+                    measured_at=cycle_measured_at,
+                )
                 if args.dry_run:
                     print(f"[DRY  ][{zone_id}] {json.dumps(payload, ensure_ascii=False)}")
                 else:

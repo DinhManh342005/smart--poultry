@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from run_scenario import (
     SAFE_STATE_FAN_SPEED_PCT,
     DeviceRuntimeState,
     build_ack_payload,
     build_telemetry_payload,
+    fetch_simulation_clock_iso,
     generate_zone_readings,
+    parse_simulation_clock_response,
 )
 
 
@@ -102,6 +107,59 @@ class SimulatorScenarioTests(unittest.TestCase):
         self.assertIsNotNone(fault_msg)
         self.assertTrue(state.safe_state_active)
         self.assertEqual(state.safe_state_reason, "CONSECUTIVE_SENSOR_FAULT")
+
+    def test_parse_simulation_clock_response_and_http_sync(self) -> None:
+        parsed = parse_simulation_clock_response(
+            {
+                "success": True,
+                "data": {
+                    "mode": "SIMULATED",
+                    "simulated": True,
+                    "currentTime": "2026-12-25T08:30:00+00:00",
+                    "simulationDate": "2026-12-25",
+                },
+            }
+        )
+        self.assertEqual(parsed, ("2026-12-25T08:30:00Z", "SIMULATED", True))
+        self.assertIsNone(parse_simulation_clock_response({"success": False}))
+
+        class ClockHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                if self.path == "/api/v1/simulation/clock":
+                    body = json.dumps(
+                        {
+                            "success": True,
+                            "data": {
+                                "mode": "SIMULATED",
+                                "simulated": True,
+                                "currentTime": "2026-12-28T12:00:00Z",
+                            },
+                        }
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+                return
+
+        server = HTTPServer(("127.0.0.1", 0), ClockHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            iso_time, mode, is_sim = fetch_simulation_clock_iso(f"http://127.0.0.1:{port}", "tok")
+            self.assertEqual(iso_time, "2026-12-28T12:00:00Z")
+            self.assertEqual(mode, "SIMULATED")
+            self.assertTrue(is_sim)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

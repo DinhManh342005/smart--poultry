@@ -48,6 +48,26 @@
 
 ---
 
-## 3. Giới hạn & ghi chú còn lại
+## 3. Giới hạn & ghi chú còn lại (Phase 2)
 - Luồng 2 trong phiên nghiệm thu này chạy trên cấu hình `MEDIA_STORAGE_TYPE=local` với ảnh PNG mẫu 128×128 (không chứa đối tượng gà nên `detections=[]` là đúng kỳ vọng, chứng minh pipeline Docker `web → backend → ai (YOLO+DBSCAN) → mysql` vận hành thông suốt). Chế độ Backblaze B2 (`MEDIA_STORAGE_TYPE=s3`) yêu cầu key cloud B2 riêng theo `P2-TV1-04`.
-- Toàn bộ unit test của simulator (`iot/simulator/test_simulator.py`: 5/5 PASS) và cổng kiểm tra `bash scripts/check_standard.sh` đạt `OK`.
+- Toàn bộ unit test của simulator (`iot/simulator/test_simulator.py`) và cổng kiểm tra `bash scripts/check_standard.sh` đạt `OK`.
+
+---
+
+## 4. Nghiệm thu E2E Phase 3 (`P3-TV3-03` & `P3-TV3-04`)
+
+- **Ngày thực hiện:** `2026-12-21` (UTC `13:33Z` / `20:33` GMT+7) trên nhánh `feature/phase3-e2e-verification` (sau khi merge PR #16 Android, PR #17 `AUTOMATIC` + `Simulation Clock`, PR #18 Desktop Electron).
+- **Môi trường:** Docker Compose full stack dựng mới (`mysql:8.4`, `backend :8080`, `ai :8000->8001`, `web :5173->80`) — `GET /api/v1/health/ready` → `{"status":"UP","checks":{"database":"UP"}}`.
+
+### 4.1. Bảng kết quả kiểm thử Phase 3
+
+| Hạng mục | Phạm vi kiểm thử | Kết quả | Bằng chứng thực tế |
+|---|---|---|---|
+| **Simulation Clock (`DEC-011`)** | `GET /api/v1/simulation/clock` + `iot/simulator/run_scenario.py --use-sim-clock` | **PASS** | `GET /api/v1/simulation/clock` trả `HTTP 200` (công khai cho IoT); `run_scenario.py --use-sim-clock` đọc `currentTime` thành công, gửi 2/2 gói telemetry `HTTP 200`; `test_simulator.py` đạt **6/6 PASS**. |
+| **Chế độ `AUTOMATIC` — Quá nhiệt (`DEC-015`)** | Tạo `control_policy` (`minFanSpeed=20, maxFanSpeed=85`) → bật `AUTOMATIC` → chạy `overheat` | **PASS** | `POST /control-policies` `HTTP 201` (`01a298ce-ca39-702d-9757-5fdfa5f226bc`), `PUT /control-mode` `AUTOMATIC` `HTTP 200`. Khi chạy `overheat` (12/12 gói `200`), Backend **tự động phát lệnh** `commandId=01a298ce-cf26-78df-a192-9053fa07fbc4` (`SET_SPEED 75%`, `sourceMode=AUTOMATIC`), simulator poll & ACK **`ACKNOWLEDGED`** (`actualState: {fanOn: true, speed: 75, heaterOn: false, safeState: false}`). |
+| **Chế độ `AUTOMATIC` — Lỗi cảm biến & Safe-State (`DEC-015`)** | Chạy `sensor-fault` (`quality: BAD` rồi ngắt cảm biến liên tiếp) | **PASS** | Backend ghi nhận **4 lần chặn tự động** do `UNSAFE_SENSOR_QUALITY` (không phát lệnh mù); đồng thời simulator tự kích hoạt **`ENTER SAFE-STATE (CONSECUTIVE_SENSOR_FAULT)`** (`FAN=ON 50%`, `HEATER=OFF`). |
+| **Đa nền tảng (Web + Android + Desktop)** | Đồng bộ 3 client nối cùng 1 Backend Docker `:8080` | **PASS (Web & Android live; Desktop đã merge PR #18)** | Web `:5173` trả `HTTP 200` (`text/html`) + API proxy `200`; Android (`apps/android/`) đã deploy & xác nhận sống trên `emulator-5554` (`10.0.2.2:8080`, `3/3` unit tests PASS, `assembleDebug` BUILD SUCCESSFUL, đủ 4 tab dữ liệu thực); Desktop Electron (`apps/desktop/`) bọc trực tiếp bản build Web + `API_BASE_URL` (chưa chạy `npm ci` trên máy QA hiện tại). |
+
+### 4.2. Trạng thái sau kiểm thử
+- Đã khôi phục chế độ điều khiển `HOUSE_01` về `AI_ASSISTED` (`HTTP 200`) sau khi hoàn tất test `AUTOMATIC`.
+- Không còn lỗi nghiêm trọng trên các luồng lõi Backend, AI, IoT, Web và Android.
