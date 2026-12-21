@@ -18,9 +18,9 @@ Mỗi giai đoạn nằm trong 1 thư mục riêng (`phase-2/`, `phase-3/`, ...)
 
 | Thành viên | Trọng tâm Phase 3 | Thư mục sở hữu chính | File nhiệm vụ Phase 3 | Trạng thái |
 |---|---|---|---|---|
-| **TV1 — Mạnh** | Nâng cấp toàn bộ **Web UI/UX** + Design System chung cho 3 nền tảng | `apps/web/`, `docs/decisions/` | [phase-3/tv1-manh.md](phase-3/tv1-manh.md) | Đang mở (`P3-TV1-01` → `04`) |
-| **TV2 — Đạt** | Backend **`AUTOMATIC` (`DEC-015`) + `Simulation Clock` (`DEC-011`)** + **Desktop Electron (`apps/desktop/`)** | `services/backend/`, `apps/desktop/` | [phase-3/tv2.md](phase-3/tv2.md) | Đang mở (`P3-TV2-01` → `03`) |
-| **TV3 — Thiều** | **Android App (`apps/android/` — Kotlin/Compose)** + đồng bộ `Simulation Clock` IoT + E2E Phase 3 | `apps/android/`, `iot/`, `docs/quality/` | [phase-3/tv3.md](phase-3/tv3.md) | Đang mở (`P3-TV3-01` → `04`) |
+| **TV1 — Mạnh** | Nâng cấp toàn bộ **Web UI/UX** + Design System chung cho 3 nền tảng | `apps/web/`, `docs/decisions/` | [phase-3/tv1-manh.md](phase-3/tv1-manh.md) | Đang mở (UI `demoUI` + Glassmorphism xong; còn nối UI `AUTOMATIC`/`Simulation Clock` & rà soát màn con) |
+| **TV2 — Đạt** | Backend **`AUTOMATIC` (`DEC-015`) + `Simulation Clock` (`DEC-011`)** + **Desktop Electron (`apps/desktop/`)** | `services/backend/`, `apps/desktop/` | [phase-3/tv2.md](phase-3/tv2.md) | **Hoàn tất** (PR #17 & #18 đã merge vào `main`) |
+| **TV3 — Thiều** | **Android App (`apps/android/` — Kotlin/Compose)** + đồng bộ `Simulation Clock` IoT + E2E Phase 3 | `apps/android/`, `iot/`, `docs/quality/` | [phase-3/tv3.md](phase-3/tv3.md) | **Hoàn tất** (PR #16 Android & PR #19 Simulation Clock IoT + E2E Phase 3 đã merge) |
 
 ## 2. Trạng thái `OPEN_DECISIONS` (20/20 `APPROVED`)
 

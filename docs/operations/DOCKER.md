@@ -109,9 +109,13 @@ docker compose -f infra/compose.yaml down -v
 | AI Service (FastAPI) | 8001 | `${AI_SERVICE_PORT}` (8001) | `http://localhost:8001` | `http://ai:8001` (`AI_SERVICE_URL`) |
 | Web (React) | 80 | `${WEB_PORT}` (5173) | `http://localhost:5173` | `http://web:80` |
 
-**Lưu ý riêng cho container `ai`:**
-- `compose.yaml` tự động mount `services/ai/artifacts/models` và `services/ai/artifacts/annotated` vào `/app/artifacts/...` cùng volume `ai_hf_cache` cho Hugging Face (`amazon/chronos-bolt-tiny`), nên model chỉ tải lần đầu và không bị mất khi restart container.
-- Nếu chưa có sẵn file `chicken_yolov11s.pt`, container `ai` sẽ tự tải từ Hugging Face ở lần gọi `/internal/v1/vision/detect` đầu tiên (`AUTO_DOWNLOAD_MODELS=true`).
+**Lưu ý riêng cho container `ai` (model `.pt`):**
+- File trọng số `.pt` **không commit vào Git** (`.gitignore` chặn `**/*.pt`), nên thành viên khác clone repo về **vẫn chạy toàn bộ dự án bình thường** mà không cần chép tay file `.pt`.
+- `compose.yaml` tự động mount `services/ai/artifacts/models` và `services/ai/artifacts/annotated` vào `/app/artifacts/...` cùng volume `ai_hf_cache` cho Hugging Face (`amazon/chronos-bolt-tiny`).
+- Thứ tự tự nạp model YOLO của AI service:
+  1. `chicken_yolov11s_finetuned.pt` (bản fine-tune đa chuồng `mAP@0.5 = 0.9537`, nếu có sẵn trên máy)
+  2. `chicken_yolov11s.pt` (nếu có sẵn, hoặc **tự động tải từ Hugging Face Hub** khi `AUTO_DOWNLOAD_MODELS=true`)
+  3. Chế độ `mock` an toàn nếu không có mạng và không có file local (container vẫn lên healthy bình thường).
 
 ---
 

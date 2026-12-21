@@ -9,7 +9,7 @@ description: >
 
 # Smart Poultry — Spatial Glassmorphism Design System (Web · Desktop · Android)
 
-Phong cách thống nhất toàn hệ thống: **Spatial Glassmorphism (visionOS-inspired)** với **2 chế độ song song (Light Daylight Glass + Dark Nocturne Glass)**, có chiều sâu 3 lớp kính nổi rõ ràng, ánh sáng nền ấm-ngọc dịu và độ tương phản chữ đạt chuẩn WCAG AA (`>= 4.5:1`).
+Phong cách thống nhất toàn hệ thống: **Clean AgriTech Glassmorphism** — **bố cục gọn gàng, trực quan kiểu `demoUI.html`** kết hợp **hiệu ứng kính mờ 2 chế độ (Light Daylight Glass + Dark Nocturne Glass)** và **4 thẻ KPI gradient nổi bật**.
 
 ---
 
@@ -22,7 +22,8 @@ Phong cách thống nhất toàn hệ thống: **Spatial Glassmorphism (visionOS
   3. **KHÔNG tự sáng tạo theme mới, bảng màu mới hay thuật ngữ mới** làm lệch với giao diện Web.
 - **Checklist đồng bộ 5 điểm bắt buộc kiểm tra trước khi hoàn thành màn hình:**
   - [ ] Hỗ trợ song song cả **Light Daylight Glass** và **Dark Nocturne Glass** (đúng mã màu ở §1).
-  - [ ] Có đủ **3 lớp chiều sâu visionOS** (nền ambient có quầng sáng chuyển động mềm → thanh Dock/Topbar kính nổi capsule → thẻ Bento bo góc `22px–26px` có viền phản sáng định hướng trên/trái, thẻ `.glass-spotlight` và nút tròn `.glass-medallion`).
+  - [ ] Có đủ **hiệu ứng Glassmorphism trên nền bố cục gọn**: nền `.app-ambient-bg` có mesh gradient + 2 quầng sáng mờ → thanh Sidebar/Topbar full chiều cao `.glass-chrome` (`backdrop-filter: blur(22px)`) → thẻ bo góc `16px` (`rounded-2xl`) `.glass-surface` có viền phản sáng cạnh trên.
+  - [ ] Sidebar active dùng nền `gradient-primary` xanh ngọc chữ trắng; Dashboard mở đầu bằng **4 thẻ KPI gradient** (`gradient-primary`, `gradient-blue`, `gradient-orange`, `gradient-purple`) có độ trong nhẹ và viền kính `border-white/25`.
   - [ ] Khớp 1-1 màu sắc & nhãn trạng thái (`Bình thường` / `Cảnh báo` / `Nguy hiểm` / `Trễ` / `Trực tuyến` / `Ngoại tuyến`).
   - [ ] Khớp cấu trúc thông tin với Web: Dashboard KPI + biểu đồ, Giám sát IoT gom theo **Khu vực (`ZONE_A`, `ZONE_B`)**, Điều khiển 3 chế độ (`Thủ công` / `AI hỗ trợ` / `Tự động`), Camera AI Vision, và ẩn/khóa thao tác vượt quyền cho `STAFF`.
   - [ ] Số đo dùng font monospace / `tabular-nums` để không bị nhảy cột khi cập nhật realtime.
@@ -54,10 +55,9 @@ Không bao giờ đặt thẻ phẳng đơn điệu trên nền một màu. Mọ
 2. **Layer 1 — Floating Chrome / Sidebar / Shell (`.glass-chrome`):**
    - Light: `rgb(255 255 255 / 0.68)`, `backdrop-filter: blur(24px) saturate(175%)`, viền phản sáng `1px solid rgb(255 255 255 / 0.82)`, đổ bóng mềm nhiều tầng + `inset 0 1px 0 rgb(255 255 255 / 0.9)`.
    - Dark: `rgb(14 23 30 / 0.62)`, `backdrop-filter: blur(26px) saturate(180%)`, viền phản sáng trên/trái `1px solid rgb(255 255 255 / 0.14)`, đổ bóng sâu `0 20px 50px -16px rgb(0 0 0 / 0.65)` + `inset 0 1px 0 rgb(255 255 255 / 0.16)`.
-3. **Layer 2 — Elevated Spatial Bento Cards, Spotlights & Medallions (`.glass-surface`, `.glass-spotlight`, `.glass-subtile`, `.glass-medallion`):**
-   - Bo góc lớn chuẩn visionOS Spatial Bento: **`22px–26px` (`rounded-2xl` = `1.625rem`)** cho card chính, **`18px–20px` (`.glass-subtile`)** cho ô con bên trong, **`999px` (`rounded-full`)** cho thanh Topbar, pill lọc chuồng, nút tròn `.glass-medallion` và nút hành động.
-   - Viền phản sáng định hướng (`border-top-color` sáng hơn cạnh bên/dưới) + `backdrop-filter: blur(26px–30px) saturate(190%–200%)` để ánh sáng từ 2 quầng orb nền khúc xạ sống động qua kính.
-   - **UX chuẩn thao tác 1 chạm:** Luôn dùng **Pill chọn chuồng 1 chạm** thay cho dropdown rườm rà khi `<= 6` chuồng; đặt nút chuyển nhanh `Cảm biến ↔ Điều khiển ↔ Camera AI ↔ Cảnh báo` ngay trên thanh điều hướng ngữ cảnh và hỗ trợ tìm nhanh `Ctrl+K`.
+3. **Layer 2 — Frosted Glass Cards & Gradient Stat Cards (`.glass-surface`, `Card`, `.gradient-*`):**
+   - Bo góc đồng nhất hiện đại: **`16px` (`rounded-2xl`)** cho card chính và thẻ KPI gradient, **`8px–10px` (`rounded-lg`)** cho nút bấm/mục menu, **`999px` (`rounded-full`)** cho badge/status pill.
+   - Bố cục đơn giản, ít chia nhỏ: Sidebar full chiều cao bên trái + Topbar 1 hàng gọn; mọi luồng chính bấm thẳng từ Dashboard hoặc Sidebar (`Tổng quan` → `4 thẻ KPI` → `Biểu đồ 2/3 + Rủi ro 1/3` → `Sơ đồ chuồng 1/3 + Cảnh báo 2/3` → `Tiến độ đàn 2/3 + Đề xuất AI 1/3`).
 
 ---
 

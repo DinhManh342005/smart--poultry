@@ -254,7 +254,8 @@ CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "800
 |----------|---------|-------------|
 | `SERVICE_PORT` | 8001 | Service port |
 | `LOG_LEVEL` | INFO | Logging level |
-| `YOLO_MODEL_PATH` | ./artifacts/models/yolov8n.pt | YOLO model path |
+| `YOLO_MODEL_PATH` | (auto) | Tùy chọn: ghi đè đường dẫn `.pt`. Mặc định tự tìm `chicken_yolov11s_finetuned.pt` → `chicken_yolov11s.pt` (tự tải từ HF nếu `AUTO_DOWNLOAD_MODELS=true`) → `mock` |
+| `AUTO_DOWNLOAD_MODELS` | true (trong Compose) | Tự tải `chicken_yolov11s.pt` nếu máy chưa có sẵn file `.pt` local |
 | `DEVICE` | auto | cuda/cpu/auto |
 | `MAX_IMAGE_SIZE` | 1280 | Max image dimension |
 | `DEFAULT_FORECAST_HORIZON_MIN` | 10 | Default forecast horizon |
