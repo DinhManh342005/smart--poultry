@@ -1,0 +1,128 @@
+"use strict";
+
+const desktopApi = window.smartPoultryDesktop;
+
+const formEl = document.getElementById("settingsForm");
+const urlInput = document.getElementById("apiBaseUrlInput");
+const notificationsToggle = document.getElementById("notificationsToggle");
+const trayToggle = document.getElementById("trayToggle");
+const probeBanner = document.getElementById("probeBanner");
+const testConnBtn = document.getElementById("testConnBtn");
+const testNotifyBtn = document.getElementById("testNotifyBtn");
+const cancelBtn = document.getElementById("cancelBtn");
+const saveBtn = document.getElementById("saveBtn");
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+const runtimeFooter = document.getElementById("runtimeFooter");
+
+let currentTheme = "dark";
+
+function applyTheme(mode) {
+  const effectiveDark =
+    mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  currentTheme = effectiveDark ? "dark" : "light";
+  document.documentElement.classList.toggle("dark", effectiveDark);
+  themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+}
+
+function showBanner(kind, message) {
+  probeBanner.className = `status-banner ${kind}`;
+  probeBanner.textContent = message;
+}
+
+async function init() {
+  if (!desktopApi) {
+    showBanner("error", "Không tìm thấy cầu nối IPC của Smart Poultry Desktop.");
+    return;
+  }
+
+  try {
+    const [config, runtime] = await Promise.all([desktopApi.getConfig(), desktopApi.getRuntimeInfo()]);
+    urlInput.value = config.apiBaseUrl || "http://localhost:8080/api/v1";
+    notificationsToggle.checked = Boolean(config.notificationsEnabled);
+    trayToggle.checked = Boolean(config.minimizeToTrayOnClose);
+    applyTheme(config.theme || "system");
+
+    runtimeFooter.textContent = `v${runtime.appVersion} · Electron ${runtime.electronVersion} · Node ${runtime.nodeVersion} · ${runtime.platform}`;
+  } catch (err) {
+    showBanner("error", `Không thể đọc cấu hình hiện tại: ${err.message}`);
+  }
+}
+
+document.querySelectorAll(".preset-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const presetUrl = btn.getAttribute("data-url");
+    if (presetUrl) {
+      urlInput.value = presetUrl;
+      urlInput.focus();
+    }
+  });
+});
+
+themeToggleBtn.addEventListener("click", () => {
+  applyTheme(currentTheme === "dark" ? "light" : "dark");
+});
+
+testConnBtn.addEventListener("click", async () => {
+  if (!desktopApi) return;
+  testConnBtn.disabled = true;
+  showBanner("info", "Đang kiểm tra kết nối tới /api/v1/health/ready…");
+  try {
+    const result = await desktopApi.testConnection(urlInput.value);
+    if (result.ok) {
+      urlInput.value = result.normalizedUrl;
+      showBanner("ok", result.message);
+    } else {
+      showBanner("error", result.message);
+    }
+  } catch (err) {
+    showBanner("error", err.message || "Kiểm tra kết nối thất bại.");
+  } finally {
+    testConnBtn.disabled = false;
+  }
+});
+
+testNotifyBtn.addEventListener("click", async () => {
+  if (!desktopApi) return;
+  const shown = await desktopApi.sendTestNotification();
+  if (shown) {
+    showBanner("ok", "Đã gửi thông báo thử nghiệm ra màn hình hệ điều hành.");
+  } else {
+    showBanner("error", "Hệ điều hành hiện không hỗ trợ hoặc đang tắt thông báo Desktop.");
+  }
+});
+
+cancelBtn.addEventListener("click", () => {
+  if (desktopApi) {
+    void desktopApi.closeSettings();
+  }
+});
+
+formEl.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!desktopApi) return;
+  saveBtn.disabled = true;
+  try {
+    const res = await desktopApi.saveConfig({
+      apiBaseUrl: urlInput.value,
+      notificationsEnabled: notificationsToggle.checked,
+      minimizeToTrayOnClose: trayToggle.checked,
+      theme: currentTheme,
+    });
+    urlInput.value = res.config.apiBaseUrl;
+    showBanner(
+      "ok",
+      res.serverChanged
+        ? "Đã lưu cấu hình máy chủ mới và tải lại ứng dụng."
+        : "Đã lưu cài đặt Desktop thành công.",
+    );
+    setTimeout(() => {
+      void desktopApi.closeSettings();
+    }, 650);
+  } catch (err) {
+    showBanner("error", err.message || "Không thể lưu cấu hình.");
+  } finally {
+    saveBtn.disabled = false;
+  }
+});
+
+void init();

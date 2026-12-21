@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cấu hình máy chủ — Smart Poultry Desktop</title>
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body class="app-ambient-bg">
+    <main class="shell">
+      <header class="glass-chrome topbar">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">SP</div>
+          <div>
+            <h1>Smart Poultry Desktop</h1>
+            <p class="subtitle">Cấu hình máy chủ Backend &amp; Thông báo hệ thống</p>
+          </div>
+        </div>
+        <button id="themeToggleBtn" type="button" class="glass-pill-btn" title="Đổi giao diện Sáng / Tối">
+          Chế độ Sáng
+        </button>
+      </header>
+
+      <section class="glass-surface card">
+        <div class="section-head">
+          <h2>Địa chỉ máy chủ API (API_BASE_URL)</h2>
+          <span class="badge-chip">DEC-017</span>
+        </div>
+        <p class="muted">
+          Nhập địa chỉ Backend Spring Boot để kết nối trực tiếp từ ứng dụng Desktop (hỗ trợ Localhost, LAN,
+          Cloudflare Tunnel và ngrok).
+        </p>
+
+        <form id="settingsForm" class="form-stack" novalidate>
+          <label class="field">
+            <span class="field-label">URL Backend API</span>
+            <input
+              id="apiBaseUrlInput"
+              type="url"
+              class="glass-input tabular"
+              placeholder="http://localhost:8080/api/v1"
+              autocomplete="off"
+              required
+            />
+          </label>
+
+          <div class="preset-row" aria-label="Mẫu địa chỉ nhanh">
+            <button type="button" class="preset-pill" data-url="http://localhost:8080/api/v1">
+              Localhost (:8080)
+            </button>
+            <button type="button" class="preset-pill" data-url="http://127.0.0.1:8080/api/v1">
+              127.0.0.1 (:8080)
+            </button>
+            <button type="button" class="preset-pill" data-url="http://192.168.1.10:8080/api/v1">
+              Mẫu mạng LAN
+            </button>
+          </div>
+
+          <div id="probeBanner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+          <div class="divider"></div>
+
+          <div class="section-head">
+            <h2>Tính năng Desktop &amp; Khay hệ thống</h2>
+          </div>
+
+          <label class="toggle-row glass-subtile">
+            <div>
+              <span class="toggle-title">Thông báo Desktop khi có cảnh báo Nguy hiểm (CRITICAL)</span>
+              <span class="toggle-desc">
+                Tự động hiển thị thông báo hệ điều hành ngay cả khi cửa sổ đang thu nhỏ xuống khay.
+              </span>
+            </div>
+            <input id="notificationsToggle" type="checkbox" checked />
+          </label>
+
+          <label class="toggle-row glass-subtile">
+            <div>
+              <span class="toggle-title">Thu nhỏ về khay hệ thống khi bấm đóng cửa sổ</span>
+              <span class="toggle-desc">
+                Giữ ứng dụng giám sát ngầm ở System Tray (bấm chuột phải vào biểu tượng để thoát hẳn).
+              </span>
+            </div>
+            <input id="trayToggle" type="checkbox" checked />
+          </label>
+
+          <div class="actions">
+            <div class="actions-left">
+              <button id="testConnBtn" type="button" class="btn-secondary">Kiểm tra kết nối</button>
+              <button id="testNotifyBtn" type="button" class="btn-ghost">Thử thông báo</button>
+            </div>
+            <div class="actions-right">
+              <button id="cancelBtn" type="button" class="btn-ghost">Đóng</button>
+              <button id="saveBtn" type="submit" class="btn-primary">Lưu &amp; Áp dụng</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <footer id="runtimeFooter" class="runtime-footer tabular">Đang tải thông tin môi trường…</footer>
+    </main>
+
+    <script src="./settings.js"></script>
+  </body>
+</html>
