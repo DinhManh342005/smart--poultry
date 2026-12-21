@@ -205,10 +205,14 @@ static bool formatTimestamp(char* buf, size_t len) {
 
 static float round1(float v) { return roundf(v * 10.0f) / 10.0f; }
 
+// MQ-2/MQ-135 cap nguon 5V (VIN) tren Wokwi co dien ap nen khong khi sach ~1.5V (raw ~1800)
+static const int ADC_CLEAN_BASELINE = 1800;
+
 static int scaleRawAdcToAqiIndex(int rawAdc) {
-  if (rawAdc <= 0) return 0;
+  if (rawAdc <= ADC_CLEAN_BASELINE) return 0;
   if (rawAdc >= ADC_MAX) return 500;
-  return (rawAdc * 500 + (ADC_MAX / 2)) / ADC_MAX;
+  int span = ADC_MAX - ADC_CLEAN_BASELINE;
+  return ((rawAdc - ADC_CLEAN_BASELINE) * 500 + (span / 2)) / span;
 }
 
 static Zone* findZone(char c) {
