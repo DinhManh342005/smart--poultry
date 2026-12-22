@@ -1,6 +1,8 @@
 /*
- * Smart Poultry - IoT Wokwi Simulator (TV3 + Backend Wave 2 Integration)
- * 1 ESP32 giam sat 2 khu vuc doc lap (ZONE_A, ZONE_B) + 1 Actuator Quat thong gio (GPIO26 LED)
+ * Smart Poultry - IoT Wokwi Simulator (TV3 + Backend Integration)
+ * 1 ESP32 giam sat 2 khu vuc doc lap (ZONE_A, ZONE_B) + 2 Actuator:
+ *   - Quat thong gio FAN (GPIO26, LED xanh duong, PWM)
+ *   - Den suoi / um HEATER (GPIO27, LED cam, ON/OFF + Safe-State OFF)
  *
  * Tuong thich hop dong:
  *  - POST /api/v1/iot/telemetry (TELEMETRY_CONTRACT.md v1.0)
@@ -23,6 +25,7 @@
 // ============================== CAU HINH MAC DINH ==============================
 // Co the sua truc tiep tai day HOAC doi nong qua Serial: HOST <domain>, TOKEN <token>, SEND ON
 static const char* DEFAULT_DEVICE_ID     = "ESP32_POULTRY_01";
+static const char* DEFAULT_HEATER_ID     = "HEATER_01";
 static const char* DEFAULT_HOUSE_ID      = "HOUSE_01";
 static const char* DEFAULT_SCHEME        = "https";
 static const char* DEFAULT_BACKEND_HOST  = "PLACEHOLDER_TUNNEL_HOST";
@@ -44,7 +47,8 @@ static const uint8_t PIN_DHT_A   = 19;  // ZONE_A: DHT22 SDA
 static const uint8_t PIN_GAS_A   = 34;  // ZONE_A: MQ-2 AO (ADC1_CH6)
 static const uint8_t PIN_DHT_B   = 18;  // ZONE_B: DHT22 SDA
 static const uint8_t PIN_GAS_B   = 35;  // ZONE_B: MQ-2 AO (ADC1_CH7)
-static const uint8_t PIN_FAN_LED = 26;  // Actuator mo phong Quat thong gio (PWM LED)
+static const uint8_t PIN_FAN_LED    = 26;  // Actuator mo phong Quat thong gio (PWM LED xanh)
+static const uint8_t PIN_HEATER_LED = 27;  // Actuator mo phong Den suoi / um (LED cam, DEC-015 Safe-State OFF)
 
 // --- Wi-Fi Wokwi ---
 static const char*    WIFI_SSID               = "Wokwi-GUEST";
@@ -72,6 +76,7 @@ static const int   GAS_SAMPLES    = 8;
 
 // --- Gia tri kich ban mo phong ---
 static const float SIM_HIGH_TEMP_C  = 38.5f;
+static const float SIM_LOW_TEMP_C   = 14.5f;
 static const float SIM_ABN_HUMIDITY = 95.0f;
 static const int   SIM_LOW_AIR_RAW  = 3200;
 
@@ -81,7 +86,7 @@ static const time_t MIN_VALID_EPOCH = 1735689600;  // 2025-01-01T00:00:00Z
 // ============================== KIEU DU LIEU ==============================
 enum Scenario : uint8_t {
   SC_NORMAL = 0, SC_HIGH_TEMPERATURE, SC_ABNORMAL_HUMIDITY,
-  SC_LOW_AIR_QUALITY, SC_SENSOR_ERROR, SC_SENSOR_DISCONNECTED, SC_COUNT
+  SC_LOW_AIR_QUALITY, SC_SENSOR_ERROR, SC_SENSOR_DISCONNECTED, SC_LOW_TEMPERATURE, SC_COUNT
 };
 
 enum SensorStatus : uint8_t { ST_OK = 0, ST_READ_ERROR, ST_OUT_OF_RANGE, ST_DISCONNECTED };
@@ -115,10 +120,13 @@ struct Zone {
 struct ActuatorState {
   bool    fanOn;
   uint8_t speedPercent;
+  bool    heaterOn;
+  float   heaterTargetC;
 };
 
 struct RuntimeConfig {
   char     deviceId[64];
+  char     heaterDeviceId[64];
   char     houseId[64];
   char     scheme[8];
   char     host[128];
@@ -135,13 +143,15 @@ static Zone zones[2] = {
 static const size_t ZONE_COUNT = 2;
 
 static RuntimeConfig cfg;
-static ActuatorState actuator = { false, 0 };
+static ActuatorState actuator = { false, 0, false, 0.0f };
 
 static bool     ntpStarted             = false;
 static uint32_t lastNtpSyncMs          = 0;
 static uint32_t lastZoneStepMs         = 0;
 static size_t   nextZoneIndex          = 0;
 static uint32_t lastCommandPollMs      = 0;
+static bool     pollHeaterNext         = false;
+static bool     warnedMissingHeater    = false;
 static uint32_t lastHttpFinishMs       = 0;
 static uint32_t lastBackendContactMs   = 0;
 static uint32_t lastWifiTryMs          = 0;
@@ -174,6 +184,7 @@ static const char* scenarioName(Scenario s) {
     case SC_LOW_AIR_QUALITY:     return "LOW_AIR_QUALITY";
     case SC_SENSOR_ERROR:        return "SENSOR_ERROR";
     case SC_SENSOR_DISCONNECTED: return "SENSOR_DISCONNECTED";
+    case SC_LOW_TEMPERATURE:     return "LOW_TEMPERATURE";
     default:                     return "UNKNOWN";
   }
 }
@@ -367,6 +378,11 @@ static void applyScenario(const Zone& z, Reading& r) {
       r.tempValid = r.humValid = r.airValid = false;
       r.thStatus = ST_DISCONNECTED;
       r.aqStatus = ST_DISCONNECTED;
+      break;
+    case SC_LOW_TEMPERATURE:
+      r.temperature = SIM_LOW_TEMP_C; r.tempValid = true;
+      if (!r.humValid) { r.humidity = 55.0f; r.humValid = true; }
+      r.thStatus = ST_OK;
       break;
     default:
       return;
@@ -590,15 +606,23 @@ static void processZone(Zone& z) {
 static void applyFanHardwareState(bool on, uint8_t speedPercent) {
   actuator.fanOn = on && (speedPercent > 0);
   actuator.speedPercent = actuator.fanOn ? speedPercent : 0;
-  if (!actuator.fanOn) {
-    digitalWrite(PIN_FAN_LED, LOW);
-  } else if (actuator.speedPercent >= 100) {
-    digitalWrite(PIN_FAN_LED, HIGH);
-  } else {
-    analogWrite(PIN_FAN_LED, ((int)actuator.speedPercent * 255) / 100);
-  }
+  // Luon dung analogWrite (0..255) tren ESP32 de tranh LEDC PWM ghi de digitalWrite(LOW)
+  int duty = !actuator.fanOn ? 0
+           : (actuator.speedPercent >= 100 ? 255 : (((int)actuator.speedPercent * 255) / 100));
+  analogWrite(PIN_FAN_LED, duty);
   Serial.printf("[ACT  ] FAN -> %s (speed=%u%%)\n",
                 actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
+}
+
+static void applyHeaterHardwareState(bool on, float targetC) {
+  actuator.heaterOn = on;
+  actuator.heaterTargetC = on ? targetC : 0.0f;
+  digitalWrite(PIN_HEATER_LED, actuator.heaterOn ? HIGH : LOW);
+  if (actuator.heaterOn && actuator.heaterTargetC > 0.0f) {
+    Serial.printf("[ACT  ] HEATER -> ON (target=%.1f C)\n", actuator.heaterTargetC);
+  } else {
+    Serial.printf("[ACT  ] HEATER -> %s\n", actuator.heaterOn ? "ON" : "OFF");
+  }
 }
 
 // ============================== SAFE-STATE WATCHDOG (DEC-015) ==============================
@@ -607,9 +631,10 @@ static void enterSafeState(const char* reason) {
     safeStateActive = true;
     strncpy(safeStateReason, reason, sizeof(safeStateReason) - 1);
     safeStateReason[sizeof(safeStateReason) - 1] = '\0';
-    Serial.printf("[SAFE ] KICH HOAT SAFE-STATE (reason=%s) -> giu thong gio an toan %u%%\n",
+    Serial.printf("[SAFE ] KICH HOAT SAFE-STATE (reason=%s) -> FAN=%u%%, HEATER=OFF\n",
                   safeStateReason, (unsigned)SAFE_STATE_FAN_SPEED_PCT);
     applyFanHardwareState(true, SAFE_STATE_FAN_SPEED_PCT);
+    applyHeaterHardwareState(false, 0.0f);
   }
 }
 
@@ -674,17 +699,59 @@ static bool executeDeviceCommand(const char* commandType, JsonObjectConst desire
   return false;
 }
 
-static void sendCommandAck(const char* commandId, bool ok, const char* failureReason) {
+static bool executeHeaterCommand(const char* commandType, JsonObjectConst desiredState,
+                                 char* failureReason, size_t reasonLen) {
+  failureReason[0] = '\0';
+  float targetC = 0.0f;
+  if (!desiredState.isNull()) {
+    if (desiredState["targetC"].is<float>() || desiredState["targetC"].is<int>()) {
+      targetC = desiredState["targetC"].as<float>();
+    } else if (desiredState["targetTemperatureC"].is<float>() || desiredState["targetTemperatureC"].is<int>()) {
+      targetC = desiredState["targetTemperatureC"].as<float>();
+    }
+  }
+  if (strcmp(commandType, "TURN_ON") == 0) {
+    applyHeaterHardwareState(true, targetC > 0.0f ? targetC : 28.0f);
+    return true;
+  }
+  if (strcmp(commandType, "TURN_OFF") == 0) {
+    applyHeaterHardwareState(false, 0.0f);
+    return true;
+  }
+  if (strcmp(commandType, "SET_TARGET") == 0) {
+    if (targetC < 10.0f || targetC > 45.0f) {
+      snprintf(failureReason, reasonLen, "targetC out of safe bounds (10..45 C)");
+      return false;
+    }
+    const char* power = desiredState["power"] | "ON";
+    bool turnOn = strcasecmp(power, "OFF") != 0;
+    applyHeaterHardwareState(turnOn, targetC);
+    return true;
+  }
+  snprintf(failureReason, reasonLen, "Unsupported heater commandType: %s", commandType);
+  return false;
+}
+
+static void sendCommandAckForDevice(const char* targetDeviceId, bool isHeater,
+                                    const char* commandId, bool ok, const char* failureReason) {
   char path[160];
-  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/%s/ack", cfg.deviceId, commandId);
+  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/%s/ack", targetDeviceId, commandId);
   char url[256];
   if (!buildBackendUrl(path, url, sizeof(url))) return;
 
   JsonDocument ackDoc;
   ackDoc["status"] = ok ? "ACKNOWLEDGED" : "FAILED";
   JsonObject actual = ackDoc["actualState"].to<JsonObject>();
-  actual["fanOn"] = actuator.fanOn;
-  actual["speed"] = actuator.speedPercent;
+  if (isHeater) {
+    actual["heaterOn"] = actuator.heaterOn;
+    actual["power"] = actuator.heaterOn ? "ON" : "OFF";
+    if (actuator.heaterTargetC > 0.0f) {
+      actual["targetC"] = actuator.heaterTargetC;
+    }
+  } else {
+    actual["fanOn"] = actuator.fanOn;
+    actual["speed"] = actuator.speedPercent;
+  }
   actual["safeState"] = safeStateActive;
   if (!ok && failureReason != nullptr && failureReason[0] != '\0') {
     ackDoc["failureReason"] = failureReason;
@@ -698,24 +765,38 @@ static void sendCommandAck(const char* commandId, bool ok, const char* failureRe
   serializeJson(ackDoc, body, sizeof(body));
   char resp[256] = {0};
   int code = performHttpRequest("POST", url, body, resp, sizeof(resp));
-  Serial.printf("[ACK  ] cmd=%s status=%s -> HTTP %d %s\n",
-                commandId, ok ? "ACKNOWLEDGED" : "FAILED", code, resp);
+  Serial.printf("[ACK  ][%s] cmd=%s status=%s -> HTTP %d %s\n",
+                targetDeviceId, commandId, ok ? "ACKNOWLEDGED" : "FAILED", code, resp);
 }
 
-static void pollPendingCommands() {
+static void pollPendingCommandsForDevice(const char* targetDeviceId, bool isHeater) {
   if (cfg.printOnly || !backendConfigured() || WiFi.status() != WL_CONNECTED) {
     return;
   }
+  if (targetDeviceId == nullptr || targetDeviceId[0] == '\0') {
+    return;
+  }
   char path[128];
-  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/pending", cfg.deviceId);
+  snprintf(path, sizeof(path), "/api/v1/devices/%s/commands/pending", targetDeviceId);
   char url[256];
   if (!buildBackendUrl(path, url, sizeof(url))) return;
 
   char resp[1536] = {0};
   int code = performHttpRequest("GET", url, nullptr, resp, sizeof(resp));
-  if (code < 200 || code >= 300) {
-    Serial.printf("[POLL ] HTTP FAIL code=%d\n", code);
+  if (code == 404 && isHeater) {
+    if (!warnedMissingHeater) {
+      Serial.printf("[POLL ][%s] Chua dang ky den suoi tren Backend (HTTP 404). Dang ky %s (ACTUATOR_HEATER) de dieu khien.\n",
+                    targetDeviceId, targetDeviceId);
+      warnedMissingHeater = true;
+    }
     return;
+  }
+  if (code < 200 || code >= 300) {
+    Serial.printf("[POLL ][%s] HTTP FAIL code=%d\n", targetDeviceId, code);
+    return;
+  }
+  if (isHeater) {
+    warnedMissingHeater = false;
   }
   lastBackendContactMs = millis();
   if (resp[0] == '\0') {
@@ -725,7 +806,7 @@ static void pollPendingCommands() {
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, resp);
   if (err) {
-    Serial.printf("[POLL ] Loi parse JSON pending commands: %s\n", err.c_str());
+    Serial.printf("[POLL ][%s] Loi parse JSON pending commands: %s\n", targetDeviceId, err.c_str());
     return;
   }
   JsonArrayConst data = doc["data"].as<JsonArrayConst>();
@@ -740,19 +821,33 @@ static void pollPendingCommands() {
     if (commandId[0] == '\0' || commandType[0] == '\0') continue;
 
     if (isIdempotencyKeyExecuted(idempotencyKey)) {
-      Serial.printf("[POLL ] Bo qua lenh trung idempotencyKey=%s, gui lai ACK\n", idempotencyKey);
-      sendCommandAck(commandId, true, nullptr);
+      Serial.printf("[POLL ][%s] Bo qua lenh trung idempotencyKey=%s, gui lai ACK\n",
+                    targetDeviceId, idempotencyKey);
+      sendCommandAckForDevice(targetDeviceId, isHeater, commandId, true, nullptr);
       continue;
     }
 
-    Serial.printf("[POLL ] Nhan lenh cmdId=%s type=%s key=%s\n", commandId, commandType, idempotencyKey);
+    Serial.printf("[POLL ][%s] Nhan lenh cmdId=%s type=%s key=%s\n",
+                  targetDeviceId, commandId, commandType, idempotencyKey);
     char reason[128];
-    bool ok = executeDeviceCommand(commandType, cmd["desiredState"].as<JsonObjectConst>(),
-                                   reason, sizeof(reason));
+    bool ok = isHeater
+        ? executeHeaterCommand(commandType, cmd["desiredState"].as<JsonObjectConst>(), reason, sizeof(reason))
+        : executeDeviceCommand(commandType, cmd["desiredState"].as<JsonObjectConst>(), reason, sizeof(reason));
     if (ok) {
       recordExecutedIdempotencyKey(idempotencyKey);
     }
-    sendCommandAck(commandId, ok, reason);
+    sendCommandAckForDevice(targetDeviceId, isHeater, commandId, ok, reason);
+  }
+}
+
+static void pollPendingCommands() {
+  bool hasHeater = cfg.heaterDeviceId[0] != '\0';
+  if (hasHeater && pollHeaterNext) {
+    pollHeaterNext = false;
+    pollPendingCommandsForDevice(cfg.heaterDeviceId, true);
+  } else {
+    pollHeaterNext = hasHeater;
+    pollPendingCommandsForDevice(cfg.deviceId, false);
   }
 }
 
@@ -763,22 +858,25 @@ static void printHelp() {
   Serial.println("        HTTP <host> <port>    dat HTTP thuong (vd: HTTP 192.168.1.10 8080)");
   Serial.println("        TOKEN <device-token>  cap nhat X-Device-Token");
   Serial.println("        ID <device> <house>   cap nhat deviceId va houseId");
+  Serial.println("        HEATER <id|OFF>       cap nhat ma den suoi (mac dinh: HEATER_01) hoac tat poll");
   Serial.println("        SEND ON|OFF           bat/tat gui HTTP");
   Serial.println("        POLL                  poll lenh dieu khien ngay lap tuc");
   Serial.println("        SYNC                  dong bo lai dong ho NTP UTC ngay lap tuc");
   Serial.println("        SAFESTATE             kich hoat thu che do an toan (DEC-015)");
-  Serial.println("        MODE [A|B] <0-5>      0=NORMAL 1=HIGH_TEMP 2=ABN_HUM 3=LOW_AIR 4=ERR 5=DISCONNECT");
+  Serial.println("        MODE [A|B] <0-6>      0=NORMAL 1=HIGH_TEMP 2=ABN_HUM 3=LOW_AIR 4=ERR 5=DISCONNECT 6=LOW_TEMP");
   Serial.println("        STATUS | HELP");
 }
 
 static void printStatus() {
-  Serial.printf("[STAT ] device=%s house=%s scheme=%s host=%s:%u sendMode=%s wifi=%s ntp=%s\n",
-                cfg.deviceId, cfg.houseId, cfg.scheme, cfg.host, (unsigned)cfg.port,
+  Serial.printf("[STAT ] device=%s heater=%s house=%s scheme=%s host=%s:%u sendMode=%s wifi=%s ntp=%s\n",
+                cfg.deviceId, cfg.heaterDeviceId[0] ? cfg.heaterDeviceId : "OFF",
+                cfg.houseId, cfg.scheme, cfg.host, (unsigned)cfg.port,
                 cfg.printOnly ? "PRINT_ONLY" : "HTTP_ACTIVE",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                 timeIsSynced() ? "SYNCED" : "UNSYNCED");
-  Serial.printf("[STAT ] FAN=%s speed=%u%% safeState=%s(%s) sensorFaultStreak=%u\n",
+  Serial.printf("[STAT ] FAN=%s speed=%u%% HEATER=%s(%.1fC) safeState=%s(%s) sensorFaultStreak=%u\n",
                 actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent,
+                actuator.heaterOn ? "ON" : "OFF", actuator.heaterTargetC,
                 safeStateActive ? "ACTIVE" : "OFF", safeStateReason, (unsigned)consecutiveSensorFault);
   for (size_t i = 0; i < ZONE_COUNT; i++) {
     Serial.printf("[STAT ] %s scenario=%s httpOk=%lu httpFail=%lu\n",
@@ -788,7 +886,7 @@ static void printStatus() {
 }
 
 static bool parseScenario(const char* s, Scenario& out) {
-  if (s == nullptr || s[0] < '0' || s[0] > '5' || s[1] != '\0') return false;
+  if (s == nullptr || s[0] < '0' || s[0] > '6' || s[1] != '\0') return false;
   out = (Scenario)(s[0] - '0');
   return true;
 }
@@ -846,6 +944,19 @@ static void handleSerialCommand(char* line) {
       strncpy(cfg.houseId, houseArg, sizeof(cfg.houseId) - 1);
       Serial.printf("[CMD  ] Da dat deviceId=%s houseId=%s\n", cfg.deviceId, cfg.houseId);
     }
+  } else if (strcasecmp(cmd, "HEATER") == 0) {
+    char* hArg = strtok(nullptr, " \t");
+    if (hArg && strcasecmp(hArg, "OFF") == 0) {
+      cfg.heaterDeviceId[0] = '\0';
+      Serial.println("[CMD  ] Da tat poll lenh den suoi.");
+    } else if (hArg) {
+      strncpy(cfg.heaterDeviceId, hArg, sizeof(cfg.heaterDeviceId) - 1);
+      cfg.heaterDeviceId[sizeof(cfg.heaterDeviceId) - 1] = '\0';
+      warnedMissingHeater = false;
+      Serial.printf("[CMD  ] Da dat heaterDeviceId=%s\n", cfg.heaterDeviceId);
+    } else {
+      Serial.println("[CMD  ] Dung: HEATER <deviceCode|OFF>");
+    }
   } else if (strcasecmp(cmd, "MODE") == 0) {
     char* a1 = strtok(nullptr, " \t");
     char* a2 = strtok(nullptr, " \t");
@@ -871,7 +982,10 @@ static void handleSerialCommand(char* line) {
       Serial.println("[CMD  ] SEND OFF (chi in JSON)");
     }
   } else if (strcasecmp(cmd, "POLL") == 0) {
-    pollPendingCommands();
+    pollPendingCommandsForDevice(cfg.deviceId, false);
+    if (cfg.heaterDeviceId[0] != '\0') {
+      pollPendingCommandsForDevice(cfg.heaterDeviceId, true);
+    }
   } else if (strcasecmp(cmd, "SYNC") == 0) {
     triggerNtpSync(true);
   } else if (strcasecmp(cmd, "SAFESTATE") == 0) {
@@ -905,6 +1019,7 @@ static void pollSerial() {
 // ============================== SETUP / LOOP ==============================
 static void initConfigAndHardware() {
   strncpy(cfg.deviceId, DEFAULT_DEVICE_ID, sizeof(cfg.deviceId) - 1);
+  strncpy(cfg.heaterDeviceId, DEFAULT_HEATER_ID, sizeof(cfg.heaterDeviceId) - 1);
   strncpy(cfg.houseId, DEFAULT_HOUSE_ID, sizeof(cfg.houseId) - 1);
   strncpy(cfg.scheme, DEFAULT_SCHEME, sizeof(cfg.scheme) - 1);
   strncpy(cfg.host, DEFAULT_BACKEND_HOST, sizeof(cfg.host) - 1);
@@ -915,6 +1030,8 @@ static void initConfigAndHardware() {
   bootNonce = esp_random();
   pinMode(PIN_FAN_LED, OUTPUT);
   applyFanHardwareState(false, 0);
+  pinMode(PIN_HEATER_LED, OUTPUT);
+  applyHeaterHardwareState(false, 0.0f);
 
   analogReadResolution(12);
   for (size_t i = 0; i < ZONE_COUNT; i++) {

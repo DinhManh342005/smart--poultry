@@ -110,12 +110,31 @@ class DeviceRuntimeState:
             return "[SAFE ] EXIT SAFE-STATE -> normal control resumed"
         return None
 
-    def apply_command(self, cmd: dict[str, Any]) -> tuple[bool, str | None]:
+    def apply_command(self, cmd: dict[str, Any], is_heater: bool = False) -> tuple[bool, str | None]:
         cmd_type = str(cmd.get("commandType", "")).upper()
         desired = cmd.get("desiredState") or {}
         idem_key = str(cmd.get("idempotencyKey") or "")
 
         if idem_key and idem_key in self.executed_keys:
+            return True, None
+
+        if is_heater:
+            if cmd_type == "TURN_ON":
+                self.heater_on = True
+            elif cmd_type == "TURN_OFF":
+                self.heater_on = False
+            elif cmd_type == "SET_TARGET":
+                raw_target = desired.get("targetC")
+                if raw_target is not None:
+                    if not isinstance(raw_target, (int, float)) or isinstance(raw_target, bool):
+                        return False, "Invalid numeric targetC in desiredState"
+                    if raw_target < 10.0 or raw_target > 45.0:
+                        return False, f"targetC {raw_target} out of safe bounds (10..45)"
+                self.heater_on = str(desired.get("power", "ON")).upper() != "OFF"
+            else:
+                return False, f"Unsupported heater commandType: {cmd_type}"
+            if idem_key:
+                self.executed_keys.append(idem_key)
             return True, None
 
         if cmd_type == "TURN_ON":
@@ -175,6 +194,20 @@ def generate_zone_readings(scenario: str, cycle_index: int, zone_id: str) -> lis
         hum = round(70.0 + progress * 1.4, 1)
         aqi = int(round(190 + progress * 18))
         nh3 = round(18.0 + progress * 2.1, 1)
+        return [
+            {"metric": "TEMPERATURE", "value": temp, "unit": "CEL", "quality": "GOOD"},
+            {"metric": "HUMIDITY", "value": hum, "unit": "PERCENT", "quality": "GOOD"},
+            {"metric": "AIR_QUALITY", "value": aqi, "unit": "INDEX", "quality": "GOOD"},
+            {"metric": "NH3", "value": nh3, "unit": "PPM", "quality": "GOOD"},
+        ]
+
+    if scenario == "cold":
+        # Drop progressively from ~17.5 C into CRITICAL low temperature (<15.0 C) to test heater activation
+        progress = min(cycle_index, 10)
+        temp = round(17.5 - progress * 0.4 + zone_offset, 1)
+        hum = round(60.0 + 1.5 * wave, 1)
+        aqi = int(round(105 + 10 * wave))
+        nh3 = round(9.5 + 1.2 * wave, 1)
         return [
             {"metric": "TEMPERATURE", "value": temp, "unit": "CEL", "quality": "GOOD"},
             {"metric": "HUMIDITY", "value": hum, "unit": "PERCENT", "quality": "GOOD"},
@@ -266,13 +299,16 @@ def poll_and_ack_commands(
     token: str,
     state: DeviceRuntimeState,
     dry_run: bool,
+    is_heater: bool = False,
 ) -> bool:
-    if dry_run:
+    if dry_run or not device_id:
         return True
     poll_url = f"{base_url}/api/v1/devices/{device_id}/commands/pending"
     status, resp = http_json_request("GET", poll_url, token)
+    if status == 404 and is_heater:
+        return True
     if not (200 <= status < 300) or not isinstance(resp, dict):
-        print(f"[POLL ] FAIL HTTP {status}: {resp}")
+        print(f"[POLL ][{device_id}] FAIL HTTP {status}: {resp}")
         return False
 
     state.last_backend_contact_ts = time.monotonic()
@@ -281,15 +317,21 @@ def poll_and_ack_commands(
         cmd_id = cmd.get("commandId")
         if not cmd_id:
             continue
-        ok, failure_reason = state.apply_command(cmd)
-        print(
-            f"[ACT  ] cmd={cmd_id} type={cmd.get('commandType')} -> "
-            f"FAN={'ON' if state.fan_on else 'OFF'} ({state.fan_speed}%)"
-        )
+        ok, failure_reason = state.apply_command(cmd, is_heater=is_heater)
+        if is_heater:
+            print(
+                f"[ACT  ][{device_id}] cmd={cmd_id} type={cmd.get('commandType')} -> "
+                f"HEATER={'ON' if state.heater_on else 'OFF'}"
+            )
+        else:
+            print(
+                f"[ACT  ][{device_id}] cmd={cmd_id} type={cmd.get('commandType')} -> "
+                f"FAN={'ON' if state.fan_on else 'OFF'} ({state.fan_speed}%)"
+            )
         ack_url = f"{base_url}/api/v1/devices/{device_id}/commands/{cmd_id}/ack"
         ack_body = build_ack_payload(ok, state, failure_reason)
         ack_status, ack_resp = http_json_request("POST", ack_url, token, ack_body)
-        print(f"[ACK  ] cmd={cmd_id} status={ack_body['status']} -> HTTP {ack_status} {ack_resp}")
+        print(f"[ACK  ][{device_id}] cmd={cmd_id} status={ack_body['status']} -> HTTP {ack_status} {ack_resp}")
     return True
 
 
@@ -297,12 +339,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Smart Poultry 1-command IoT simulator (P2-TV3-02)")
     parser.add_argument(
         "--scenario",
-        choices=("normal", "overheat", "sensor-fault"),
+        choices=("normal", "overheat", "cold", "sensor-fault"),
         default="normal",
-        help="Simulation scenario: normal | overheat | sensor-fault",
+        help="Simulation scenario: normal | overheat | cold | sensor-fault",
     )
     parser.add_argument("--base-url", default=os.environ.get("BACKEND_BASE_URL", DEFAULT_BASE_URL))
     parser.add_argument("--device-id", default=os.environ.get("IOT_DEVICE_ID", DEFAULT_DEVICE_ID))
+    parser.add_argument(
+        "--heater-device-id",
+        default=os.environ.get("IOT_HEATER_DEVICE_ID", "HEATER_01"),
+        help="Optional heater actuator deviceCode to poll/ACK alongside the fan gateway (set empty to skip)",
+    )
     parser.add_argument("--house-id", default=os.environ.get("IOT_HOUSE_ID", DEFAULT_HOUSE_ID))
     parser.add_argument("--token", default=os.environ.get("IOT_DEVICE_TOKEN", DEFAULT_TOKEN))
     parser.add_argument("--cycles", type=int, default=12, help="Number of cycles (0 = run forever)")
@@ -376,7 +423,11 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         print(f"[SEND ][{zone_id}] FAIL HTTP {status}: {resp}")
 
-            poll_and_ack_commands(base_url, args.device_id, args.token, state, args.dry_run)
+            poll_and_ack_commands(base_url, args.device_id, args.token, state, args.dry_run, is_heater=False)
+            if args.heater_device_id:
+                poll_and_ack_commands(
+                    base_url, args.heater_device_id, args.token, state, args.dry_run, is_heater=True
+                )
 
             safe_msg = state.evaluate_watchdog(
                 now_mono=time.monotonic(),

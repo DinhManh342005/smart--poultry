@@ -340,6 +340,17 @@ public class DeviceCommandService {
 						"desiredState.speed must be between 0 and 100");
 			}
 		}
+		if (commandType == CommandType.SET_TARGET && desiredState != null && desiredState.get("targetC") != null) {
+			if (!(desiredState.get("targetC") instanceof Number targetNumber)) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+						"desiredState.targetC must be a numeric Celsius value");
+			}
+			double targetC = targetNumber.doubleValue();
+			if (targetC < 10.0 || targetC > 45.0) {
+				throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+						"desiredState.targetC must be between 10 and 45 CEL");
+			}
+		}
 	}
 
 }

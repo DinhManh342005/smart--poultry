@@ -162,13 +162,21 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		Optional<ControlDecisionEntity> lastAutoDecision = this.decisionRepository
 			.findFirstByHouseIdAndModeAndExecutedTrueOrderByCreatedAtDesc(houseId, ControlModeType.AUTOMATIC);
 
-		// 3. Evaluate rule candidates from GOOD readings against configured thresholds
+		// 3. Evaluate ventilation & heater rules (bidirectional thermal safety interlock)
 		RuleEvaluationPlan plan = evaluateRules(goodReadings, thresholdsByMetric, settings, lastAutoDecision);
-		if (plan == null) {
-			return;
+		if (plan != null) {
+			dispatchVentilationPlan(houseId, reportingDeviceId, goodReadings, policy, settings, lastAutoDecision, plan,
+					wallNow, effectiveEvalTime);
 		}
 
-		// 4. Target controllable device connectivity & liveness check
+		evaluateAndDispatchHeaterControl(houseId, reportingDeviceId, goodReadings, thresholdsByMetric, policy, settings,
+				wallNow, effectiveEvalTime);
+	}
+
+	private void dispatchVentilationPlan(String houseId, String reportingDeviceId, List<IngestedReading> goodReadings,
+			ControlPolicyEntity policy, PolicySettings settings, Optional<ControlDecisionEntity> lastAutoDecision,
+			RuleEvaluationPlan plan, Instant wallNow, Instant effectiveEvalTime) {
+		// 4. Target controllable ventilation device connectivity & liveness check
 		Optional<DeviceResponse> targetDeviceOpt = this.deviceService.findControllableDeviceForHouse(houseId,
 				settings.preferredDeviceId());
 		if (targetDeviceOpt.isEmpty()) {
@@ -206,15 +214,18 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		// 6. Anti-oscillation cooldown (allow immediate escalation to CRITICAL)
 		if (settings.cooldownSeconds() > 0 && lastAutoDecision.isPresent()) {
 			ControlDecisionEntity prev = lastAutoDecision.get();
-			long secondsSinceLast = Duration.between(prev.getCreatedAt(), wallNow).getSeconds();
-			String prevSeverity = String.valueOf(prev.getDecision().getOrDefault("severity", "NORMAL"));
-			boolean escalatingToCritical = "CRITICAL".equals(plan.severity()) && !"CRITICAL".equals(prevSeverity);
-			if (!escalatingToCritical && secondsSinceLast >= 0 && secondsSinceLast < settings.cooldownSeconds()) {
-				recordSkippedDecision(houseId, policy, "COOLDOWN_ACTIVE",
-						"AUTOMATIC control deferred by cooldown (" + secondsSinceLast + "s / "
-								+ settings.cooldownSeconds() + "s)",
-						buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), plan));
-				return;
+			boolean prevWasSameDevice = targetDevice.id().equals(String.valueOf(prev.getDecision().get("deviceId")));
+			if (prevWasSameDevice) {
+				long secondsSinceLast = Duration.between(prev.getCreatedAt(), wallNow).getSeconds();
+				String prevSeverity = String.valueOf(prev.getDecision().getOrDefault("severity", "NORMAL"));
+				boolean escalatingToCritical = "CRITICAL".equals(plan.severity()) && !"CRITICAL".equals(prevSeverity);
+				if (!escalatingToCritical && secondsSinceLast >= 0 && secondsSinceLast < settings.cooldownSeconds()) {
+					recordSkippedDecision(houseId, policy, "COOLDOWN_ACTIVE",
+							"AUTOMATIC control deferred by cooldown (" + secondsSinceLast + "s / "
+									+ settings.cooldownSeconds() + "s)",
+							buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), plan));
+					return;
+				}
 			}
 		}
 
@@ -236,6 +247,92 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		}
 
 		// 8. Execute validated AUTOMATIC command & persist decision + audit log
+		executeAutomaticCommand(houseId, reportingDeviceId, goodReadings, policy, targetDevice, plan, wallNow,
+				effectiveEvalTime);
+	}
+
+	private void evaluateAndDispatchHeaterControl(String houseId, String reportingDeviceId,
+			List<IngestedReading> goodReadings, Map<String, HouseThresholdSnapshot> thresholdsByMetric,
+			ControlPolicyEntity policy, PolicySettings settings, Instant wallNow, Instant effectiveEvalTime) {
+		Optional<DeviceResponse> heaterOpt = this.deviceService.findHeaterDeviceForHouse(houseId,
+				settings.preferredHeaterDeviceId());
+		if (heaterOpt.isEmpty()) {
+			return;
+		}
+		DeviceResponse heater = heaterOpt.get();
+		Optional<DeviceCommandDetailResponse> latestHeaterCmd = this.deviceCommandService
+			.findLatestCommand(heater.id());
+		boolean heaterCurrentlyOn = isHeaterActive(latestHeaterCmd);
+
+		RuleEvaluationPlan heaterPlan = evaluateHeaterRules(goodReadings, thresholdsByMetric, settings,
+				heaterCurrentlyOn);
+		if (heaterPlan == null) {
+			return;
+		}
+
+		boolean heaterFresh = heater.lastSeenAt() != null && Duration.between(heater.lastSeenAt(), wallNow)
+			.getSeconds() <= this.iotProperties.staleThresholdSeconds();
+		if (heater.status() != DeviceStatus.ONLINE || !heaterFresh) {
+			recordBlockedDecision(houseId, policy.getId(), policy.getVersion(), "DEVICE_OFFLINE",
+					"AUTOMATIC heater control blocked: heater " + heater.deviceCode() + " is not ONLINE (status="
+							+ heater.status() + "); hardware safe-state forces HEATER=OFF",
+					buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), heaterPlan), true);
+			return;
+		}
+
+		// Manual override protection (still allow immediate overheat safety interlock
+		// OFF)
+		boolean isOverheatInterlock = "auto-heater-overheat-interlock".equals(heaterPlan.ruleId());
+		if (!isOverheatInterlock && settings.manualOverrideCooldownSeconds() > 0) {
+			Optional<DeviceCommandDetailResponse> latestManual = this.deviceCommandService
+				.findLatestManualCommand(heater.id());
+			if (latestManual.isPresent()) {
+				long secondsSinceManual = Duration.between(latestManual.get().issuedAt(), wallNow).getSeconds();
+				if (secondsSinceManual >= 0 && secondsSinceManual < settings.manualOverrideCooldownSeconds()) {
+					recordSkippedDecision(houseId, policy, "MANUAL_OVERRIDE_ACTIVE",
+							"AUTOMATIC heater control deferred due to recent MANUAL command "
+									+ latestManual.get().commandId(),
+							buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), heaterPlan));
+					return;
+				}
+			}
+		}
+
+		// Anti-oscillation cooldown scoped to the heater device (bypass on CRITICAL or
+		// overheat interlock)
+		if (!isOverheatInterlock && !"CRITICAL".equals(heaterPlan.severity()) && settings.cooldownSeconds() > 0
+				&& latestHeaterCmd.isPresent() && latestHeaterCmd.get().issuedAt() != null) {
+			long secondsSinceLast = Duration.between(latestHeaterCmd.get().issuedAt(), wallNow).getSeconds();
+			if (secondsSinceLast >= 0 && secondsSinceLast < settings.cooldownSeconds()) {
+				recordSkippedDecision(houseId, policy, "COOLDOWN_ACTIVE",
+						"AUTOMATIC heater control deferred by cooldown (" + secondsSinceLast + "s / "
+								+ settings.cooldownSeconds() + "s)",
+						buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), heaterPlan));
+				return;
+			}
+		}
+
+		if (this.deviceCommandService.hasActiveInFlightCommand(heater.id(), wallNow)) {
+			recordBlockedDecision(houseId, policy.getId(), policy.getVersion(), "CONFLICTING_IN_FLIGHT_COMMAND",
+					"AUTOMATIC heater control deferred because device " + heater.deviceCode()
+							+ " already has an active in-flight command",
+					buildPlanInput(reportingDeviceId, goodReadings, policy.getVersion(), heaterPlan), false);
+			return;
+		}
+
+		if (latestHeaterCmd.isPresent() && isRedundantAchievedState(latestHeaterCmd.get(), heaterPlan)) {
+			log.debug("Skipping redundant AUTOMATIC heater command on device {}: state already matches {}",
+					heater.deviceCode(), heaterPlan.ruleId());
+			return;
+		}
+
+		executeAutomaticCommand(houseId, reportingDeviceId, goodReadings, policy, heater, heaterPlan, wallNow,
+				effectiveEvalTime);
+	}
+
+	private void executeAutomaticCommand(String houseId, String reportingDeviceId, List<IngestedReading> goodReadings,
+			ControlPolicyEntity policy, DeviceResponse targetDevice, RuleEvaluationPlan plan, Instant wallNow,
+			Instant effectiveEvalTime) {
 		String decisionId = UuidV7Generator.generate();
 		String idempotencyKey = "auto-" + decisionId;
 		try {
@@ -250,6 +347,7 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 			decisionPayload.put("policyVersion", policy.getVersion());
 			decisionPayload.put("deviceId", targetDevice.id());
 			decisionPayload.put("deviceCode", targetDevice.deviceCode());
+			decisionPayload.put("deviceType", targetDevice.deviceType().name());
 			decisionPayload.put("commandType", plan.commandType().name());
 			decisionPayload.put("desiredState", plan.desiredState());
 			decisionPayload.put("safeStateReference", SAFE_STATE_REFERENCE);
@@ -267,6 +365,7 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 			auditAfter.put("decisionId", decisionId);
 			auditAfter.put("commandId", created.commandId());
 			auditAfter.put("deviceId", targetDevice.id());
+			auditAfter.put("deviceType", targetDevice.deviceType().name());
 			auditAfter.put("ruleId", plan.ruleId());
 			auditAfter.put("commandType", plan.commandType().name());
 			auditAfter.put("desiredState", plan.desiredState());
@@ -367,6 +466,24 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 				continue;
 			}
 
+			// Attention low temperature -> step ventilation down to safe minimum
+			if (reading.metric() == SensorMetric.TEMPERATURE && threshold.minAttention() != null
+					&& value.compareTo(threshold.minAttention()) < 0) {
+				allWithinHysteresisSafeBand = false;
+				if (highestRank < 2) {
+					CommandType cmdType = settings.minFanSpeed() == 0 ? CommandType.TURN_OFF : CommandType.SET_SPEED;
+					Map<String, Object> desired = cmdType == CommandType.TURN_OFF ? Map.of()
+							: Map.of("speed", settings.minFanSpeed());
+					highestSeverityPlan = new RuleEvaluationPlan("auto-attention-low-temperature", "WARNING", cmdType,
+							desired,
+							"TEMPERATURE " + value + " " + reading.unit() + " dropped below minAttention "
+									+ threshold.minAttention() + "; reducing ventilation to safe minimum",
+							reading.metric().name(), value);
+					highestRank = 2;
+				}
+				continue;
+			}
+
 			// Hysteresis deadband check for recovery
 			BigDecimal hysteresis = BigDecimal.valueOf(settings.hysteresis());
 			if (threshold.maxNormal() != null) {
@@ -404,6 +521,91 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 			}
 		}
 		return null;
+	}
+
+	private RuleEvaluationPlan evaluateHeaterRules(List<IngestedReading> goodReadings,
+			Map<String, HouseThresholdSnapshot> thresholdsByMetric, PolicySettings settings,
+			boolean heaterCurrentlyOn) {
+		HouseThresholdSnapshot threshold = thresholdsByMetric.get(SensorMetric.TEMPERATURE.name());
+		if (threshold == null) {
+			return null;
+		}
+		IngestedReading tempReading = goodReadings.stream()
+			.filter(r -> r.metric() == SensorMetric.TEMPERATURE)
+			.findFirst()
+			.orElse(null);
+		if (tempReading == null) {
+			return null;
+		}
+		BigDecimal value = tempReading.value();
+
+		// 1. Thermal safety interlock: NEVER keep heater running when temperature exceeds
+		// normal/attention/critical upper bounds
+		BigDecimal upperLimit = threshold.maxNormal() != null ? threshold.maxNormal()
+				: (threshold.maxAttention() != null ? threshold.maxAttention() : threshold.maxCritical());
+		if (upperLimit != null && value.compareTo(upperLimit) > 0) {
+			if (heaterCurrentlyOn) {
+				return new RuleEvaluationPlan("auto-heater-overheat-interlock", "CRITICAL", CommandType.TURN_OFF,
+						Map.of("power", "OFF"),
+						"Thermal safety interlock: TEMPERATURE " + value + " " + tempReading.unit()
+								+ " exceeded upper bound " + upperLimit + "; forcing heater OFF",
+						SensorMetric.TEMPERATURE.name(), value);
+			}
+			return null;
+		}
+
+		// 2. Critical low temperature -> activate heater immediately
+		BigDecimal targetTemp = threshold.minNormal() != null ? threshold.minNormal()
+				: (threshold.minAttention() != null ? threshold.minAttention() : BigDecimal.valueOf(22.0));
+		if (threshold.minCritical() != null && value.compareTo(threshold.minCritical()) < 0) {
+			return new RuleEvaluationPlan("auto-heater-critical-low-temp", "CRITICAL", CommandType.TURN_ON,
+					Map.of("power", "ON", "targetC", targetTemp.doubleValue()),
+					"TEMPERATURE " + value + " " + tempReading.unit() + " dropped below minCritical "
+							+ threshold.minCritical() + "; activating heater (target " + targetTemp + " CEL)",
+					SensorMetric.TEMPERATURE.name(), value);
+		}
+
+		// 3. Attention low temperature -> activate heater to keep brooding/grow-out safe
+		if (threshold.minAttention() != null && value.compareTo(threshold.minAttention()) < 0) {
+			return new RuleEvaluationPlan("auto-heater-attention-low-temp", "WARNING", CommandType.TURN_ON,
+					Map.of("power", "ON", "targetC", targetTemp.doubleValue()),
+					"TEMPERATURE " + value + " " + tempReading.unit() + " dropped below minAttention "
+							+ threshold.minAttention() + "; activating heater (target " + targetTemp + " CEL)",
+					SensorMetric.TEMPERATURE.name(), value);
+		}
+
+		// 4. Hysteresis recovery: turn heater OFF once temperature rises above minNormal
+		// +
+		// hysteresis
+		if (heaterCurrentlyOn && threshold.minNormal() != null) {
+			BigDecimal shutoffLimit = threshold.minNormal().add(BigDecimal.valueOf(settings.hysteresis()));
+			if (value.compareTo(shutoffLimit) >= 0) {
+				return new RuleEvaluationPlan("auto-heater-hysteresis-recovery", "NORMAL", CommandType.TURN_OFF,
+						Map.of("power", "OFF"), "TEMPERATURE " + value + " " + tempReading.unit()
+								+ " recovered above minNormal + hysteresis (" + shutoffLimit + "); turning heater OFF",
+						SensorMetric.TEMPERATURE.name(), value);
+			}
+		}
+
+		return null;
+	}
+
+	private boolean isHeaterActive(Optional<DeviceCommandDetailResponse> latestHeaterCmd) {
+		if (latestHeaterCmd.isEmpty()) {
+			return false;
+		}
+		DeviceCommandDetailResponse cmd = latestHeaterCmd.get();
+		if (cmd.status() == CommandStatus.FAILED || cmd.status() == CommandStatus.TIMEOUT) {
+			return false;
+		}
+		if (cmd.commandType() == CommandType.TURN_ON) {
+			return true;
+		}
+		if (cmd.commandType() == CommandType.SET_TARGET) {
+			Object power = cmd.desiredState() == null ? null : cmd.desiredState().get("power");
+			return power == null || !"OFF".equalsIgnoreCase(String.valueOf(power));
+		}
+		return false;
 	}
 
 	private boolean isVentilationMetric(SensorMetric metric) {
@@ -565,9 +767,10 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		int normalSpeed = clampSpeed(extractInt(cfg, "normalFanSpeed", null, DEFAULT_NORMAL_FAN_SPEED), minSpeed,
 				maxSpeed);
 		String preferredDevice = cfg.get("targetDeviceId") instanceof String s && !s.isBlank() ? s.trim() : null;
+		String preferredHeaterDevice = cfg.get("heaterDeviceId") instanceof String s && !s.isBlank() ? s.trim() : null;
 
 		return new PolicySettings(minSpeed, maxSpeed, hysteresis, cooldown, manualCooldown, attentionSpeed,
-				criticalSpeed, normalSpeed, preferredDevice);
+				criticalSpeed, normalSpeed, preferredDevice, preferredHeaterDevice);
 	}
 
 	private int clampSpeed(int value, int min, int max) {
@@ -586,7 +789,7 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 
 	private record PolicySettings(int minFanSpeed, int maxFanSpeed, double hysteresis, int cooldownSeconds,
 			int manualOverrideCooldownSeconds, int attentionFanSpeed, int criticalFanSpeed, int normalFanSpeed,
-			String preferredDeviceId) {
+			String preferredDeviceId, String preferredHeaterDeviceId) {
 	}
 
 	private record RuleEvaluationPlan(String ruleId, String severity, CommandType commandType,
