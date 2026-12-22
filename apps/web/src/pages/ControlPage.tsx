@@ -941,6 +941,7 @@ export function ControlPage() {
                                   onClick={() =>
                                     void handleDispatchCommand(actuator, "SET_SPEED", {
                                       power: "ON",
+                                      speed: pct,
                                       speedPercent: pct,
                                     })
                                   }

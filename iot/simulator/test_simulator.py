@@ -46,6 +46,45 @@ class SimulatorScenarioTests(unittest.TestCase):
         self.assertGreater(late_temp, 37.0)
         self.assertGreater(late_nh3, 30.0)
 
+    def test_cold_scenario_and_heater_commands(self) -> None:
+        early = generate_zone_readings("cold", 0, "ZONE_A")
+        late = generate_zone_readings("cold", 8, "ZONE_A")
+        assert early is not None and late is not None
+        early_temp = next(r["value"] for r in early if r["metric"] == "TEMPERATURE")
+        late_temp = next(r["value"] for r in late if r["metric"] == "TEMPERATURE")
+        self.assertLess(early_temp, 18.0)
+        self.assertLess(late_temp, 15.0)
+
+        state = DeviceRuntimeState()
+        ok_on, err_on = state.apply_command(
+            {"commandType": "TURN_ON", "desiredState": {"targetC": 20.0}, "idempotencyKey": "htr-1"},
+            is_heater=True,
+        )
+        self.assertTrue(ok_on)
+        self.assertIsNone(err_on)
+        self.assertTrue(state.heater_on)
+
+        ok_target, _ = state.apply_command(
+            {"commandType": "SET_TARGET", "desiredState": {"power": "ON", "targetC": 30}, "idempotencyKey": "htr-2"},
+            is_heater=True,
+        )
+        self.assertTrue(ok_target)
+        self.assertTrue(state.heater_on)
+
+        ok_bad, reason = state.apply_command(
+            {"commandType": "SET_TARGET", "desiredState": {"targetC": 60}, "idempotencyKey": "htr-3"},
+            is_heater=True,
+        )
+        self.assertFalse(ok_bad)
+        self.assertIsNotNone(reason)
+
+        ok_off, _ = state.apply_command(
+            {"commandType": "TURN_OFF", "desiredState": {}, "idempotencyKey": "htr-4"},
+            is_heater=True,
+        )
+        self.assertTrue(ok_off)
+        self.assertFalse(state.heater_on)
+
     def test_sensor_fault_emits_bad_quality_then_disconnects(self) -> None:
         bad_readings = generate_zone_readings("sensor-fault", 0, "ZONE_A")
         self.assertIsNotNone(bad_readings)

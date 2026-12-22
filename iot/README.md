@@ -9,8 +9,8 @@ Toàn bộ thành phần trong `iot/` tuân theo hợp đồng độc lập tạ
 | Đường dẫn | Mục đích | Khi nào sử dụng |
 |---|---|---|
 | `iot/contracts/` | JSON Schema Draft 2020-12 chuẩn v1.0 (`telemetry.schema.json`, `command.schema.json`, `ack.schema.json`) khớp 100% với DTO Backend. | Tham chiếu và kiểm thử hợp đồng payload giữa thiết bị IoT và Backend. |
-| `iot/simulator/tv3-wokwi/` | **Bản mô phỏng Wokwi chính thức** (`sketch.ino`, `diagram.json`, `libraries.txt`): ESP32 + 2 cụm cảm biến (`ZONE_A`, `ZONE_B`: DHT22 + MQ2) + quạt `FAN (GPIO26)`, hỗ trợ tái sử dụng phiên TLS Keep-Alive qua Cloudflare Tunnel (`*.trycloudflare.com`) hoặc HTTP LAN, gửi telemetry `POST /api/v1/iot/telemetry` và poll/ACK lệnh điều khiển `GET .../commands/pending` -> `POST .../ack`. | Demo và kiểm thử tích hợp end-to-end trên trình duyệt Wokwi Web nối về Backend local. |
-| `iot/simulator/run_scenario.py` | **CLI Simulator 1-lệnh** (Python chuẩn, không cần cài gói ngoài): chạy 3 kịch bản (`normal`, `overheat`, `sensor-fault`), gửi `X-Device-Token` + `ngrok-skip-browser-warning: true`, tự poll/ACK lệnh điều khiển và mô phỏng Watchdog Safe-State (`DEC-015`). | Tái lập nhanh 3 kịch bản môi trường và kiểm thử E2E mà không cần mở trình duyệt Wokwi. |
+| `iot/simulator/tv3-wokwi/` | **Bản mô phỏng Wokwi chính thức** (`sketch.ino`, `diagram.json`, `libraries.txt`): ESP32 + 2 cụm cảm biến (`ZONE_A`, `ZONE_B`: DHT22 + MQ2) + quạt `FAN (GPIO26)` + đèn sưởi/úm `HEATER (GPIO27)`, hỗ trợ tái sử dụng phiên TLS Keep-Alive qua Cloudflare Tunnel (`*.trycloudflare.com`) hoặc HTTP LAN, gửi telemetry `POST /api/v1/iot/telemetry` và poll/ACK lệnh điều khiển cho cả quạt (`ESP32_POULTRY_01`) lẫn đèn sưởi (`HEATER_01`). | Demo và kiểm thử tích hợp end-to-end trên trình duyệt Wokwi Web nối về Backend local. |
+| `iot/simulator/run_scenario.py` | **CLI Simulator 1-lệnh** (Python chuẩn, không cần cài gói ngoài): chạy 4 kịch bản (`normal`, `overheat`, `cold`, `sensor-fault`), gửi `X-Device-Token` + `ngrok-skip-browser-warning: true`, tự poll/ACK lệnh điều khiển Quạt + Đèn sưởi và mô phỏng Watchdog Safe-State (`DEC-015`). | Tái lập nhanh các kịch bản môi trường và kiểm thử E2E mà không cần mở trình duyệt Wokwi. |
 | `iot/simulator/scenarios/` | Định nghĩa các kịch bản kiểm thử chuẩn v1.0 (`normal`, `temperature-rise`, `sensor-disconnect`, `command-ack`). | Đối chiếu kịch bản mô phỏng cảm biến và phản hồi lệnh điều khiển. |
 | `iot/firmware/` | **Bộ khung PlatformIO C++17** (`platformio.ini`, `include/`, `src/`) kết hợp `iot/simulator/wokwi.toml` + `iot/simulator/diagram.json`. | Dùng khi biên dịch bằng PlatformIO (`pio run -e esp32dev`) để nạp xuống mạch ESP32 phần cứng thật hoặc chạy Wokwi VS Code Extension từ file `.elf`/`.bin`. |
 
@@ -36,11 +36,12 @@ Toàn bộ thành phần trong `iot/` tuân theo hợp đồng độc lập tạ
    - `TOKEN <device-token>` (nếu thiết bị đăng ký có `deviceToken`)
    - `ID ESP32_POULTRY_01 HOUSE_01`
    - `HOST <ten-mien>.trycloudflare.com`
-5. Thiết bị sẽ luân phiên gửi dữ liệu `ZONE_A` / `ZONE_B`, tự đồng bộ lại NTP mỗi 60 giây (tránh trôi giờ `STALE` trên Wokwi), tự gửi kèm header `ngrok-skip-browser-warning: true` và poll lệnh điều khiển quạt `FAN (GPIO26)` qua cùng kết nối TLS Keep-Alive.
+5. Thiết bị sẽ luân phiên gửi dữ liệu `ZONE_A` / `ZONE_B`, tự đồng bộ lại NTP mỗi 60 giây (tránh trôi giờ `STALE` trên Wokwi), tự gửi kèm header `ngrok-skip-browser-warning: true` và luân phiên poll lệnh điều khiển quạt `FAN (GPIO26)` (`ESP32_POULTRY_01`) và đèn sưởi `HEATER (GPIO27)` (`HEATER_01`) qua cùng kết nối TLS Keep-Alive.
 6. Các lệnh Serial bổ sung trên Wokwi:
+   - `HEATER <deviceCode|OFF>`: đặt mã thiết bị đèn sưởi (mặc định `HEATER_01`) hoặc tắt poll đèn sưởi.
    - `SYNC`: ép đồng bộ lại giờ NTP UTC ngay lập tức.
-   - `SAFESTATE`: kích hoạt thử cơ chế an toàn (giữ quạt `50%` và báo `safeState: true` trong ACK).
-   - `MODE [A|B] <0-5>`: chuyển nhanh kịch bản (`0=NORMAL`, `1=HIGH_TEMP`, `2=ABN_HUM`, `3=LOW_AIR`, `4=ERR`, `5=DISCONNECT`).
+   - `SAFESTATE`: kích hoạt thử cơ chế an toàn (giữ quạt `50%`, **tắt bắt buộc đèn sưởi**, và báo `safeState: true` trong ACK).
+   - `MODE [A|B] <0-6>`: chuyển nhanh kịch bản (`0=NORMAL`, `1=HIGH_TEMP`, `2=ABN_HUM`, `3=LOW_AIR`, `4=ERR`, `5=DISCONNECT`, `6=LOW_TEMP`).
 
 ## Chạy nhanh 3 kịch bản mô phỏng 1-lệnh (`P2-TV3-02`)
 
@@ -73,7 +74,7 @@ Khi thiết bị mất kết nối tới Backend quá ngưỡng watchdog (`BACKE
 | Loại thiết bị chấp hành | Lỗi mất kết nối Backend / Wi-Fi (> 90s) | Lỗi cảm biến liên tiếp (≥ 3 chu kỳ) | Khởi động lại nguồn (Power-on Reset) | Hết hạn lệnh (`COMMAND_TIMEOUT`) |
 |---|---|---|---|---|
 | **Quạt thông gió (`FAN`, GPIO26)** | **BẬT ở mức an toàn `50%`** (duy trì lưu thông khí, tránh ngạt nhiệt/NH₃) | **BẬT ở mức an toàn `50%`** | **TẮT (`0%`)** cho tới khi có lệnh hoặc watchdog kích hoạt | Giữ trạng thái hiện tại, từ chối thực thi lệnh quá hạn (`FAILED`) |
-| **Đèn sưởi / Úm (`HEATER`)** | **TẮT (`OFF`)** (chống cháy & quá nhiệt không kiểm soát) | **TẮT (`OFF`)** | **TẮT (`OFF`)** | Từ chối thực thi (`FAILED`) |
+| **Đèn sưởi / Úm (`HEATER`, GPIO27)** | **TẮT (`OFF`)** (chống cháy & quá nhiệt không kiểm soát) | **TẮT (`OFF`)** | **TẮT (`OFF`)** | Từ chối thực thi (`FAILED`) |
 | **Phun sương / Giàn mát (`MISTING` / `COOLING_PAD`)** | **TẮT (`OFF`)** (tránh ẩm ướt nền chuồng gây bệnh) | **TẮT (`OFF`)** | **TẮT (`OFF`)** | Từ chối thực thi (`FAILED`) |
 | **Chiếu sáng (`LIGHT`)** | **Giữ trạng thái hiện tại / TẮT an toàn** | **Giữ trạng thái hiện tại** | **TẮT (`OFF`)** | Từ chối thực thi (`FAILED`) |
 

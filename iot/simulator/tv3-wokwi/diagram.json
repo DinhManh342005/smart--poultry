@@ -51,6 +51,20 @@
       "top": -80,
       "left": 15,
       "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledHeater",
+      "top": -145,
+      "left": -45,
+      "attrs": { "color": "orange", "label": "HEATER (GPIO27)" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rHeater",
+      "top": -80,
+      "left": -55,
+      "attrs": { "value": "220" }
     }
   ],
   "connections": [
@@ -68,7 +82,10 @@
     [ "esp:D35", "mqB:AOUT", "orange", [] ],
     [ "esp:D26", "rFan:1", "cyan", [] ],
     [ "rFan:2", "ledFan:A", "cyan", [] ],
-    [ "ledFan:C", "esp:GND.2", "black", [] ]
+    [ "ledFan:C", "esp:GND.2", "black", [] ],
+    [ "esp:D27", "rHeater:1", "orange", [] ],
+    [ "rHeater:2", "ledHeater:A", "orange", [] ],
+    [ "ledHeater:C", "esp:GND.1", "black", [] ]
   ],
   "dependencies": {}
 }

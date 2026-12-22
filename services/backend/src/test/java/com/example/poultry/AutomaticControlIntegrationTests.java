@@ -373,6 +373,178 @@ class AutomaticControlIntegrationTests {
 		assertThat(house2Decisions).contains("DEVICE_OFFLINE");
 	}
 
+	@Test
+	void givenHouseWithGatewayFanAndHeater_whenColdAndHotTelemetryArrive_thenBidirectionalThermalInterlockEnforced()
+			throws Exception {
+		String suffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+		String mgrUser = "mgr_htr_" + suffix.toLowerCase();
+		String mgrPass = "Pw-" + UUID.randomUUID();
+		this.identityService.createUser(new CreateUserRequest(mgrUser, mgrUser + "@smartpoultry.local", mgrPass,
+				"Heater Manager", null, Set.of(RoleCode.FARM_MANAGER), null), null);
+		String mgrToken = login(mgrUser, mgrPass);
+
+		String farmId = createFarm(mgrToken, "FARM_HTR_" + suffix);
+		String houseCode = "HOUSE_HTR_" + suffix;
+		String houseId = createHouse(mgrToken, farmId, houseCode);
+
+		this.mockMvc
+			.perform(
+					put("/api/v1/houses/{houseId}/thresholds", houseId)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(this.objectMapper.writeValueAsString(List.of(Map.of("metric", "TEMPERATURE",
+								"minNormal", 20.0, "maxNormal", 30.0, "minAttention", 18.0, "maxAttention", 33.0,
+								"minCritical", 15.0, "maxCritical", 37.0, "unit", "CEL")))))
+			.andExpect(status().isOk());
+
+		String gwCode = "GW_HTR_" + suffix;
+		String heaterCode = "HEATER_" + suffix;
+		registerDevice(mgrToken, houseId, gwCode, "GATEWAY");
+		registerDevice(mgrToken, houseId, heaterCode, "ACTUATOR_HEATER");
+
+		// Heater polls once so it is marked ONLINE with fresh lastSeenAt
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(0));
+
+		this.mockMvc.perform(post("/api/v1/houses/{houseId}/control-policies", houseId)
+			.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(this.objectMapper.writeValueAsString(Map.of("name", "Bidirectional Climate Policy", "config",
+					Map.of("hysteresisC", 1.0, "cooldownSeconds", 0, "manualOverrideCooldownSeconds", 0,
+							"attentionFanSpeed", 75, "criticalFanSpeed", 100, "normalFanSpeed", 0),
+					"safetyBounds", Map.of("minFanSpeed", 0, "maxFanSpeed", 85), "active", true))))
+			.andExpect(status().isCreated());
+
+		this.mockMvc
+			.perform(put("/api/v1/houses/{houseId}/control-mode", houseId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper.writeValueAsString(Map.of("mode", "AUTOMATIC"))))
+			.andExpect(status().isOk());
+
+		// 1. BAD cold reading (12C, BAD) -> BOTH fan and heater must be blocked
+		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+		ingestTelemetry(gwCode, houseCode, "htr-bad-" + suffix, now.minusSeconds(5), 12.0, "BAD");
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(0));
+
+		// 2. Cold reading (16.5C < minAttention 18.0C) -> heater turns ON, fan steps
+		// down/stays OFF
+		ingestTelemetry(gwCode, houseCode, "htr-cold-" + suffix, now.minusSeconds(4), 16.5, "GOOD");
+		MvcResult heaterOnRes = this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(1))
+			.andExpect(jsonPath("$.data[0].sourceMode").value("AUTOMATIC"))
+			.andExpect(jsonPath("$.data[0].commandType").value("TURN_ON"))
+			.andExpect(jsonPath("$.data[0].desiredState.targetC").value(20.0))
+			.andReturn();
+		String heaterOnCmdId = readJson(heaterOnRes).at("/data/0/commandId").asText();
+		this.mockMvc
+			.perform(post("/api/v1/devices/{deviceCode}/commands/{commandId}/ack", heaterCode, heaterOnCmdId)
+				.header(DEVICE_TOKEN_HEADER, this.iotProperties.sharedDeviceToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper.writeValueAsString(
+						Map.of("status", "ACKNOWLEDGED", "actualState", Map.of("heaterOn", true, "targetC", 20.0)))))
+			.andExpect(status().isOk());
+
+		// 3. Hysteresis deadband (20.5C < minNormal 20.0 + hysteresis 1.0 = 21.0) ->
+		// heater stays ON (no oscillation)
+		ingestTelemetry(gwCode, houseCode, "htr-deadband-" + suffix, now.minusSeconds(3), 20.5, "GOOD");
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(0));
+
+		// 4. Warm recovery (22.0C >= 21.0C) -> heater turns OFF cleanly
+		ingestTelemetry(gwCode, houseCode, "htr-warm-" + suffix, now.minusSeconds(2), 22.0, "GOOD");
+		MvcResult heaterOffRes = this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(1))
+			.andExpect(jsonPath("$.data[0].commandType").value("TURN_OFF"))
+			.andReturn();
+		String heaterOffCmdId = readJson(heaterOffRes).at("/data/0/commandId").asText();
+		this.mockMvc
+			.perform(post("/api/v1/devices/{deviceCode}/commands/{commandId}/ack", heaterCode, heaterOffCmdId)
+				.header(DEVICE_TOKEN_HEADER, this.iotProperties.sharedDeviceToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper
+					.writeValueAsString(Map.of("status", "ACKNOWLEDGED", "actualState", Map.of("heaterOn", false)))))
+			.andExpect(status().isOk());
+
+		// 5. Thermal interlock: manually turn heater ON, then send overheat 36.0C -> fan
+		// speeds up AND heater forced OFF
+		this.mockMvc
+			.perform(
+					post("/api/v1/devices/{deviceCode}/commands", heaterCode)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(this.objectMapper.writeValueAsString(Map.of("commandType", "SET_TARGET",
+								"desiredState", Map.of("power", "ON", "targetC", 30.0), "sourceMode", "MANUAL",
+								"idempotencyKey", "manual-htr-" + suffix))))
+			.andExpect(status().isCreated());
+		MvcResult manualPending = this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andReturn();
+		String manualCmdId = readJson(manualPending).at("/data/0/commandId").asText();
+		this.mockMvc
+			.perform(post("/api/v1/devices/{deviceCode}/commands/{commandId}/ack", heaterCode, manualCmdId)
+				.header(DEVICE_TOKEN_HEADER, this.iotProperties.sharedDeviceToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(this.objectMapper.writeValueAsString(
+						Map.of("status", "ACKNOWLEDGED", "actualState", Map.of("heaterOn", true, "targetC", 30.0)))))
+			.andExpect(status().isOk());
+
+		// Also acknowledge any earlier low-temp fan command before overheat check
+		MvcResult priorFanCmds = this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", gwCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andReturn();
+		JsonNode priorFanArr = readJson(priorFanCmds).at("/data");
+		for (JsonNode c : priorFanArr) {
+			this.mockMvc.perform(
+					post("/api/v1/devices/{deviceCode}/commands/{commandId}/ack", gwCode, c.at("/commandId").asText())
+						.header(DEVICE_TOKEN_HEADER, this.iotProperties.sharedDeviceToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(this.objectMapper.writeValueAsString(
+								Map.of("status", "ACKNOWLEDGED", "actualState", Map.of("fanOn", false, "speed", 0)))))
+				.andExpect(status().isOk());
+		}
+
+		ingestTelemetry(gwCode, houseCode, "htr-overheat-" + suffix, Instant.now().truncatedTo(ChronoUnit.SECONDS),
+				36.0, "GOOD");
+
+		// Fan receives SET_SPEED 75% (not misrouted to heater!)
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", gwCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(1))
+			.andExpect(jsonPath("$.data[0].commandType").value("SET_SPEED"))
+			.andExpect(jsonPath("$.data[0].desiredState.speed").value(75));
+
+		// Heater forced OFF by thermal safety interlock!
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(1))
+			.andExpect(jsonPath("$.data[0].commandType").value("TURN_OFF"));
+	}
+
 	private void ingestTelemetry(String deviceCode, String houseCode, String messageId, Instant measuredAt,
 			double tempValue, String quality) throws Exception {
 		Map<String, Object> payload = Map.of("deviceId", deviceCode, "houseId", houseCode, "zoneId", "ZONE_A",

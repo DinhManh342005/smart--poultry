@@ -160,16 +160,53 @@ public class DeviceService {
 		}
 
 		return houseDevices.stream()
-			.filter(d -> isControllableType(d.getDeviceType()))
+			.filter(d -> isVentilationType(d.getDeviceType()))
 			.sorted(Comparator.comparingInt((DeviceEntity d) -> d.getStatus() == DeviceStatus.ONLINE ? 0 : 1)
-				.thenComparingInt(d -> d.getDeviceType() == DeviceType.ACTUATOR_FAN ? 0 : 1))
+				.thenComparingInt(d -> ventilationPriority(d.getDeviceType())))
 			.findFirst()
 			.map(d -> DeviceResponse.from(d, links.get(d.getId())));
 	}
 
-	private boolean isControllableType(DeviceType type) {
-		return type == DeviceType.GATEWAY || type == DeviceType.ACTUATOR_FAN || type == DeviceType.ACTUATOR_HEATER
-				|| type == DeviceType.ACTUATOR_LIGHT || type == DeviceType.ACTUATOR_VENT;
+	@Transactional(readOnly = true)
+	public Optional<DeviceResponse> findHeaterDeviceForHouse(String houseId, String preferredDeviceIdOrCode) {
+		List<String> houseDeviceIds = this.houseCatalogService.listDeviceIdsByHouseId(houseId);
+		if (houseDeviceIds.isEmpty()) {
+			return Optional.empty();
+		}
+		List<DeviceEntity> houseDevices = this.deviceRepository.findAllById(houseDeviceIds);
+		Map<String, HouseDeviceLink> links = this.houseCatalogService.findHouseLinksByDeviceIds(houseDeviceIds);
+
+		if (preferredDeviceIdOrCode != null && !preferredDeviceIdOrCode.isBlank()) {
+			String pref = preferredDeviceIdOrCode.trim();
+			Optional<DeviceEntity> exact = houseDevices.stream()
+				.filter(d -> d.getDeviceType() == DeviceType.ACTUATOR_HEATER)
+				.filter(d -> d.getId().equals(pref) || d.getDeviceCode().equalsIgnoreCase(pref))
+				.findFirst();
+			if (exact.isPresent()) {
+				DeviceEntity d = exact.get();
+				return Optional.of(DeviceResponse.from(d, links.get(d.getId())));
+			}
+		}
+
+		return houseDevices.stream()
+			.filter(d -> d.getDeviceType() == DeviceType.ACTUATOR_HEATER)
+			.sorted(Comparator.comparingInt((DeviceEntity d) -> d.getStatus() == DeviceStatus.ONLINE ? 0 : 1))
+			.findFirst()
+			.map(d -> DeviceResponse.from(d, links.get(d.getId())));
+	}
+
+	private boolean isVentilationType(DeviceType type) {
+		return type == DeviceType.ACTUATOR_FAN || type == DeviceType.ACTUATOR_VENT || type == DeviceType.GATEWAY;
+	}
+
+	private int ventilationPriority(DeviceType type) {
+		if (type == DeviceType.ACTUATOR_FAN) {
+			return 0;
+		}
+		if (type == DeviceType.ACTUATOR_VENT) {
+			return 1;
+		}
+		return 2;
 	}
 
 	private DeviceEntity findDeviceOrThrow(String deviceId) {
