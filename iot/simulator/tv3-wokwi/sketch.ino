@@ -1,15 +1,52 @@
 /*
- * Smart Poultry - IoT Wokwi Simulator (TV3 + Backend Integration)
- * 1 ESP32 giam sat 2 khu vuc doc lap (ZONE_A, ZONE_B) + 2 Actuator:
- *   - Quat thong gio FAN (GPIO26, LED xanh duong, PWM)
- *   - Den suoi / um HEATER (GPIO27, LED cam, ON/OFF + Safe-State OFF)
+ * ==============================================================================
+ * SMART POULTRY - IoT WOKWI SIMULATOR (ESP32 + 2 ZONE + FAN + HEATER + LCD 20x4)
+ * ==============================================================================
  *
- * Tuong thich hop dong:
- *  - POST /api/v1/iot/telemetry (TELEMETRY_CONTRACT.md v1.0)
- *  - GET  /api/v1/devices/{deviceId}/commands/pending (COMMAND_CONTRACT.md v1.0)
- *  - POST /api/v1/devices/{deviceId}/commands/{commandId}/ack
- *  - Header xac thuc thiet bi: X-Device-Token
- *  - Ho tro ca HTTPS (Cloudflare Tunnel *.trycloudflare.com, port 443) va HTTP local.
+ * 1. PHAN CUNG & SO DO CHAN (khop 100% voi diagram.json):
+ *    - ZONE_A (Dau chuong):
+ *        + DHT22 (Nhiet do + Do am)   -> GPIO19 (SDA)
+ *        + MQ-2 / MQ-135 (Khi gas)    -> GPIO34 (AOUT, ADC 12-bit, tru nen 1800 -> AQI 0..500)
+ *    - ZONE_B (Cuoi chuong):
+ *        + DHT22 (Nhiet do + Do am)   -> GPIO18 (SDA)
+ *        + MQ-2 / MQ-135 (Khi gas)    -> GPIO35 (AOUT, ADC 12-bit, tru nen 1800 -> AQI 0..500)
+ *    - Co cau chap hanh (Actuators):
+ *        + Quat thong gio (FAN)       -> GPIO26 (LED xanh duong, PWM 0..100%)
+ *        + Den suoi / um (HEATER)     -> GPIO27 (LED cam, ON/OFF, ma thiet bi: HEATER_01)
+ *    - Man hinh LCD 20x4 I2C (0x27):
+ *        + SDA -> GPIO21 | SCL -> GPIO22 | VCC -> VIN | GND -> GND
+ *        + Dong 1: ZA:24.0C 40% AQ:  9   (Thong so ZONE_A)
+ *        + Dong 2: ZB:24.0C 40% AQ:  9   (Thong so ZONE_B)
+ *        + Dong 3: FAN: 85%   HTR:OFF    (Trang thai Quat % & Den suoi)
+ *        + Dong 4: NET:OK     SAFE:OK    (Ket noi mang & Safe-State DEC-015)
+ *
+ * 2. HUONG DAN CHAY NHANH TREN WOKWI (3 BUOC):
+ *    - Buoc 1: Dam bao Docker Stack dang chay (Backend :8080, MySQL, AI, Web :5173).
+ *    - Buoc 2: Mo duong ham HTTPS tro ve cong 8080 tren may tinh:
+ *              + Cach 1 (Chinh):    cloudflared tunnel --url http://localhost:8080
+ *              + Cach 2 (Du phong): ssh -R 80:localhost:8080 nokey@localhost.run
+ *    - Buoc 3: Bam Start Simulation tren Wokwi, doi thay "[WIFI ] Da ket noi",
+ *              sau do dan lenh nay vao o Serial Monitor va bam Enter:
+ *              HOST <ten-mien-tunnel>   (vd: HOST abc-xyz.trycloudflare.com)
+ *
+ * 3. CAC LENH DIEU KHIEN NHANH QUA SERIAL MONITOR:
+ *    - HOST <domain>         Dat HTTPS Tunnel (tu dong bat SEND ON)
+ *    - HTTP <ip> <port>      Ket noi HTTP trong mang LAN (dung cho ESP32 that)
+ *    - TOKEN <device-token>  Doi X-Device-Token neu sua trong infra/.env
+ *    - ID <device> <house>   Doi ma thiet bi & ma chuong (vd: ID ESP32_02 HOUSE_02)
+ *    - HEATER <id|OFF>       Doi ma den suoi (mac dinh: HEATER_01) hoac tat poll
+ *    - MODE [A|B] <0-6>      Ep kich ban test nhanh cho ZONE_A, ZONE_B hoac ca 2:
+ *                            0=NORMAL (doc thanh truot that) | 1=HIGH_TEMP (38.5C)
+ *                            2=ABN_HUM (95%) | 3=LOW_AIR (o nhiem) | 4=ERR (loi doc)
+ *                            5=DISCONNECT (ngat cam bien) | 6=LOW_TEMP (14.5C)
+ *    - SAFESTATE             Kich hoat thu che do an toan DEC-015 (FAN=50%, HEATER=OFF)
+ *    - SYNC | POLL | STATUS  Dong bo lai gio NTP / Poll lenh ngay / Xem trang thai
+ *
+ * 4. HOP DONG API TUONG THICH (v1.0):
+ *    - POST /api/v1/iot/telemetry (Header: X-Device-Token)
+ *    - GET  /api/v1/devices/{deviceId}/commands/pending (luan phien ESP32_POULTRY_01 & HEATER_01)
+ *    - POST /api/v1/devices/{deviceId}/commands/{commandId}/ack
+ * ==============================================================================
  */
 
 #include <Arduino.h>
