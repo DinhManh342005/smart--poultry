@@ -25,6 +25,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatNumber, formatRelative } from "../lib/format";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
 import { cn } from "../lib/utils";
 import { DevicesPage } from "./DevicesPage";
 
@@ -197,7 +198,10 @@ export function IotMonitoringPage() {
   }, [isDemo, isStaffOnly, canAccessHouse]);
 
   const queryKey = `${houseId}|${reloadKey}`;
-  const loading = !isDemo && Boolean(houseId) && loadedKey !== queryKey;
+  const loading =
+    !isDemo && Boolean(houseId) && (loadedKey === null || !loadedKey.startsWith(`${houseId}|`));
+
+  useAutoRefresh(() => setReloadKey((k) => k + 1), 5_000, !isDemo && Boolean(houseId));
 
   useEffect(() => {
     if (isDemo || !houseId) return;

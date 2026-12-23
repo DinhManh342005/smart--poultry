@@ -38,6 +38,7 @@ import { buildSmoothPath, pickLabelIndices, seriesSpanHours, takeWindow } from "
 import { useInViewOnce } from "../lib/useInViewOnce";
 import { usePathDraw } from "../lib/usePathDraw";
 import { useMotionPreference } from "../lib/motion";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
 import { Badge } from "../components/ui/badge";
 import { AnimatedProgressBar, CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
@@ -61,6 +62,8 @@ const STAGE_LABELS: Record<"BROODING" | "GROWING" | "FINISHING", string> = {
 export function DashboardPage() {
   const { isStaffOnly } = useAuth();
   const { status, model, error, source, refreshing, loadLive, loadDemo, refresh } = useDashboard();
+
+  useAutoRefresh(refresh, 10_000, source === "live" && status !== "loading" && status !== "error");
 
   if (status === "loading") {
     return <DashboardSkeleton />;

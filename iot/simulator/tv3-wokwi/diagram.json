@@ -65,6 +65,13 @@
       "top": -80,
       "left": -55,
       "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-lcd2004",
+      "id": "lcd1",
+      "top": -330,
+      "left": -125,
+      "attrs": { "pins": "i2c", "background": "blue" }
     }
   ],
   "connections": [
@@ -85,7 +92,11 @@
     [ "ledFan:C", "esp:GND.2", "black", [] ],
     [ "esp:D27", "rHeater:1", "orange", [] ],
     [ "rHeater:2", "ledHeater:A", "orange", [] ],
-    [ "ledHeater:C", "esp:GND.1", "black", [] ]
+    [ "ledHeater:C", "esp:GND.1", "black", [] ],
+    [ "esp:VIN", "lcd1:VCC", "red", [] ],
+    [ "esp:GND.1", "lcd1:GND", "black", [] ],
+    [ "esp:D21", "lcd1:SDA", "blue", [] ],
+    [ "esp:D22", "lcd1:SCL", "purple", [] ]
   ],
   "dependencies": {}
 }

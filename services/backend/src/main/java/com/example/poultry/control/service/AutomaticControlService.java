@@ -37,14 +37,17 @@ import com.example.poultry.iot.domain.CommandType;
 import com.example.poultry.iot.domain.DeviceStatus;
 import com.example.poultry.iot.domain.ReadingQuality;
 import com.example.poultry.iot.domain.SensorMetric;
+import com.example.poultry.iot.domain.SensorReadingEntity;
 import com.example.poultry.iot.dto.response.CommandCreatedResponse;
 import com.example.poultry.iot.dto.response.DeviceCommandDetailResponse;
 import com.example.poultry.iot.dto.response.DeviceResponse;
+import com.example.poultry.iot.repository.SensorReadingRepository;
 import com.example.poultry.iot.service.AutomaticTelemetryEvaluator;
 import com.example.poultry.iot.service.DeviceCommandService;
 import com.example.poultry.iot.service.DeviceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,10 +94,13 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 
 	private final IotProperties iotProperties;
 
+	private final SensorReadingRepository sensorReadingRepository;
+
 	public AutomaticControlService(ControlModeRepository modeRepository, ControlPolicyRepository policyRepository,
 			ControlDecisionRepository decisionRepository, HouseCatalogService houseCatalogService,
 			DeviceService deviceService, DeviceCommandService deviceCommandService, AlertPublisher alertPublisher,
-			AuditPublisher auditPublisher, IotProperties iotProperties) {
+			AuditPublisher auditPublisher, IotProperties iotProperties,
+			SensorReadingRepository sensorReadingRepository) {
 		this.modeRepository = modeRepository;
 		this.policyRepository = policyRepository;
 		this.decisionRepository = decisionRepository;
@@ -104,6 +110,7 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		this.alertPublisher = alertPublisher;
 		this.auditPublisher = auditPublisher;
 		this.iotProperties = iotProperties;
+		this.sensorReadingRepository = sensorReadingRepository;
 	}
 
 	@Override
@@ -162,15 +169,47 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		Optional<ControlDecisionEntity> lastAutoDecision = this.decisionRepository
 			.findFirstByHouseIdAndModeAndExecutedTrueOrderByCreatedAtDesc(houseId, ControlModeType.AUTOMATIC);
 
-		// 3. Evaluate ventilation & heater rules (bidirectional thermal safety interlock)
-		RuleEvaluationPlan plan = evaluateRules(goodReadings, thresholdsByMetric, settings, lastAutoDecision);
+		// 3. Aggregate fresh GOOD readings across all zones in the house (prevents
+		// multi-zone tug-of-war between ZONE_A and ZONE_B)
+		List<IngestedReading> houseWideGoodReadings = mergeHouseWideFreshGoodReadings(houseId, goodReadings, wallNow);
+
+		RuleEvaluationPlan plan = evaluateRules(houseWideGoodReadings, thresholdsByMetric, settings, lastAutoDecision);
 		if (plan != null) {
-			dispatchVentilationPlan(houseId, reportingDeviceId, goodReadings, policy, settings, lastAutoDecision, plan,
-					wallNow, effectiveEvalTime);
+			dispatchVentilationPlan(houseId, reportingDeviceId, houseWideGoodReadings, policy, settings,
+					lastAutoDecision, plan, wallNow, effectiveEvalTime);
 		}
 
-		evaluateAndDispatchHeaterControl(houseId, reportingDeviceId, goodReadings, thresholdsByMetric, policy, settings,
-				wallNow, effectiveEvalTime);
+		evaluateAndDispatchHeaterControl(houseId, reportingDeviceId, houseWideGoodReadings, thresholdsByMetric, policy,
+				settings, wallNow, effectiveEvalTime);
+	}
+
+	private List<IngestedReading> mergeHouseWideFreshGoodReadings(String houseId, List<IngestedReading> incomingGood,
+			Instant wallNow) {
+		Map<String, IngestedReading> merged = new LinkedHashMap<>();
+		for (IngestedReading r : incomingGood) {
+			String key = normalizeZoneKey(r.zoneId()) + ":" + r.metric().name();
+			merged.put(key, r);
+		}
+		long staleThresholdSec = this.iotProperties.staleThresholdSeconds();
+		List<SensorReadingEntity> recent = this.sensorReadingRepository.findRecentByHouseId(houseId,
+				PageRequest.of(0, 50));
+		for (SensorReadingEntity entity : recent) {
+			if (entity.getQualityStatus() != ReadingQuality.GOOD || entity.getMeasuredAt() == null) {
+				continue;
+			}
+			long ageSec = Duration.between(entity.getMeasuredAt(), wallNow).getSeconds();
+			if (ageSec > staleThresholdSec) {
+				continue;
+			}
+			String key = normalizeZoneKey(entity.getZoneId()) + ":" + entity.getMetric().name();
+			merged.putIfAbsent(key, new IngestedReading(entity.getMetric(), entity.getValue(), entity.getUnit(),
+					entity.getQualityStatus(), entity.getZoneId(), entity.getMeasuredAt()));
+		}
+		return new ArrayList<>(merged.values());
+	}
+
+	private String normalizeZoneKey(String zoneId) {
+		return (zoneId == null || zoneId.isBlank()) ? "HOUSE" : zoneId.trim().toUpperCase();
 	}
 
 	private void dispatchVentilationPlan(String houseId, String reportingDeviceId, List<IngestedReading> goodReadings,
@@ -530,60 +569,62 @@ public class AutomaticControlService implements AutomaticTelemetryEvaluator {
 		if (threshold == null) {
 			return null;
 		}
-		IngestedReading tempReading = goodReadings.stream()
+		List<IngestedReading> tempReadings = goodReadings.stream()
 			.filter(r -> r.metric() == SensorMetric.TEMPERATURE)
-			.findFirst()
-			.orElse(null);
-		if (tempReading == null) {
+			.toList();
+		if (tempReadings.isEmpty()) {
 			return null;
 		}
-		BigDecimal value = tempReading.value();
+		IngestedReading coldest = tempReadings.stream().min((a, b) -> a.value().compareTo(b.value())).orElseThrow();
+		IngestedReading hottest = tempReadings.stream().max((a, b) -> a.value().compareTo(b.value())).orElseThrow();
+		BigDecimal minVal = coldest.value();
+		BigDecimal maxVal = hottest.value();
 
-		// 1. Thermal safety interlock: NEVER keep heater running when temperature exceeds
+		// 1. Thermal safety interlock: NEVER keep heater running if ANY zone exceeds
 		// normal/attention/critical upper bounds
 		BigDecimal upperLimit = threshold.maxNormal() != null ? threshold.maxNormal()
 				: (threshold.maxAttention() != null ? threshold.maxAttention() : threshold.maxCritical());
-		if (upperLimit != null && value.compareTo(upperLimit) > 0) {
+		if (upperLimit != null && maxVal.compareTo(upperLimit) > 0) {
 			if (heaterCurrentlyOn) {
 				return new RuleEvaluationPlan("auto-heater-overheat-interlock", "CRITICAL", CommandType.TURN_OFF,
 						Map.of("power", "OFF"),
-						"Thermal safety interlock: TEMPERATURE " + value + " " + tempReading.unit()
+						"Thermal safety interlock: TEMPERATURE " + maxVal + " " + hottest.unit()
 								+ " exceeded upper bound " + upperLimit + "; forcing heater OFF",
-						SensorMetric.TEMPERATURE.name(), value);
+						SensorMetric.TEMPERATURE.name(), maxVal);
 			}
 			return null;
 		}
 
-		// 2. Critical low temperature -> activate heater immediately
+		// 2. Critical low temperature in ANY zone -> activate/keep heater ON
 		BigDecimal targetTemp = threshold.minNormal() != null ? threshold.minNormal()
 				: (threshold.minAttention() != null ? threshold.minAttention() : BigDecimal.valueOf(22.0));
-		if (threshold.minCritical() != null && value.compareTo(threshold.minCritical()) < 0) {
+		if (threshold.minCritical() != null && minVal.compareTo(threshold.minCritical()) < 0) {
 			return new RuleEvaluationPlan("auto-heater-critical-low-temp", "CRITICAL", CommandType.TURN_ON,
 					Map.of("power", "ON", "targetC", targetTemp.doubleValue()),
-					"TEMPERATURE " + value + " " + tempReading.unit() + " dropped below minCritical "
+					"TEMPERATURE " + minVal + " " + coldest.unit() + " dropped below minCritical "
 							+ threshold.minCritical() + "; activating heater (target " + targetTemp + " CEL)",
-					SensorMetric.TEMPERATURE.name(), value);
+					SensorMetric.TEMPERATURE.name(), minVal);
 		}
 
-		// 3. Attention low temperature -> activate heater to keep brooding/grow-out safe
-		if (threshold.minAttention() != null && value.compareTo(threshold.minAttention()) < 0) {
+		// 3. Attention low temperature in ANY zone -> activate/keep heater ON
+		if (threshold.minAttention() != null && minVal.compareTo(threshold.minAttention()) < 0) {
 			return new RuleEvaluationPlan("auto-heater-attention-low-temp", "WARNING", CommandType.TURN_ON,
 					Map.of("power", "ON", "targetC", targetTemp.doubleValue()),
-					"TEMPERATURE " + value + " " + tempReading.unit() + " dropped below minAttention "
+					"TEMPERATURE " + minVal + " " + coldest.unit() + " dropped below minAttention "
 							+ threshold.minAttention() + "; activating heater (target " + targetTemp + " CEL)",
-					SensorMetric.TEMPERATURE.name(), value);
+					SensorMetric.TEMPERATURE.name(), minVal);
 		}
 
-		// 4. Hysteresis recovery: turn heater OFF once temperature rises above minNormal
-		// +
-		// hysteresis
+		// 4. Hysteresis recovery: turn heater OFF only when ALL zones recovered above
+		// minNormal + hysteresis
 		if (heaterCurrentlyOn && threshold.minNormal() != null) {
 			BigDecimal shutoffLimit = threshold.minNormal().add(BigDecimal.valueOf(settings.hysteresis()));
-			if (value.compareTo(shutoffLimit) >= 0) {
+			if (minVal.compareTo(shutoffLimit) >= 0) {
 				return new RuleEvaluationPlan("auto-heater-hysteresis-recovery", "NORMAL", CommandType.TURN_OFF,
-						Map.of("power", "OFF"), "TEMPERATURE " + value + " " + tempReading.unit()
-								+ " recovered above minNormal + hysteresis (" + shutoffLimit + "); turning heater OFF",
-						SensorMetric.TEMPERATURE.name(), value);
+						Map.of("power", "OFF"),
+						"TEMPERATURE " + minVal + " " + coldest.unit() + " recovered above minNormal + hysteresis ("
+								+ shutoffLimit + ") across all zones; turning heater OFF",
+						SensorMetric.TEMPERATURE.name(), minVal);
 			}
 		}
 

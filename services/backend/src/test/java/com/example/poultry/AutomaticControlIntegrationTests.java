@@ -455,6 +455,16 @@ class AutomaticControlIntegrationTests {
 						Map.of("status", "ACKNOWLEDGED", "actualState", Map.of("heaterOn", true, "targetC", 20.0)))))
 			.andExpect(status().isOk());
 
+		// 2b. Multi-zone stability: ZONE_B reporting 24.0C while ZONE_A is still cold
+		// (16.5C) must NOT turn heater OFF!
+		ingestTelemetryForZone(gwCode, houseCode, "ZONE_B", "htr-zoneb-warm-" + suffix, now.minusSeconds(3), 24.0,
+				"GOOD");
+		this.mockMvc
+			.perform(get("/api/v1/devices/{deviceCode}/commands/pending", heaterCode).header(DEVICE_TOKEN_HEADER,
+					this.iotProperties.sharedDeviceToken()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(0));
+
 		// 3. Hysteresis deadband (20.5C < minNormal 20.0 + hysteresis 1.0 = 21.0) ->
 		// heater stays ON (no oscillation)
 		ingestTelemetry(gwCode, houseCode, "htr-deadband-" + suffix, now.minusSeconds(3), 20.5, "GOOD");
@@ -547,7 +557,12 @@ class AutomaticControlIntegrationTests {
 
 	private void ingestTelemetry(String deviceCode, String houseCode, String messageId, Instant measuredAt,
 			double tempValue, String quality) throws Exception {
-		Map<String, Object> payload = Map.of("deviceId", deviceCode, "houseId", houseCode, "zoneId", "ZONE_A",
+		ingestTelemetryForZone(deviceCode, houseCode, "ZONE_A", messageId, measuredAt, tempValue, quality);
+	}
+
+	private void ingestTelemetryForZone(String deviceCode, String houseCode, String zoneId, String messageId,
+			Instant measuredAt, double tempValue, String quality) throws Exception {
+		Map<String, Object> payload = Map.of("deviceId", deviceCode, "houseId", houseCode, "zoneId", zoneId,
 				"messageId", messageId, "measuredAt", measuredAt.toString(), "sourceType", "SIMULATED", "readings",
 				List.of(Map.of("metric", "TEMPERATURE", "value", tempValue, "unit", "CEL", "quality", quality)));
 		this.mockMvc
