@@ -21,6 +21,8 @@
 #include <ctype.h>
 #include <DHTesp.h>
 #include <ArduinoJson.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
 
 // ============================== CAU HINH MAC DINH ==============================
 // Co the sua truc tiep tai day HOAC doi nong qua Serial: HOST <domain>, TOKEN <token>, SEND ON
@@ -49,6 +51,9 @@ static const uint8_t PIN_DHT_B   = 18;  // ZONE_B: DHT22 SDA
 static const uint8_t PIN_GAS_B   = 35;  // ZONE_B: MQ-2 AO (ADC1_CH7)
 static const uint8_t PIN_FAN_LED    = 26;  // Actuator mo phong Quat thong gio (PWM LED xanh)
 static const uint8_t PIN_HEATER_LED = 27;  // Actuator mo phong Den suoi / um (LED cam, DEC-015 Safe-State OFF)
+static const uint8_t PIN_LCD_SDA    = 21;  // LCD 20x4 I2C SDA
+static const uint8_t PIN_LCD_SCL    = 22;  // LCD 20x4 I2C SCL
+static const uint8_t LCD_I2C_ADDR   = 0x27;
 
 // --- Wi-Fi Wokwi ---
 static const char*    WIFI_SSID               = "Wokwi-GUEST";
@@ -144,6 +149,9 @@ static const size_t ZONE_COUNT = 2;
 
 static RuntimeConfig cfg;
 static ActuatorState actuator = { false, 0, false, 0.0f };
+static Reading       lastReadings[2] = {};
+static LiquidCrystal_I2C lcd(LCD_I2C_ADDR, 20, 4);
+static bool          lcdReady = false;
 
 static bool     ntpStarted             = false;
 static uint32_t lastNtpSyncMs          = 0;
@@ -565,9 +573,55 @@ static void sendZoneTelemetry(Zone& z, const char* json) {
   }
 }
 
+static void formatLcdZoneLine(const char* prefix, const Reading& r, char* out, size_t outLen) {
+  char tbuf[8] = "--.-";
+  char hbuf[6] = "--";
+  char abuf[6] = "---";
+  if (r.tempValid) snprintf(tbuf, sizeof(tbuf), "%4.1f", r.temperature);
+  if (r.humValid)  snprintf(hbuf, sizeof(hbuf), "%2.0f", r.humidity);
+  if (r.airValid)  snprintf(abuf, sizeof(abuf), "%3d", r.airQualityIndex);
+  snprintf(out, outLen, "%s:%sC %s%% AQ:%s", prefix, tbuf, hbuf, abuf);
+}
+
+static void printLcdLine(uint8_t row, const char* text) {
+  if (!lcdReady) return;
+  char padded[21];
+  snprintf(padded, sizeof(padded), "%-20.20s", text);
+  lcd.setCursor(0, row);
+  lcd.print(padded);
+}
+
+static void updateLcdDisplay() {
+  if (!lcdReady) return;
+  char line0[24], line1[24], line2[24], line3[24];
+  formatLcdZoneLine("ZA", lastReadings[0], line0, sizeof(line0));
+  formatLcdZoneLine("ZB", lastReadings[1], line1, sizeof(line1));
+
+  if (actuator.fanOn) {
+    snprintf(line2, sizeof(line2), "FAN:%3u%%   HTR:%s",
+             (unsigned)actuator.speedPercent, actuator.heaterOn ? "ON " : "OFF");
+  } else {
+    snprintf(line2, sizeof(line2), "FAN:OFF    HTR:%s",
+             actuator.heaterOn ? "ON " : "OFF");
+  }
+
+  const char* netStr = (WiFi.status() != WL_CONNECTED) ? "NO-WIFI"
+                     : (!backendConfigured() ? "NO-HOST" : "OK");
+  const char* safeStr = safeStateActive ? "ACTIVE!" : "OK";
+  snprintf(line3, sizeof(line3), "NET:%-7s SAFE:%s", netStr, safeStr);
+
+  printLcdLine(0, line0);
+  printLcdLine(1, line1);
+  printLcdLine(2, line2);
+  printLcdLine(3, line3);
+}
+
 static void processZone(Zone& z) {
   Reading r = readZoneReal(z);
   applyScenario(z, r);
+  size_t zIdx = (strcmp(z.id, "ZONE_A") == 0) ? 0 : 1;
+  lastReadings[zIdx] = r;
+  updateLcdDisplay();
 
   char tbuf[12] = "null", hbuf[12] = "null", abuf[16] = "null";
   if (r.tempValid) snprintf(tbuf, sizeof(tbuf), "%.1f", r.temperature);
@@ -612,6 +666,7 @@ static void applyFanHardwareState(bool on, uint8_t speedPercent) {
   analogWrite(PIN_FAN_LED, duty);
   Serial.printf("[ACT  ] FAN -> %s (speed=%u%%)\n",
                 actuator.fanOn ? "ON" : "OFF", (unsigned)actuator.speedPercent);
+  updateLcdDisplay();
 }
 
 static void applyHeaterHardwareState(bool on, float targetC) {
@@ -623,6 +678,7 @@ static void applyHeaterHardwareState(bool on, float targetC) {
   } else {
     Serial.printf("[ACT  ] HEATER -> %s\n", actuator.heaterOn ? "ON" : "OFF");
   }
+  updateLcdDisplay();
 }
 
 // ============================== SAFE-STATE WATCHDOG (DEC-015) ==============================
@@ -644,6 +700,7 @@ static void exitSafeStateIfRecovered() {
   strncpy(safeStateReason, "NONE", sizeof(safeStateReason) - 1);
   safeStateReason[sizeof(safeStateReason) - 1] = '\0';
   Serial.println("[SAFE ] Thoat SAFE-STATE -> khoi phuc dieu khien binh thuong.");
+  updateLcdDisplay();
 }
 
 static void evaluateSafeState(uint32_t nowMs) {
@@ -1028,6 +1085,15 @@ static void initConfigAndHardware() {
   cfg.printOnly = PRINT_ONLY_DEFAULT;
 
   bootNonce = esp_random();
+  Wire.begin(PIN_LCD_SDA, PIN_LCD_SCL);
+  lcd.init();
+  lcd.backlight();
+  lcdReady = true;
+  printLcdLine(0, "=== SMART POULTRY ==");
+  printLcdLine(1, "Dang ket noi Wi-Fi..");
+  printLcdLine(2, "FAN:OFF    HTR:OFF");
+  printLcdLine(3, "HOUSE_01  IoT v1.0");
+
   pinMode(PIN_FAN_LED, OUTPUT);
   applyFanHardwareState(false, 0);
   pinMode(PIN_HEATER_LED, OUTPUT);
@@ -1047,6 +1113,7 @@ void setup() {
   Serial.println();
   Serial.println("=== Smart Poultry IoT Wokwi - Telemetry & Command v1.0 ===");
   startWifi();
+  updateLcdDisplay();
   printHelp();
   lastZoneStepMs    = millis() - ZONE_STEP_INTERVAL_MS;
   lastCommandPollMs = millis();

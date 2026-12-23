@@ -27,6 +27,7 @@ import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../auth/AuthContext";
 import { formatRelative } from "../lib/format";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
 import { navigate } from "../hooks/useHashRoute";
 import { cn } from "../lib/utils";
 
@@ -107,8 +108,11 @@ export function AlertsPage() {
   const backendStatusParam: AlertStatus | undefined =
     statusFilter === "OPEN" || statusFilter === "IN_PROGRESS" ? statusFilter : undefined;
 
-  const queryKey = `${backendStatusParam ?? "ALL"}|${severity}|${houseFilter}|${reloadKey}`;
-  const loading = !isDemo && loadedKey !== queryKey;
+  const filterPrefix = `${backendStatusParam ?? "ALL"}|${severity}|${houseFilter}|`;
+  const queryKey = `${filterPrefix}${reloadKey}`;
+  const loading = !isDemo && (loadedKey === null || !loadedKey.startsWith(filterPrefix));
+
+  useAutoRefresh(() => setReloadKey((k) => k + 1), 10_000, !isDemo);
 
   useEffect(() => {
     if (isDemo) return;
