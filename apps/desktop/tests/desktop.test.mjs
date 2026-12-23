@@ -21,7 +21,11 @@ const {
   isAllowedExternalUrl,
 } = require("../src/window-options.cjs");
 const { CriticalAlertWatcher, formatCriticalNotification } = require("../src/alert-watcher.cjs");
-const { LocalDesktopBridge } = require("../src/local-bridge.cjs");
+const {
+  CHROMIUM_UNSAFE_PORTS,
+  LocalDesktopBridge,
+  isChromiumSafePort,
+} = require("../src/local-bridge.cjs");
 
 describe("config-store", () => {
   it("normalizes API_BASE_URL variants to canonical /api/v1", () => {
@@ -177,6 +181,58 @@ describe("CriticalAlertWatcher", () => {
 });
 
 describe("LocalDesktopBridge integration", () => {
+  it("guards against Chromium ERR_UNSAFE_PORT values and retries ephemeral allocation", async () => {
+    for (const blocked of [3659, 4045, 5060, 6000, 6665, 6697, 10080]) {
+      assert.equal(CHROMIUM_UNSAFE_PORTS.has(blocked), true);
+      assert.equal(isChromiumSafePort(blocked), false);
+    }
+    assert.equal(isChromiumSafePort(0), false);
+    assert.equal(isChromiumSafePort(-1), false);
+    assert.equal(isChromiumSafePort(70000), false);
+    assert.equal(isChromiumSafePort(5173), true);
+    assert.equal(isChromiumSafePort(49152), true);
+
+    // Explicitly passing a Chromium-blocked port throws immediately.
+    const explicitBridge = new LocalDesktopBridge({
+      webDistDir: os.tmpdir(),
+      getApiBaseUrl: () => DEFAULT_API_BASE_URL,
+    });
+    await assert.rejects(() => explicitBridge.start(3659), /ERR_UNSAFE_PORT/);
+
+    // Ephemeral allocation automatically retries when OS assigns blocked ports (e.g. 3659, 6667).
+    const sequence = [3659, 6667, 49210];
+    const closedPorts = [];
+    const fakeCreateServer = () => {
+      const assigned = sequence.shift();
+      return {
+        once() {},
+        listen(_port, _host, cb) {
+          cb();
+        },
+        address() {
+          return { port: assigned };
+        },
+        close(cb) {
+          closedPorts.push(assigned);
+          cb();
+        },
+      };
+    };
+
+    const retryBridge = new LocalDesktopBridge({
+      webDistDir: os.tmpdir(),
+      getApiBaseUrl: () => DEFAULT_API_BASE_URL,
+      createServer: fakeCreateServer,
+    });
+
+    const url = await retryBridge.start(0);
+    assert.equal(url, "http://127.0.0.1:49210");
+    assert.equal(isChromiumSafePort(retryBridge.port), true);
+    assert.deepEqual(closedPorts, [3659, 6667]);
+    await retryBridge.stop();
+    assert.deepEqual(closedPorts, [3659, 6667, 49210]);
+  });
+
   it("serves static web bundle, proxies /api/v1 with ngrok header, captures token, and observes CRITICAL alerts", async () => {
     const tmpWebDir = fs.mkdtempSync(path.join(os.tmpdir(), "sp-desktop-web-"));
     fs.writeFileSync(path.join(tmpWebDir, "index.html"), "<!doctype html><h1>Smart Poultry Web</h1>", "utf8");
@@ -229,6 +285,7 @@ describe("LocalDesktopBridge integration", () => {
 
     try {
       const bridgeUrl = await bridge.start(0);
+      assert.equal(isChromiumSafePort(bridge.port), true);
 
       // 1. Serves bundled index.html
       const htmlRes = await fetch(`${bridgeUrl}/`);
