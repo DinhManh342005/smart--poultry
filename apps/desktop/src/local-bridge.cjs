@@ -37,6 +37,36 @@ const HOP_BY_HOP_HEADERS = new Set([
   "upgrade",
 ]);
 
+/**
+ * WHATWG Fetch / Chromium `net/base/port_util.cc` restricted ports that fail
+ * navigation with `ERR_UNSAFE_PORT`. Windows ephemeral allocations can land on
+ * ports such as 3659 or 4045 when binding with port `0`.
+ */
+const CHROMIUM_UNSAFE_PORTS = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79,
+  87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137,
+  139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
+  540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723,
+  2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+  6697, 10080,
+]);
+
+const DEFAULT_MAX_BIND_ATTEMPTS = 24;
+
+function isChromiumSafePort(port) {
+  return Number.isInteger(port) && port > 0 && port <= 65535 && !CHROMIUM_UNSAFE_PORTS.has(port);
+}
+
+function closeServerQuietly(srv) {
+  return new Promise((resolve) => {
+    try {
+      srv.close(() => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+
 function extractBearerToken(authHeader) {
   if (typeof authHeader !== "string") return null;
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
@@ -77,12 +107,22 @@ function parseAlertArrayFromPayload(pathname, rawBuffer) {
  * CRITICAL alert detection for native Desktop Notifications.
  */
 class LocalDesktopBridge {
-  constructor({ webDistDir, getApiBaseUrl, onBearerToken, onUnauthorized, onAlertsObserved }) {
+  constructor({
+    webDistDir,
+    getApiBaseUrl,
+    onBearerToken,
+    onUnauthorized,
+    onAlertsObserved,
+    createServer = http.createServer,
+    maxBindAttempts = DEFAULT_MAX_BIND_ATTEMPTS,
+  }) {
     this.webDistDir = path.resolve(webDistDir);
     this.getApiBaseUrl = getApiBaseUrl;
     this.onBearerToken = onBearerToken;
     this.onUnauthorized = onUnauthorized;
     this.onAlertsObserved = onAlertsObserved;
+    this.createServer = createServer;
+    this.maxBindAttempts = Math.max(1, Number(maxBindAttempts) || DEFAULT_MAX_BIND_ATTEMPTS);
     this.server = null;
     this.port = 0;
   }
@@ -92,25 +132,51 @@ class LocalDesktopBridge {
       return this.getUrl();
     }
 
-    this.server = http.createServer((req, res) => {
+    if (preferredPort !== 0 && !isChromiumSafePort(preferredPort)) {
+      throw new Error(
+        `Cổng ${preferredPort} nằm trong danh sách bị Chromium chặn (ERR_UNSAFE_PORT).`,
+      );
+    }
+
+    const requestHandler = (req, res) => {
       const reqUrl = req.url || "/";
       if (reqUrl.startsWith("/api/") || reqUrl === "/api") {
         this.proxyApiRequest(req, res);
         return;
       }
       this.serveStaticAsset(req, res);
-    });
+    };
 
-    await new Promise((resolve, reject) => {
-      this.server.once("error", reject);
-      this.server.listen(preferredPort, "127.0.0.1", () => {
-        const address = this.server.address();
-        this.port = typeof address === "object" && address ? address.port : preferredPort;
-        resolve();
-      });
-    });
+    const attempts = preferredPort === 0 ? this.maxBindAttempts : 1;
+    // Hold rejected unsafe-port sockets open briefly so the OS does not recycle the same port immediately.
+    const rejectedServers = [];
 
-    return this.getUrl();
+    try {
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        const candidate = this.createServer(requestHandler);
+        const boundPort = await new Promise((resolve, reject) => {
+          candidate.once("error", reject);
+          candidate.listen(preferredPort, "127.0.0.1", () => {
+            const address = candidate.address();
+            resolve(typeof address === "object" && address ? address.port : preferredPort);
+          });
+        });
+
+        if (isChromiumSafePort(boundPort)) {
+          this.server = candidate;
+          this.port = boundPort;
+          return this.getUrl();
+        }
+
+        rejectedServers.push(candidate);
+      }
+
+      throw new Error(
+        `Không chọn được cổng localhost an toàn cho Chromium sau ${attempts} lần thử (ERR_UNSAFE_PORT).`,
+      );
+    } finally {
+      await Promise.all(rejectedServers.map(closeServerQuietly));
+    }
   }
 
   getUrl() {
@@ -280,6 +346,8 @@ class LocalDesktopBridge {
 }
 
 module.exports = {
+  CHROMIUM_UNSAFE_PORTS,
   LocalDesktopBridge,
   extractBearerToken,
+  isChromiumSafePort,
 };
