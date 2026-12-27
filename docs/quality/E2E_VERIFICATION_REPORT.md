@@ -7,7 +7,7 @@
   - `smart-poultry-ai-1` (`smart-poultry-ai:latest`, `:8000->8001`) — `healthy` (`models_loaded`: `yolo=true`, `anomaly=true`, `forecast=true`, `risk=true`)
   - `smart-poultry-web-1` (`smart-poultry-web:latest`, `:5173->80`) — `Up` (Nginx reverse proxy `/api/` → `backend:8080`)
 - **Cấu hình lưu trữ kiểm thử:** `MEDIA_STORAGE_TYPE=local`
-- **Tài liệu đối chiếu:** [MEDIA_AI_E2E_TEST_PLAN.md](MEDIA_AI_E2E_TEST_PLAN.md), [TEST_STRATEGY.md](TEST_STRATEGY.md), [tv3.md](../tasks/phase-2/tv3.md)
+- **Tài liệu đối chiếu:** [MEDIA_AI_E2E_TEST_PLAN.md](MEDIA_AI_E2E_TEST_PLAN.md), [TEST_STRATEGY.md](TEST_STRATEGY.md), [tasks/README.md](../tasks/README.md)
 
 ---
 

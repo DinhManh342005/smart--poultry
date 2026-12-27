@@ -164,6 +164,6 @@ curl -I http://localhost:5173
 
 ## 📎 8. Tham khảo thêm
 
-- [`Makefile`](Makefile): `make infra-up`, `make infra-down`
-- [`infra/compose.yaml`](infra/compose.yaml): định nghĩa toàn bộ dịch vụ
-- [`infra/.env.example`](infra/.env.example): mẫu biến môi trường
+- [`Makefile`](../../Makefile): `make up`, `make down`, `make infra-up`, `make infra-down`
+- [`infra/compose.yaml`](../../infra/compose.yaml): định nghĩa toàn bộ dịch vụ
+- [`infra/.env.example`](../../infra/.env.example): mẫu biến môi trường

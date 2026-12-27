@@ -115,4 +115,3 @@ Mỗi task trước khi giao agent phải điền mẫu:
 ### Tests
 ### Risks / TBD
 ```
-😊

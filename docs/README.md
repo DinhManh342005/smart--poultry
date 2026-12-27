@@ -1,179 +1,79 @@
 # Smart Poultry Farm — Bộ tài liệu kỹ thuật dự án
 
-**Phiên bản bộ tài liệu:** 0.1.0  
-**Trạng thái:** Draft / Baseline kỹ thuật đề xuất  
+**Phiên bản bộ tài liệu:** `1.0.0` (Cập nhật `2026-12-27`)  
+**Trạng thái:** Baseline hoàn thiện (Phase 1–3 đã tích hợp trên `main`, 20/20 quyết định `DEC` đã `APPROVED`)  
 **Tài liệu phạm vi gốc:** `Đặc tả tổng thể dự án – Hệ thống giám sát và quản lý chuồng gà thông minh tích hợp AI`
 
 ## 1. Mục đích
 
-Bộ tài liệu này chuyển đặc tả tổng thể dự án thành các đặc tả đủ rõ để:
-- Lập trình viên triển khai theo từng module.
-- AI coding agent đọc đúng phạm vi và tạo thay đổi có kiểm soát.
-- Reviewer đối chiếu implementation với yêu cầu.
-- Tester xây dựng test case và nghiệm thu.
-- Các thành viên phối hợp mà không phải suy đoán hợp đồng giữa Backend, AI, IoT và Frontend.
+Bộ tài liệu này là **nguồn sự thật (Source of Truth)** của toàn hệ thống, phục vụ:
+- Lập trình viên và AI coding agent triển khai, mở rộng mà không suy đoán hợp đồng.
+- Reviewer và Tester đối chiếu kiến trúc, API, database, tiêu chuẩn an toàn và kết quả nghiệm thu E2E.
 
 ## 2. Danh mục tài liệu
 
 | Mã | Tài liệu | Nội dung chính |
 |---|---|---|
-| DOC-00 | [00_PROJECT_GUIDE.md](00_PROJECT_GUIDE.md) | Quy tắc quản lý tài liệu và nguồn sự thật |
-| DOC-01 | [01_SRS_REQUIREMENTS.md](01_SRS_REQUIREMENTS.md) | Yêu cầu chức năng, phi chức năng, nghiệp vụ |
-| DOC-02 | [02_SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) | Kiến trúc tổng thể và ranh giới thành phần |
-| DOC-03 | [03_BACKEND_SPECIFICATION.md](specifications/backend/BACKEND_SPECIFICATION.md) | Đặc tả Backend Spring Boot |
-| DOC-04 | [04_AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md) | Đặc tả AI Service và thực nghiệm mô hình (xem thêm [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md)) |
-| DOC-05 | [05_IOT_AND_CONTROL_SPECIFICATION.md](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) | IoT, telemetry và điều khiển tự động |
-| DOC-06 | [06_DATABASE_DESIGN.md](architecture/DATA_ARCHITECTURE.md) | Mô hình dữ liệu và quy tắc lưu trữ |
-| DOC-07 | [07_API_CONTRACT.md](contracts/api/API_CONTRACT.md) | Hợp đồng API liên thành phần |
-| DOC-08 | [08_FRONTEND_SPECIFICATION.md](specifications/frontend/FRONTEND_SPECIFICATION.md) | Đặc tả giao diện và hành vi UI |
-| DOC-09 | [09_TEST_AND_ACCEPTANCE.md](quality/TEST_STRATEGY.md) | Kiểm thử và tiêu chí nghiệm thu |
-| DOC-10 | [10_DEVELOPMENT_AND_AGENT_GUIDE.md](operations/LOCAL_DEVELOPMENT.md) | Quy trình phát triển, giao việc và kiểm soát agent |
-| DOC-11 | [11_OPEN_DECISIONS.md](decisions/OPEN_DECISIONS.md) | Các quyết định còn mở cần chốt |
-| DOC-12 | [IMPLEMENTATION_PLAN.md](operations/IMPLEMENTATION_PLAN.md) | Phân rã task nhỏ, dependency và acceptance criteria theo 8 giai đoạn (Bổ sung cho DOC-10) |
-| DOC-13 | [PULL_REQUEST_WORKFLOW.md](operations/PULL_REQUEST_WORKFLOW.md) | Quy trình tạo, review và merge Pull Request khi cập nhật task |
-| DOC-14 | [DOCKER.md](operations/DOCKER.md) | Hướng dẫn khởi tạo và chạy hệ thống bằng Docker Compose |
-| TASKS | [tasks/README.md](tasks/README.md) | Bảng chia nhiệm vụ từng thành viên theo từng Phase (Phase 2+) |
+| DOC-00 | [00_PROJECT_GUIDE.md](00_PROJECT_GUIDE.md) | Quy tắc quản lý tài liệu, mã định danh và nguồn sự thật |
+| DOC-01 | [01_PROJECT_BASELINE.md](01_PROJECT_BASELINE.md) & [01_SRS_REQUIREMENTS.md](01_SRS_REQUIREMENTS.md) | Phạm vi chốt & yêu cầu chức năng, phi chức năng, nghiệp vụ |
+| DOC-02 | [SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) | Kiến trúc tổng thể và ranh giới thành phần |
+| DOC-03 | [BACKEND_SPECIFICATION.md](specifications/backend/BACKEND_SPECIFICATION.md) | Đặc tả Backend Spring Boot & quy ước lập trình Java |
+| DOC-04 | [AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md) & [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md) | Đặc tả AI Service, quy ước Python & báo cáo đánh giá định lượng (`YOLO11s`, `Chronos-Bolt`) |
+| DOC-05 | [IOT_AND_CONTROL_SPECIFICATION.md](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) | Đặc tả IoT, telemetry, điều khiển 3 chế độ & an toàn Safe-State |
+| DOC-06 | [DATA_ARCHITECTURE.md](architecture/DATA_ARCHITECTURE.md) | Mô hình dữ liệu MySQL 8.4 (29 bảng, Flyway) và lưu trữ media |
+| DOC-07 | [API_CONTRACT.md](contracts/api/API_CONTRACT.md) | Hợp đồng REST API liên thành phần (bao gồm `AUTOMATIC` & `/simulation/clock`) |
+| DOC-07b | [TELEMETRY_CONTRACT.md](contracts/iot/TELEMETRY_CONTRACT.md) & [COMMAND_CONTRACT.md](contracts/iot/COMMAND_CONTRACT.md) | Hợp đồng bản tin IoT (Telemetry, Command Poll, ACK) |
+| DOC-07c | [FARM_OPERATIONS_SCHEMA.md](contracts/backend/FARM_OPERATIONS_SCHEMA.md) | Schema chi tiết nghiệp vụ vận hành trang trại |
+| DOC-08 | [FRONTEND_SPECIFICATION.md](specifications/frontend/FRONTEND_SPECIFICATION.md) | Đặc tả giao diện đa nền tảng (Web / Desktop / Android) |
+| DOC-09 | [TEST_STRATEGY.md](quality/TEST_STRATEGY.md), [MEDIA_AI_E2E_TEST_PLAN.md](quality/MEDIA_AI_E2E_TEST_PLAN.md) & [E2E_VERIFICATION_REPORT.md](quality/E2E_VERIFICATION_REPORT.md) | Chiến lược kiểm thử & biên bản nghiệm thu E2E Phase 2–3 |
+| DOC-10 | [LOCAL_DEVELOPMENT.md](operations/LOCAL_DEVELOPMENT.md) | Hướng dẫn cài đặt và phát triển cục bộ từng service |
+| DOC-11 | [OPEN_DECISIONS.md](decisions/OPEN_DECISIONS.md) & [decisions/README.md](decisions/README.md) | Nhật ký 20/20 quyết định kiến trúc (`DEC-001` → `DEC-020`, `APPROVED`) & 7 ADR |
+| DOC-12 | [IMPLEMENTATION_PLAN.md](operations/IMPLEMENTATION_PLAN.md) | Phân rã task gốc theo 8 giai đoạn |
+| DOC-13 | [PULL_REQUEST_WORKFLOW.md](operations/PULL_REQUEST_WORKFLOW.md) | Quy trình nhánh Git, review và merge Pull Request |
+| DOC-14 | [DOCKER.md](operations/DOCKER.md) & [FREE_IOT_TUNNEL_GUIDE.md](operations/FREE_IOT_TUNNEL_GUIDE.md) | Chạy full stack Docker Compose & kết nối Wokwi qua Cloudflare Tunnel |
+| AI-STD | [ai-standard/README.md](ai-standard/README.md) | Chuẩn an toàn, approval gates và trạng thái quyết định cho AI agent |
+| TASKS | [tasks/README.md](tasks/README.md) | Bảng tổng hợp tiến độ Phase 2 & Phase 3 của 3 thành viên |
 
-## 3. Thứ tự đọc
+## 3. Thứ tự đọc nhanh
 
-- **Mọi thành viên:** [DOC-00](00_PROJECT_GUIDE.md) → tài liệu tổng thể → [DOC-01](01_SRS_REQUIREMENTS.md) → [DOC-02](architecture/SYSTEM_ARCHITECTURE.md).
-- **Backend:** [DOC-03](specifications/backend/BACKEND_SPECIFICATION.md), [DOC-06](architecture/DATA_ARCHITECTURE.md), [DOC-07](contracts/api/API_CONTRACT.md), [DOC-09](quality/TEST_STRATEGY.md), [DOC-10](operations/LOCAL_DEVELOPMENT.md).
-- **AI:** [DOC-04](specifications/ai/AI_SPECIFICATION.md), [DOC-06](architecture/DATA_ARCHITECTURE.md), [DOC-07](contracts/api/API_CONTRACT.md), [DOC-09](quality/TEST_STRATEGY.md), [DOC-10](operations/LOCAL_DEVELOPMENT.md).
-- **IoT/control:** [DOC-05](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md), [DOC-03](specifications/backend/BACKEND_SPECIFICATION.md), [DOC-06](architecture/DATA_ARCHITECTURE.md), [DOC-07](contracts/api/API_CONTRACT.md), [DOC-09](quality/TEST_STRATEGY.md).
-- **Frontend:** [DOC-08](specifications/frontend/FRONTEND_SPECIFICATION.md), [DOC-01](01_SRS_REQUIREMENTS.md), [DOC-07](contracts/api/API_CONTRACT.md).
-- **Reviewer/Tester:** [DOC-01](01_SRS_REQUIREMENTS.md), [DOC-07](contracts/api/API_CONTRACT.md), [DOC-09](quality/TEST_STRATEGY.md) và tài liệu chuyên môn liên quan.
+- **Mọi thành viên:** [00_PROJECT_GUIDE.md](00_PROJECT_GUIDE.md) → [01_PROJECT_BASELINE.md](01_PROJECT_BASELINE.md) → [SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md).
+- **Backend:** [BACKEND_SPECIFICATION.md](specifications/backend/BACKEND_SPECIFICATION.md), [DATA_ARCHITECTURE.md](architecture/DATA_ARCHITECTURE.md), [API_CONTRACT.md](contracts/api/API_CONTRACT.md).
+- **AI:** [AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md), [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md), [API_CONTRACT.md](contracts/api/API_CONTRACT.md).
+- **IoT / Control:** [IOT_AND_CONTROL_SPECIFICATION.md](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md), [TELEMETRY_CONTRACT.md](contracts/iot/TELEMETRY_CONTRACT.md), [COMMAND_CONTRACT.md](contracts/iot/COMMAND_CONTRACT.md), [`iot/README.md`](../iot/README.md).
+- **Frontend (Web / Desktop / Android):** [FRONTEND_SPECIFICATION.md](specifications/frontend/FRONTEND_SPECIFICATION.md), [API_CONTRACT.md](contracts/api/API_CONTRACT.md), [`.agents/skills/smart-poultry-glass-ui/SKILL.md`](../.agents/skills/smart-poultry-glass-ui/SKILL.md).
 
-## 4. Trạng thái nội dung
+## 4. Nguyên tắc nguồn sự thật
 
-- `BASELINE`: nội dung được kế thừa từ đặc tả tổng thể và được xem là phạm vi gốc.
-- `PROPOSED`: đề xuất kỹ thuật để triển khai; cần được nhóm xác nhận trước khi khóa.
-- `TBD`: chưa đủ thông tin; không được tự ý giả định khi ảnh hưởng đến hợp đồng hoặc dữ liệu.
-- `DEPRECATED`: nội dung đã bị thay thế; giữ lại để truy vết.
+1. [SRS](01_SRS_REQUIREMENTS.md) là nguồn chuẩn cho yêu cầu và mã requirement.
+2. [System Architecture](architecture/SYSTEM_ARCHITECTURE.md) là nguồn chuẩn cho ranh giới thành phần và luồng hệ thống.
+3. Các file trong `specifications/` là nguồn chuẩn cho triển khai từng miền.
+4. [DATA_ARCHITECTURE.md](architecture/DATA_ARCHITECTURE.md) và Flyway migrations là nguồn chuẩn cho dữ liệu.
+5. [API_CONTRACT.md](contracts/api/API_CONTRACT.md) và `contracts/iot/` là nguồn chuẩn cho giao tiếp liên thành phần.
+6. Nếu tài liệu mâu thuẫn, không tự suy đoán: cập nhật vào [OPEN_DECISIONS.md](decisions/OPEN_DECISIONS.md) để Owner xác nhận.
 
-## 5. Nguyên tắc nguồn sự thật
-
-1. Tài liệu tổng thể xác định mục tiêu, phạm vi và ưu tiên sản phẩm.
-2. [SRS](01_SRS_REQUIREMENTS.md) là nguồn chuẩn cho yêu cầu và mã requirement.
-3. [System Architecture](architecture/SYSTEM_ARCHITECTURE.md) là nguồn chuẩn cho ranh giới thành phần và luồng hệ thống.
-4. [Backend](specifications/backend/BACKEND_SPECIFICATION.md)/[AI](specifications/ai/AI_SPECIFICATION.md)/[IoT](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md)/[Frontend](specifications/frontend/FRONTEND_SPECIFICATION.md) Specification là nguồn chuẩn cho cách triển khai từng miền.
-5. [Database Design](architecture/DATA_ARCHITECTURE.md) là nguồn chuẩn cho mô hình dữ liệu logic.
-6. [API Contract](contracts/api/API_CONTRACT.md) là nguồn chuẩn cho giao tiếp giữa các thành phần.
-7. [Test & Acceptance](quality/TEST_STRATEGY.md) là nguồn chuẩn cho điều kiện hoàn thành.
-8. Nếu hai tài liệu mâu thuẫn, không tự chọn một cách hiểu. Tạo mục trong [11_OPEN_DECISIONS.md](decisions/OPEN_DECISIONS.md), đề xuất cách xử lý và cập nhật tài liệu sau khi được duyệt.
-
-## 6. Phạm vi kỹ thuật mặc định
-
-- Backend: Java + Spring Boot, Modular Monolith.
-- Database: MySQL.
-- AI Service: Python + FastAPI.
-- Web: React + TypeScript.
-- IoT: ESP32/Wokwi mô phỏng.
-- Android: Kotlin; Desktop: Electron đóng gói Web — triển khai sau Web MVP.
-- Hệ thống demo được phép dùng dữ liệu mô phỏng và dữ liệu hình ảnh/video công khai; phải gắn nhãn nguồn dữ liệu.
-
-Các phiên bản framework, thư viện, model và deployment chưa khóa ở bộ tài liệu này. Chốt phiên bản trong repository khi khởi tạo dự án và ghi lại tại Architecture Decision Record.
-
-## 7. Cấu trúc repository khuyến nghị
+## 5. Cấu trúc repository thực tế
 
 ```text
 smart-poultry/
+├── README.md                   # Tổng quan & hướng dẫn chạy nhanh toàn hệ thống
+├── TEAM_HANDOFF.md             # Tài liệu bàn giao & cổng kết nối nhóm
+├── AGENTS.md / CLAUDE.md       # Quy tắc bắt buộc cho AI coding agent
+├── Makefile                    # Lệnh chuẩn build, lint, test, Docker, Desktop
+├── .github/workflows/ci.yaml   # CI tự động kiểm tra chất lượng và ranh giới an toàn
+├── .agents/skills/             # Skill chuẩn hóa UI đa nền tảng (Glassmorphism)
 │
-├── README.md
-├── .gitignore
-├── .editorconfig
-├── Makefile
+├── apps/                       # 3 ứng dụng khách đồng bộ giao diện
+│   ├── web/                    # React 18 + TypeScript + Vite + Tailwind (Nginx)
+│   ├── desktop/                # Electron bọc Web UI + System Tray + OS CRITICAL alert
+│   └── android/                # Kotlin + Jetpack Compose + Material 3 (API 26–35)
 │
-├── docs/                       # Tài liệu chuẩn của toàn dự án
-│   ├── README.md
-│   ├── 00_PROJECT_GUIDE.md     # Quy tắc chung cho dev/AI agent
-│   ├── 01_PROJECT_BASELINE.md  # Phạm vi và chức năng đã chốt
-│   │
-│   ├── architecture/           # Kiến trúc hệ thống
-│   │   ├── SYSTEM_ARCHITECTURE.md
-│   │   └── DATA_ARCHITECTURE.md
-│   │
-│   ├── specifications/         # Đặc tả từng thành phần (kèm quy ước lập trình)
-│   │   ├── backend/
-│   │   ├── ai/
-│   │   ├── frontend/
-│   │   └── iot-control/
-│   │
-│   ├── contracts/              # Hợp đồng giao tiếp giữa các thành phần
-│   │   ├── api/                # OpenAPI, request/response
-│   │   └── events/             # Event, message schema
-│   │
-│   ├── database/               # Thiết kế cơ sở dữ liệu
-│   │   ├── ERD/
-│   │   ├── migrations/
-│   │   └── data-dictionary/
-│   │
-│   ├── quality/                # Kiểm thử và nghiệm thu
-│   ├── operations/             # Cài đặt, chạy, triển khai
-│   └── decisions/              # Lịch sử quyết định kiến trúc (ADR)
+├── services/                   # Dịch vụ lõi phía máy chủ
+│   ├── backend/                # Spring Boot 3.4 (Java 21) + MySQL 8.4 + Flyway (29 bảng)
+│   └── ai/                     # FastAPI (Python 3.12+/uv) — YOLO11s, Chronos-Bolt, Risk
 │
-├── apps/                       # Các ứng dụng giao diện
-│   ├── web/
-│   ├── android/                # (kế hoạch, chưa có trong repo)
-│   └── desktop/                # (kế hoạch, chưa có trong repo)
-│
-├── services/                   # Các service xử lý nghiệp vụ
-│   ├── backend/                # Spring Boot + Maven
-│   │   ├── pom.xml
-│   │   ├── mvnw
-│   │   ├── mvnw.cmd
-│   │   ├── src/
-│   │   │   ├── main/
-│   │   │   │   ├── java/
-│   │   │   │   └── resources/
-│   │   │   └── test/
-│   │   └── config/             # checkstyle, editorconfig (kế hoạch)
-│   │
-│   └── ai/                     # Python + FastAPI (uv)
-│       ├── pyproject.toml
-│       ├── uv.lock
-│       ├── app/
-│       │   ├── api/
-│       │   ├── schemas/
-│       │   ├── services/
-│       │   ├── pipelines/
-│       │   ├── models/
-│       │   ├── evaluation/
-│       │   └── core/
-│       └── tests/
-│
-├── iot/                        # ESP32, Wokwi, giao thức IoT
-│   ├── firmware/               # (PlatformIO + C++ skeleton, chưa compile trên host)
-│   ├── simulator/              # (Wokwi diagram/toml, các kịch bản JSON)
-│   └── contracts/              # telemetry, command, ack schema JSON
-│
-├── data/                       # Quản lý dữ liệu AI (hiện chưa có thư mục thực)
-│   ├── manifests/
-│   ├── raw/
-│   ├── processed/
-│   ├── synthetic/
-│   └── external/
-│
-├── infra/                      # Hạ tầng và môi trường chạy
-│   ├── compose.yaml
-│   ├── .env.example
-│   └── (Dockerfiles ở mỗi service, chưa tách thư mục chung)
-│
-├── scripts/                    # Script hỗ trợ toàn dự án
-│
-└── .github/                    # Quy trình làm việc trên GitHub
-    ├── workflows/              # (kế hoạch)
-    ├── ISSUE_TEMPLATE/         # (kế hoạch)
-    └── pull_request_template.md
+├── iot/                        # ESP32/Wokwi (DHT22, MQ2, FAN, HEATER, LCD 20×4) & CLI Simulator
+├── infra/                      # Docker Compose, .env.example, cấu hình CORS Backblaze B2
+├── data/                       # Manifest quản trị model/dataset & ảnh test cục bộ (không commit raw data)
+├── scripts/                    # check_standard.sh, agent_policy.sh, b2_apply_cors.sh
+└── docs/                       # Toàn bộ tài liệu kỹ thuật, hợp đồng, ADR và biên bản E2E
 ```
-
-## 8. Cách cập nhật
-
-Mỗi thay đổi ảnh hưởng đến yêu cầu, API, database, AI output hoặc điều khiển phải:
-- Nêu mã requirement/contract bị ảnh hưởng.
-- Cập nhật tài liệu tương ứng trong cùng thay đổi code.
-- Cập nhật test liên quan.
-- Ghi quyết định nếu thay đổi kiến trúc hoặc hành vi đã thống nhất.
-
-## 9. Kế hoạch triển khai
-
-- [`operations/IMPLEMENTATION_PLAN.md`](operations/IMPLEMENTATION_PLAN.md): phân rã task nhỏ, dependency và acceptance criteria theo 8 giai đoạn (Repository foundation → Backend → Farm domain → IoT → Control → AI → Web MVP → Integration/release).

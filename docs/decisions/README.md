@@ -12,7 +12,7 @@
 | ADR | Tài liệu | DEC liên quan | Trạng thái DEC |
 |---|---|---|---|
 | ADR-001 | [ADR-001-id-strategy.md](ADR-001-id-strategy.md) | `DEC-001` (UUID v7) | APPROVED |
-| ADR-002 | [ADR-002-authentication.md](ADR-002-authentication.md) | `DEC-002`, `DEC-007` (JWT & Device Token) | PROPOSED |
+| ADR-002 | [ADR-002-authentication.md](ADR-002-authentication.md) | `DEC-002`, `DEC-007` (JWT & Device Token) | APPROVED |
 | ADR-003 | [ADR-003-migration-tool.md](ADR-003-migration-tool.md) | `DEC-003` (Flyway + MySQL 8.4) | APPROVED |
 | ADR-004 | [ADR-004-media-storage.md](ADR-004-media-storage.md) | `DEC-004` (Backblaze B2 / MediaStorage) | APPROVED |
 | ADR-013 | [ADR-013-region-overlap-policy.md](ADR-013-region-overlap-policy.md) | `DEC-013` (Center-point region) | APPROVED |
