@@ -18,7 +18,7 @@ Bộ tài liệu này là **nguồn sự thật (Source of Truth)** của toàn 
 | DOC-01 | [01_PROJECT_BASELINE.md](01_PROJECT_BASELINE.md) & [01_SRS_REQUIREMENTS.md](01_SRS_REQUIREMENTS.md) | Phạm vi chốt & yêu cầu chức năng, phi chức năng, nghiệp vụ |
 | DOC-02 | [SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) | Kiến trúc tổng thể và ranh giới thành phần |
 | DOC-03 | [BACKEND_SPECIFICATION.md](specifications/backend/BACKEND_SPECIFICATION.md) | Đặc tả Backend Spring Boot & quy ước lập trình Java |
-| DOC-04 | [AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md) & [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md) | Đặc tả AI Service, quy ước Python & báo cáo đánh giá định lượng (`YOLO11s`, `Chronos-Bolt`) |
+| DOC-04 | [AI_SPECIFICATION.md](specifications/ai/AI_SPECIFICATION.md), [AI_EVALUATION_REPORT.md](specifications/ai/AI_EVALUATION_REPORT.md) & [BARN_CAMERA_AND_DEMO_MEDIA_GUIDE.md](specifications/ai/BARN_CAMERA_AND_DEMO_MEDIA_GUIDE.md) | Đặc tả AI Service, báo cáo đánh giá (`YOLO11s`, `Chronos-Bolt`) & sơ đồ chuồng/góc cam chuẩn cho AI Vision |
 | DOC-05 | [IOT_AND_CONTROL_SPECIFICATION.md](specifications/iot-control/IOT_AND_CONTROL_SPECIFICATION.md) | Đặc tả IoT, telemetry, điều khiển 3 chế độ & an toàn Safe-State |
 | DOC-06 | [DATA_ARCHITECTURE.md](architecture/DATA_ARCHITECTURE.md) | Mô hình dữ liệu MySQL 8.4 (29 bảng, Flyway) và lưu trữ media |
 | DOC-07 | [API_CONTRACT.md](contracts/api/API_CONTRACT.md) | Hợp đồng REST API liên thành phần (bao gồm `AUTOMATIC` & `/simulation/clock`) |
