@@ -66,6 +66,18 @@ object Labels {
         else -> code ?: "—"
     }
 
+    fun deviceType(code: String?): String = when (code?.uppercase()) {
+        "GATEWAY" -> "Cổng kết nối"
+        "SENSOR_TEMP_HUM" -> "Cảm biến nhiệt ẩm"
+        "SENSOR_AIR_QUALITY" -> "Cảm biến không khí"
+        "CAMERA" -> "Camera"
+        "ACTUATOR_FAN" -> "Quạt"
+        "ACTUATOR_HEATER" -> "Đèn sưởi"
+        "ACTUATOR_LIGHT" -> "Đèn chiếu sáng"
+        "ACTUATOR_VENT" -> "Quạt thông gió"
+        else -> code ?: "Thiết bị"
+    }
+
     fun role(code: String?): String = when (code?.uppercase()) {
         "ADMIN" -> "Quản trị viên"
         "FARM_MANAGER" -> "Quản lý trại"
@@ -98,10 +110,99 @@ object Labels {
         else -> code ?: "Thủ công"
     }
 
+    fun recommendationStatus(code: String?): String = when (code?.uppercase()) {
+        "PENDING_APPROVAL" -> "Chờ duyệt"
+        "ACCEPTED" -> "Đã chấp nhận"
+        "REJECTED" -> "Đã từ chối"
+        "EXPIRED" -> "Hết hạn"
+        else -> "Đã ghi nhận"
+    }
+
+    fun riskLevel(code: String?): String = when (code?.uppercase()) {
+        "LOW" -> "Thấp"
+        "MEDIUM" -> "Trung bình"
+        "HIGH" -> "Cao"
+        "CRITICAL" -> "Nguy hiểm"
+        else -> code ?: "—"
+    }
+
+    fun thresholdLevel(level: String?): String = when (level?.uppercase()) {
+        "NORMAL" -> "Bình thường"
+        "ATTENTION" -> "Chú ý"
+        "CRITICAL" -> "Nguy hiểm"
+        else -> "Chưa có ngưỡng"
+    }
+
     fun flockStage(code: String?): String = when (code?.uppercase()) {
         "BROODING" -> "Úm"
         "GROWING" -> "Sinh trưởng"
         "FINISHING" -> "Vỗ béo"
+        else -> code ?: "—"
+    }
+
+    fun flockStatus(code: String?): String = when (code?.uppercase()) {
+        "ACTIVE" -> "Đang nuôi"
+        "COMPLETED" -> "Đã xuất chuồng"
+        "CULLED" -> "Đã loại thải"
+        "DISEASE_OUTBREAK" -> "Cảnh báo dịch bệnh"
+        else -> code ?: "—"
+    }
+
+    fun flockEventType(code: String?): String = when (code?.uppercase()) {
+        "MORTALITY" -> "Gà chết"
+        "CULLING" -> "Loại thải"
+        "VACCINATION" -> "Tiêm vắc-xin"
+        "TREATMENT" -> "Điều trị"
+        "MOVEMENT" -> "Chuyển chuồng"
+        "TRANSFER_OUT" -> "Xuất bớt"
+        "ADDITION" -> "Nhập bổ sung"
+        "OTHER" -> "Sự kiện khác"
+        else -> code ?: "—"
+    }
+
+    fun careType(code: String?): String = when (code?.uppercase()) {
+        "FEEDING" -> "Cho ăn"
+        "WATERING" -> "Cấp nước"
+        "CLEANING" -> "Vệ sinh chuồng"
+        "DISINFECTION" -> "Sát trùng"
+        "VACCINATION" -> "Tiêm vắc-xin"
+        "INSPECTION" -> "Kiểm tra đàn"
+        "WEIGHING" -> "Cân mẫu"
+        "OTHER" -> "Khác"
+        else -> code ?: "—"
+    }
+
+    fun careScheduleStatus(code: String?): String = when (code?.uppercase()) {
+        "PENDING" -> "Chờ thực hiện"
+        "IN_PROGRESS" -> "Đang thực hiện"
+        "COMPLETED" -> "Đã hoàn thành"
+        "SKIPPED" -> "Đã bỏ qua"
+        "OVERDUE" -> "Quá hạn"
+        else -> code ?: "—"
+    }
+
+    fun vaccinationRoute(code: String?): String = when (code?.uppercase()) {
+        "DRINKING_WATER" -> "Pha nước uống"
+        "SPRAY" -> "Phun sương"
+        "INJECTION" -> "Tiêm"
+        "EYE_DROP" -> "Nhỏ mắt / mũi"
+        else -> code ?: "—"
+    }
+
+    fun knowledgeCategory(code: String?): String = when (code?.uppercase()) {
+        "HUSBANDRY" -> "Kỹ thuật chăn nuôi"
+        "DISEASE_PREVENTION" -> "Phòng bệnh & vắc-xin"
+        "BIOSECURITY" -> "An toàn sinh học"
+        "NUTRITION" -> "Dinh dưỡng & nước"
+        "VENTILATION" -> "Thông gió & nhiệt ẩm"
+        "EMERGENCY" -> "Xử lý khẩn cấp"
+        else -> code ?: "—"
+    }
+
+    fun auditOutcome(code: String?): String = when (code?.uppercase()) {
+        "SUCCESS" -> "Thành công"
+        "FAILURE" -> "Thất bại"
+        "DENIED" -> "Từ chối quyền"
         else -> code ?: "—"
     }
 

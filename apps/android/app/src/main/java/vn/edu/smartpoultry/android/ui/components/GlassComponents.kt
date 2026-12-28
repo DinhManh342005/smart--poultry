@@ -275,3 +275,280 @@ fun HousePillSelector(
         }
     }
 }
+
+enum class KpiGradientStyle(val start: Color, val end: Color) {
+    PRIMARY(Color(0xFF059669), Color(0xFF10B981)),
+    BLUE(Color(0xFF2563EB), Color(0xFF38BDF8)),
+    ORANGE(Color(0xFFEA580C), Color(0xFFF59E0B)),
+    PURPLE(Color(0xFF7C3AED), Color(0xFFA855F7)),
+}
+
+/**
+ * Vibrant Gradient KPI Card matching Web DashboardPage (SKILL.md §0).
+ */
+@Composable
+fun GradientKpiCard(
+    label: String,
+    value: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    style: KpiGradientStyle,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(style.start, style.end)))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.18f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 0.dp)
+                .then(Modifier),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.padding(0.dp),
+                )
+                Text(
+                    text = label,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+            TabularValueText(
+                text = value,
+                fontSize = 26.sp,
+                color = Color.White,
+            )
+            Text(
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.82f),
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Circular AI Risk Score Gauge matching Web DashboardPage RiskGaugeCard.
+ */
+@Composable
+fun RiskGaugeArc(
+    score: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val glass = LocalGlassColors.current
+    val clamped = score.coerceIn(0, 100)
+    val arcColor = when {
+        clamped >= 70 -> glass.critical
+        clamped >= 40 -> glass.attention
+        else -> glass.normal
+    }
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .padding(8.dp)
+                .fillMaxSize(),
+        ) {
+            val strokeWidth = 14.dp.toPx()
+            val arcStyle = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = strokeWidth,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+            drawArc(
+                color = glass.borderBottom,
+                startAngle = 140f,
+                sweepAngle = 260f,
+                useCenter = false,
+                style = arcStyle,
+            )
+            drawArc(
+                color = arcColor,
+                startAngle = 140f,
+                sweepAngle = 260f * (clamped / 100f),
+                useCenter = false,
+                style = arcStyle,
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            TabularValueText(text = "$clamped", fontSize = 28.sp, color = arcColor)
+            Text(text = label, color = glass.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/**
+ * Smooth Environment Trend Line Chart matching Web DashboardPage TempChartCard.
+ */
+@Composable
+fun EnvironmentLineChart(
+    values: List<Double>,
+    lineColor: Color,
+    unit: String,
+    modifier: Modifier = Modifier,
+) {
+    val glass = LocalGlassColors.current
+    if (values.size < 2) {
+        Text("Chưa đủ điểm đo để vẽ biểu đồ xu hướng.", color = glass.textMuted, fontSize = 12.sp)
+        return
+    }
+    val minVal = values.min()
+    val maxVal = values.max()
+    val span = (maxVal - minVal).takeIf { it > 0.001 } ?: 1.0
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Thấp nhất: ${String.format(java.util.Locale.US, "%.1f%s", minVal, unit)}",
+                color = glass.textMuted,
+                fontSize = 11.sp,
+            )
+            Text(
+                text = "Cao nhất: ${String.format(java.util.Locale.US, "%.1f%s", maxVal, unit)}",
+                color = glass.textMuted,
+                fontSize = 11.sp,
+            )
+        }
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .then(Modifier),
+        ) {
+            val w = size.width
+            val h = size.height.coerceAtLeast(110.dp.toPx())
+            val padY = 10.dp.toPx()
+            val usableH = (h - padY * 2).coerceAtLeast(1f)
+            val stepX = w / (values.size - 1).coerceAtLeast(1)
+
+            val points = values.mapIndexed { idx, v ->
+                val norm = ((v - minVal) / span).toFloat().coerceIn(0f, 1f)
+                Offset(idx * stepX, padY + usableH * (1f - norm))
+            }
+
+            val linePath = androidx.compose.ui.graphics.Path().apply {
+                moveTo(points.first().x, points.first().y)
+                for (i in 1 until points.size) {
+                    val prev = points[i - 1]
+                    val curr = points[i]
+                    val cx = (prev.x + curr.x) / 2f
+                    cubicTo(cx, prev.y, cx, curr.y, curr.x, curr.y)
+                }
+            }
+            val fillPath = androidx.compose.ui.graphics.Path().apply {
+                addPath(linePath)
+                lineTo(points.last().x, h)
+                lineTo(points.first().x, h)
+                close()
+            }
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent),
+                ),
+            )
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
+            drawCircle(
+                color = lineColor,
+                radius = 4.dp.toPx(),
+                center = points.last(),
+            )
+        }
+    }
+}
+
+/**
+ * Horizontal Threshold Bar matching Web IotMonitoringPage ThresholdBar.
+ */
+@Composable
+fun ThresholdBar(
+    value: Double,
+    minNormal: Double?,
+    maxNormal: Double?,
+    minAttention: Double?,
+    maxAttention: Double?,
+    minCritical: Double?,
+    maxCritical: Double?,
+    modifier: Modifier = Modifier,
+) {
+    val glass = LocalGlassColors.current
+    val lo = minCritical ?: minAttention ?: minNormal ?: return
+    val hi = maxCritical ?: maxAttention ?: maxNormal ?: return
+    if (hi <= lo) return
+    val span = hi - lo
+    fun frac(v: Double?, fallback: Float): Float =
+        v?.let { ((it - lo) / span).toFloat().coerceIn(0f, 1f) } ?: fallback
+
+    val aStart = frac(minAttention, 0f)
+    val aEnd = frac(maxAttention, 1f)
+    val nStart = frac(minNormal, aStart)
+    val nEnd = frac(maxNormal, aEnd)
+    val marker = frac(value, 0.5f)
+
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    ) {
+        val barH = 6.dp.toPx()
+        val cy = size.height / 2f
+        val top = cy - barH / 2f
+        val corner = androidx.compose.ui.geometry.CornerRadius(barH / 2f, barH / 2f)
+
+        drawRoundRect(
+            color = glass.critical.copy(alpha = 0.25f),
+            topLeft = Offset(0f, top),
+            size = androidx.compose.ui.geometry.Size(size.width, barH),
+            cornerRadius = corner,
+        )
+        drawRect(
+            color = glass.attention.copy(alpha = 0.45f),
+            topLeft = Offset(size.width * aStart, top),
+            size = androidx.compose.ui.geometry.Size((size.width * (aEnd - aStart)).coerceAtLeast(0f), barH),
+        )
+        drawRect(
+            color = glass.normal.copy(alpha = 0.65f),
+            topLeft = Offset(size.width * nStart, top),
+            size = androidx.compose.ui.geometry.Size((size.width * (nEnd - nStart)).coerceAtLeast(0f), barH),
+        )
+        drawCircle(
+            color = glass.textPrimary,
+            radius = 5.dp.toPx(),
+            center = Offset(size.width * marker, cy),
+        )
+    }
+}

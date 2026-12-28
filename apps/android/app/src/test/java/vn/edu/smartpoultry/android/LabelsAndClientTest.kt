@@ -1,6 +1,9 @@
 package vn.edu.smartpoultry.android
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
@@ -9,7 +12,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.edu.smartpoultry.android.core.Labels
 import vn.edu.smartpoultry.android.data.model.ApiResponse
+import vn.edu.smartpoultry.android.data.model.CreateAnalysisJobRequest
+import vn.edu.smartpoultry.android.data.model.CreateDeviceCommandRequest
 import vn.edu.smartpoultry.android.data.model.DashboardSummaryDto
+import vn.edu.smartpoultry.android.data.model.DeviceDto
+import vn.edu.smartpoultry.android.data.model.HouseThresholdDto
+import vn.edu.smartpoultry.android.data.model.UpdateControlModeRequest
 import vn.edu.smartpoultry.android.data.remote.ApiClientFactory
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -24,6 +32,40 @@ class LabelsAndClientTest {
         assertEquals("Đã xác nhận", Labels.commandStatus("ACKNOWLEDGED"))
         assertEquals("Trễ", Labels.quality("STALE"))
         assertEquals("°C", Labels.metricUnit("TEMPERATURE"))
+        assertEquals("Đèn sưởi", Labels.deviceType("ACTUATOR_HEATER"))
+        assertEquals("Quạt", Labels.deviceType("ACTUATOR_FAN"))
+        assertEquals("Cổng kết nối", Labels.deviceType("GATEWAY"))
+        assertEquals("Cao", Labels.riskLevel("HIGH"))
+        assertEquals("Chú ý", Labels.thresholdLevel("ATTENTION"))
+    }
+
+    @Test
+    fun deviceActuatorHelpersMatchWeb() {
+        val gateway = DeviceDto(id = "d1", deviceCode = "ESP32_POULTRY_01", deviceType = "GATEWAY")
+        val fan = DeviceDto(id = "d2", deviceCode = "FAN_01", deviceType = "ACTUATOR_FAN")
+        val heater = DeviceDto(id = "d3", deviceCode = "HEATER_01", deviceType = "ACTUATOR_HEATER")
+        val sensor = DeviceDto(id = "d4", deviceCode = "DHT_01", deviceType = "SENSOR_TEMP_HUM")
+
+        assertTrue(gateway.isControllable() && gateway.isFan() && !gateway.isHeater())
+        assertTrue(fan.isControllable() && fan.isFan() && !fan.isHeater())
+        assertTrue(heater.isControllable() && heater.isHeater() && !heater.isFan())
+        assertFalse(sensor.isControllable())
+    }
+
+    @Test
+    fun houseThresholdClassifiesNormalAttentionCritical() {
+        val tempThreshold = HouseThresholdDto(
+            id = "t1",
+            houseId = "h1",
+            metric = "TEMPERATURE",
+            minNormal = JsonPrimitive("22.0"),
+            maxNormal = JsonPrimitive("28.0"),
+            minAttention = JsonPrimitive("18.0"),
+            maxAttention = JsonPrimitive("31.0"),
+        )
+        assertEquals("NORMAL", tempThreshold.classify(25.5))
+        assertEquals("ATTENTION", tempThreshold.classify(29.8))
+        assertEquals("CRITICAL", tempThreshold.classify(34.0))
     }
 
     @Test
@@ -50,6 +92,63 @@ class LabelsAndClientTest {
         assertEquals(2L, parsed.data?.counts?.totalHouses)
         assertEquals("HOUSE_01", parsed.data?.houses?.firstOrNull()?.code)
         assertEquals(null, parsed.error)
+    }
+
+    @Test
+    fun controlModeAndHeaterAndYoloPayloadsMatchBackendContract() = runTest {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"success":true,"data":{"houseId":"h1","mode":"AUTOMATIC","enabled":true}}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"success":true,"data":{"commandId":"c1","status":"PENDING"}}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"success":true,"data":{"jobId":"j1","status":"QUEUED","taskType":"DETECTION"}}""",
+            ),
+        )
+        server.start()
+        try {
+            val client = ApiClientFactory.buildOkHttpClient(tokenProvider = { "valid-jwt" }, onUnauthorized = {})
+            val api = ApiClientFactory.buildApi(server.url("/api/v1/").toString(), client)
+
+            val modeResp = api.updateControlMode("h1", UpdateControlModeRequest(mode = "AUTOMATIC", enabled = true))
+            assertEquals("AUTOMATIC", modeResp.data?.mode)
+            val modeReq = server.takeRequest()
+            assertEquals("PUT", modeReq.method)
+            assertTrue(modeReq.path!!.endsWith("/houses/h1/control-mode"))
+
+            val heaterResp = api.createDeviceCommand(
+                deviceId = "heater-1",
+                idempotencyKey = "idem-1",
+                request = CreateDeviceCommandRequest(
+                    commandType = "SET_TARGET",
+                    desiredState = buildJsonObject {
+                        put("power", "ON")
+                        put("targetC", 30)
+                    },
+                    sourceMode = "MANUAL",
+                ),
+            )
+            assertEquals("c1", heaterResp.data?.commandId)
+            val heaterReq = server.takeRequest()
+            val heaterBody = heaterReq.body.readUtf8()
+            assertTrue(heaterBody.contains("\"commandType\":\"SET_TARGET\""))
+            assertTrue(heaterBody.contains("\"power\":\"ON\""))
+            assertTrue(heaterBody.contains("\"targetC\":30"))
+
+            val yoloResp = api.createAnalysisJob("media-1", CreateAnalysisJobRequest())
+            assertEquals("j1", yoloResp.data?.jobId)
+            val yoloReq = server.takeRequest()
+            assertTrue(yoloReq.body.readUtf8().contains("chicken_yolov11s_finetuned"))
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
