@@ -15,6 +15,7 @@ object ApiClientFactory {
         ignoreUnknownKeys = true
         coerceInputValues = true
         explicitNulls = false
+        encodeDefaults = true
     }
 
     /**

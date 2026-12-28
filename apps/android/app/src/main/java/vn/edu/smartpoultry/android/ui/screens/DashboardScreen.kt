@@ -5,12 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Agriculture
+import androidx.compose.material.icons.rounded.HomeWork
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -27,52 +34,84 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import vn.edu.smartpoultry.android.core.Labels
 import vn.edu.smartpoultry.android.data.model.DashboardSummaryDto
 import vn.edu.smartpoultry.android.data.model.HouseDto
+import vn.edu.smartpoultry.android.data.model.HouseEnvironmentReportDto
 import vn.edu.smartpoultry.android.data.model.SensorReadingDto
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
+import vn.edu.smartpoultry.android.ui.components.EnvironmentLineChart
 import vn.edu.smartpoultry.android.ui.components.GlassCard
-import vn.edu.smartpoultry.android.ui.components.GlassSpotlightCard
 import vn.edu.smartpoultry.android.ui.components.GlassSubtile
+import vn.edu.smartpoultry.android.ui.components.GradientKpiCard
+import vn.edu.smartpoultry.android.ui.components.KpiGradientStyle
+import vn.edu.smartpoultry.android.ui.components.RiskGaugeArc
 import vn.edu.smartpoultry.android.ui.components.StatusBadge
 import vn.edu.smartpoultry.android.ui.components.TabularValueText
 import vn.edu.smartpoultry.android.ui.theme.LocalGlassColors
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+
+private const val DASHBOARD_AUTO_REFRESH_MS = 7_000L
 
 @Composable
 fun DashboardScreen(
     repository: PoultryRepository,
     onOpenHouseIot: (String) -> Unit,
     onOpenHouseControl: (String) -> Unit,
+    onOpenFarms: () -> Unit = {},
+    onOpenFlocks: () -> Unit = {},
+    onOpenAlerts: () -> Unit = {},
+    onOpenAiInsights: () -> Unit = {},
 ) {
     val glass = LocalGlassColors.current
     val scope = rememberCoroutineScope()
 
     var summary by remember { mutableStateOf<DashboardSummaryDto?>(null) }
     var visibleHouses by remember { mutableStateOf<List<HouseDto>>(emptyList()) }
+    var envReport by remember { mutableStateOf<HouseEnvironmentReportDto?>(null) }
+    var chartMetric by remember { mutableStateOf("TEMPERATURE") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun load() {
-        scope.launch {
+    suspend fun fetchDashboard(silent: Boolean) {
+        if (!silent) {
             loading = true
             error = null
-            try {
-                val dash = repository.getDashboardSummary()
-                summary = dash
-                visibleHouses = repository.filterVisibleHouses(dash.houses)
-            } catch (ex: Exception) {
-                error = ex.message ?: "Không tải được tổng quan trang trại"
-            } finally {
-                loading = false
+        }
+        try {
+            val dash = repository.getDashboardSummary()
+            val houses = repository.filterVisibleHouses(dash.houses)
+            summary = dash
+            visibleHouses = houses
+            val firstHouseId = houses.firstOrNull()?.id
+            if (firstHouseId != null) {
+                val to = Instant.now().toString()
+                val from = Instant.now().minus(24, ChronoUnit.HOURS).toString()
+                runCatching { repository.getEnvironmentReport(firstHouseId, from, to) }
+                    .onSuccess { envReport = it }
             }
+            if (!silent) error = null
+        } catch (ex: Exception) {
+            if (!silent) {
+                error = ex.message ?: "Không tải được tổng quan trang trại"
+            }
+        } finally {
+            if (!silent) loading = false
         }
     }
 
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) {
+        fetchDashboard(silent = false)
+        while (true) {
+            delay(DASHBOARD_AUTO_REFRESH_MS)
+            fetchDashboard(silent = true)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -90,18 +129,18 @@ fun DashboardScreen(
             ) {
                 Column {
                     Text(
-                        text = "Bảng điều khiển",
+                        text = "Tổng quan trang trại",
                         color = glass.textPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Theo dõi nhiệt độ, độ ẩm, NH₃ và cảnh báo theo thời gian thực",
+                        text = "${summary?.farms?.firstOrNull()?.name ?: "Smart Poultry"} · Tự làm mới 7s",
                         color = glass.textMuted,
                         fontSize = 12.sp,
                     )
                 }
-                IconButton(onClick = { load() }) {
+                IconButton(onClick = { scope.launch { fetchDashboard(silent = false) } }) {
                     Icon(Icons.Rounded.Refresh, contentDescription = "Làm mới", tint = glass.primaryAccent)
                 }
             }
@@ -128,28 +167,148 @@ fun DashboardScreen(
         }
 
         summary?.let { dash ->
+            // Row 1: 4 Vibrant Gradient KPI Cards matching Web DashboardPage
             item {
-                GlassSpotlightCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("Tổng quan vận hành", color = glass.textPrimary, fontWeight = FontWeight.SemiBold)
-                        StatusBadge(
-                            text = if (dash.counts.openAlerts > 0) "${dash.counts.openAlerts} cảnh báo mở" else "Bình thường",
-                            tone = if (dash.counts.openAlerts > 0) BadgeTone.CRITICAL else BadgeTone.NORMAL,
+                        GradientKpiCard(
+                            label = "Khu vực chuồng",
+                            value = visibleHouses.size.toString(),
+                            subtitle = "${dash.counts.totalFarms} trang trại",
+                            icon = Icons.Rounded.HomeWork,
+                            style = KpiGradientStyle.PRIMARY,
+                            onClick = onOpenFarms,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GradientKpiCard(
+                            label = "Lứa nuôi hoạt động",
+                            value = dash.counts.activeFlocks.toString(),
+                            subtitle = "Đang theo dõi đàn",
+                            icon = Icons.Rounded.Agriculture,
+                            style = KpiGradientStyle.BLUE,
+                            onClick = onOpenFlocks,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        KpiTile("Chuồng", visibleHouses.size.toString(), Modifier.weight(1f))
-                        KpiTile("Đàn nuôi", dash.counts.activeFlocks.toString(), Modifier.weight(1f))
-                        KpiTile("Trực tuyến", dash.counts.onlineDevices.toString(), Modifier.weight(1f))
+                        GradientKpiCard(
+                            label = "Cảnh báo đang mở",
+                            value = dash.counts.openAlerts.toString(),
+                            subtitle = if (dash.counts.openAlerts > 0) "Cần kiểm tra" else "Trong ngưỡng an toàn",
+                            icon = Icons.Rounded.NotificationsActive,
+                            style = KpiGradientStyle.ORANGE,
+                            onClick = onOpenAlerts,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GradientKpiCard(
+                            label = "Thiết bị trực tuyến",
+                            value = dash.counts.onlineDevices.toString(),
+                            subtitle = "Cảm biến & chấp hành",
+                            icon = Icons.Rounded.Sensors,
+                            style = KpiGradientStyle.PURPLE,
+                            onClick = { visibleHouses.firstOrNull()?.let { onOpenHouseIot(it.id) } },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
+            }
+
+            // Row 2: Environment Trend Chart + AI Risk Gauge
+            item {
+                val metricSummary = envReport?.metrics?.firstOrNull {
+                    it.metric.equals(chartMetric, ignoreCase = true)
+                }
+                val seriesValues = metricSummary?.series?.map { it.value } ?: emptyList()
+                val chartColor = when (chartMetric) {
+                    "HUMIDITY" -> glass.cold
+                    "NH3", "AIR_QUALITY" -> glass.attention
+                    else -> glass.primaryAccent
+                }
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("Xu hướng môi trường 24h", color = glass.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(
+                                text = envReport?.house?.name ?: visibleHouses.firstOrNull()?.name ?: "Chuồng chính",
+                                color = glass.textMuted,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        StatusBadge(text = "${seriesValues.size} mẫu", tone = BadgeTone.NEUTRAL)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("TEMPERATURE" to "Nhiệt độ", "HUMIDITY" to "Độ ẩm", "AIR_QUALITY" to "Không khí").forEach { (code, lbl) ->
+                            FilterChip(
+                                selected = chartMetric == code,
+                                onClick = { chartMetric = code },
+                                label = { Text(lbl, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    EnvironmentLineChart(
+                        values = seriesValues,
+                        lineColor = chartColor,
+                        unit = Labels.metricUnit(chartMetric),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(130.dp),
+                    )
+                }
+            }
+
+            item {
+                val criticalCount = dash.openAlerts.count { it.severity.equals("CRITICAL", ignoreCase = true) }
+                val warningCount = dash.openAlerts.count { it.severity.equals("WARNING", ignoreCase = true) }
+                val computedRisk = (15 + criticalCount * 35 + warningCount * 15).coerceIn(5, 98)
+                val riskLabel = when {
+                    computedRisk >= 70 -> "Rủi ro cao"
+                    computedRisk >= 40 -> "Cần chú ý"
+                    else -> "An toàn"
+                }
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Chỉ số rủi ro AI", color = glass.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(
+                                text = "Tổng hợp từ cảnh báo mở ($criticalCount nguy hiểm, $warningCount cảnh báo) và dữ liệu cảm biến.",
+                                color = glass.textMuted,
+                                fontSize = 12.sp,
+                            )
+                            TextButton(onClick = onOpenAiInsights) {
+                                Text("Mở AI Insights & Dự báo →", color = glass.primaryText)
+                            }
+                        }
+                        RiskGaugeArc(
+                            score = computedRisk,
+                            label = riskLabel,
+                            modifier = Modifier.size(116.dp),
+                        )
+                    }
+                }
+            }
+
+            // Row 3: Houses overview
+            item {
+                Text(
+                    text = "Sơ đồ chuồng & cảm biến (${visibleHouses.size})",
+                    color = glass.textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
 
             if (visibleHouses.isEmpty()) {
@@ -157,9 +316,9 @@ fun DashboardScreen(
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = if (repository.isStaffOnly()) {
-                                "Tài khoản Nhân viên chưa được gán chuồng nào."
+                                "Tài khoản chưa được phân công chuồng nào."
                             } else {
-                                "Chưa có chuồng nuôi nào trong hệ thống."
+                                "Chưa có chuồng nào trong hệ thống."
                             },
                             color = glass.textMuted,
                         )
@@ -179,16 +338,48 @@ fun DashboardScreen(
                     )
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun KpiTile(label: String, value: String, modifier: Modifier = Modifier) {
-    val glass = LocalGlassColors.current
-    GlassSubtile(modifier = modifier) {
-        Text(text = label, color = glass.textMuted, fontSize = 11.sp)
-        TabularValueText(text = value, fontSize = 20.sp)
+            // Row 4: Recent Open Alerts
+            if (dash.openAlerts.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Cảnh báo gần đây (${dash.openAlerts.size})",
+                            color = glass.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        TextButton(onClick = onOpenAlerts) {
+                            Text("Xem tất cả", color = glass.primaryText)
+                        }
+                    }
+                }
+                items(dash.openAlerts.take(3), key = { it.id }) { alert ->
+                    val tone = when (alert.severity.uppercase()) {
+                        "CRITICAL" -> BadgeTone.CRITICAL
+                        "WARNING" -> BadgeTone.ATTENTION
+                        else -> BadgeTone.COLD
+                    }
+                    GlassSubtile(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(alert.title, color = glass.textPrimary, fontWeight = FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            StatusBadge(text = Labels.alertSeverity(alert.severity), tone = tone)
+                        }
+                        if (!alert.description.isNullOrBlank()) {
+                            Text(alert.description, color = glass.textMuted, fontSize = 11.sp, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -264,7 +455,7 @@ private fun HouseSummaryCard(
             }
             if (canControl) {
                 TextButton(onClick = onOpenControl) {
-                    Text("Điều khiển quạt", color = glass.warmHighlight)
+                    Text("Điều khiển", color = glass.warmHighlight)
                 }
             }
         }

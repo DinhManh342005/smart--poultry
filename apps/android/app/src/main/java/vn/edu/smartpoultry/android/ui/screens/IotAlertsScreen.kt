@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -29,10 +30,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import vn.edu.smartpoultry.android.core.Labels
 import vn.edu.smartpoultry.android.data.model.AlertDto
 import vn.edu.smartpoultry.android.data.model.HouseDto
+import vn.edu.smartpoultry.android.data.model.HouseThresholdDto
 import vn.edu.smartpoultry.android.data.model.SensorReadingDto
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
@@ -44,6 +47,17 @@ import vn.edu.smartpoultry.android.ui.components.TabularValueText
 import vn.edu.smartpoultry.android.ui.theme.LocalGlassColors
 import java.util.Locale
 
+private const val IOT_AUTO_REFRESH_MS = 7_000L
+
+private val METRIC_ORDER = mapOf(
+    "TEMPERATURE" to 0,
+    "HUMIDITY" to 1,
+    "AIR_QUALITY" to 2,
+    "NH3" to 3,
+    "CO2" to 4,
+    "LIGHT_INTENSITY" to 5,
+)
+
 @Composable
 fun IotAlertsScreen(
     repository: PoultryRepository,
@@ -53,31 +67,52 @@ fun IotAlertsScreen(
 ) {
     val glass = LocalGlassColors.current
     val scope = rememberCoroutineScope()
+    val canManageAlerts = repository.canControlDevices()
 
     var sensors by remember { mutableStateOf<List<SensorReadingDto>>(emptyList()) }
+    var thresholds by remember { mutableStateOf<List<HouseThresholdDto>>(emptyList()) }
     var alerts by remember { mutableStateOf<List<AlertDto>>(emptyList()) }
     var busyAlertId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun load(houseId: String) {
-        scope.launch {
-            error = null
-            try {
-                sensors = repository.getLatestHouseSensors(houseId).sensors
-                alerts = repository.listAlerts(houseId = houseId)
-            } catch (ex: Exception) {
+    suspend fun fetchData(houseId: String, silent: Boolean) {
+        if (!silent) error = null
+        try {
+            val latest = repository.getLatestHouseSensors(houseId).sensors
+            val thresholdList = runCatching { repository.getHouseThresholds(houseId) }.getOrDefault(emptyList())
+            val alertList = repository.listAlerts(houseId = houseId)
+            sensors = latest
+            thresholds = thresholdList
+            alerts = alertList
+            if (!silent) error = null
+        } catch (ex: Exception) {
+            if (!silent) {
                 error = ex.message ?: "Không tải được cảm biến và cảnh báo"
             }
         }
     }
 
     LaunchedEffect(selectedHouseId) {
-        if (!selectedHouseId.isNullOrBlank()) load(selectedHouseId)
+        if (selectedHouseId.isNullOrBlank()) return@LaunchedEffect
+        fetchData(selectedHouseId, silent = false)
+        while (true) {
+            delay(IOT_AUTO_REFRESH_MS)
+            fetchData(selectedHouseId, silent = true)
+        }
     }
 
-    val groupedByZone = sensors
-        .groupBy { it.zoneId?.takeIf { z -> z.isNotBlank() } ?: "CHUNG" }
-        .toSortedMap()
+    val thresholdsByMetric = remember(thresholds) {
+        thresholds.associateBy { it.metric.uppercase() }
+    }
+
+    val groupedByZone = remember(sensors) {
+        sensors
+            .groupBy { it.zoneId?.takeIf { z -> z.isNotBlank() } ?: "CHUNG" }
+            .toSortedMap()
+            .mapValues { (_, list) ->
+                list.sortedBy { METRIC_ORDER[it.metric.uppercase()] ?: 99 }
+            }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -93,8 +128,15 @@ fun IotAlertsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Giám sát IoT & Cảnh báo", color = glass.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { if (!selectedHouseId.isNullOrBlank()) load(selectedHouseId) }) {
+                Column {
+                    Text("Giám sát IoT & Cảnh báo", color = glass.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Tự động cập nhật mỗi 7 giây", color = glass.textMuted, fontSize = 11.sp)
+                }
+                IconButton(onClick = {
+                    if (!selectedHouseId.isNullOrBlank()) {
+                        scope.launch { fetchData(selectedHouseId, silent = false) }
+                    }
+                }) {
                     Icon(Icons.Rounded.Refresh, contentDescription = "Làm mới", tint = glass.primaryAccent)
                 }
             }
@@ -116,30 +158,78 @@ fun IotAlertsScreen(
             }
         } else {
             groupedByZone.forEach { (zone, readings) ->
+                val deviceCodes = readings.mapNotNull { it.deviceCode }.distinct().joinToString(", ")
                 item(key = "zone-$zone") {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Khu vực $zone",
-                            color = glass.primaryText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Khu vực $zone",
+                                    color = glass.primaryText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (deviceCodes.isNotBlank()) {
+                                    Text(deviceCodes, color = glass.textMuted, fontSize = 11.sp)
+                                }
+                            }
+                            StatusBadge(text = "${readings.size} chỉ số", tone = BadgeTone.NEUTRAL)
+                        }
+
                         readings.forEach { reading ->
+                            val threshold = thresholdsByMetric[reading.metric.uppercase()]
+                                ?: if (reading.metric.equals("NH3", ignoreCase = true)) {
+                                    thresholdsByMetric["AIR_QUALITY"]
+                                } else {
+                                    null
+                                }
+                            val level = threshold?.classify(reading.value) ?: "UNKNOWN"
+                            val levelTone = when (level) {
+                                "NORMAL" -> BadgeTone.NORMAL
+                                "ATTENTION" -> BadgeTone.ATTENTION
+                                "CRITICAL" -> BadgeTone.CRITICAL
+                                else -> BadgeTone.NEUTRAL
+                            }
+                            val valueColor = when (level) {
+                                "CRITICAL" -> glass.critical
+                                "ATTENTION" -> glass.attention
+                                "NORMAL" -> glass.normal
+                                else -> glass.textPrimary
+                            }
+                            val rangeText = threshold?.let {
+                                val lo = it.minNormalValue()
+                                val hi = it.maxNormalValue()
+                                if (lo != null || hi != null) {
+                                    "Chuẩn ${lo?.let { v -> formatNum(v) } ?: "—"}–${hi?.let { v -> formatNum(v) } ?: "—"}"
+                                } else {
+                                    null
+                                }
+                            }
+
                             GlassSubtile(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column {
-                                        Text(Labels.metric(reading.metric), color = glass.textPrimary, fontWeight = FontWeight.Medium)
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${reading.deviceCode ?: reading.deviceId} · ${reading.measuredAt}",
+                                            text = Labels.metric(reading.metric),
+                                            color = glass.textPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                        )
+                                        Text(
+                                            text = "${reading.deviceCode ?: reading.deviceId}${rangeText?.let { " · $it" } ?: ""}",
                                             color = glass.textMuted,
                                             fontSize = 11.sp,
                                         )
                                     }
-                                    Column(horizontalAlignment = Alignment.End) {
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         TabularValueText(
                                             text = String.format(
                                                 Locale.US,
@@ -147,17 +237,40 @@ fun IotAlertsScreen(
                                                 reading.value,
                                                 Labels.metricUnit(reading.metric, reading.unit),
                                             ),
-                                            fontSize = 17.sp,
+                                            fontSize = 18.sp,
+                                            color = valueColor,
                                         )
-                                        StatusBadge(
-                                            text = Labels.quality(reading.qualityStatus),
-                                            tone = when (reading.qualityStatus.uppercase()) {
-                                                "GOOD" -> BadgeTone.NORMAL
-                                                "BAD" -> BadgeTone.CRITICAL
-                                                else -> BadgeTone.ATTENTION
-                                            },
-                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (level != "UNKNOWN") {
+                                                StatusBadge(
+                                                    text = Labels.thresholdLevel(level),
+                                                    tone = levelTone,
+                                                )
+                                            }
+                                            StatusBadge(
+                                                text = Labels.quality(reading.qualityStatus),
+                                                tone = when (reading.qualityStatus.uppercase()) {
+                                                    "GOOD" -> BadgeTone.NORMAL
+                                                    "BAD" -> BadgeTone.CRITICAL
+                                                    else -> BadgeTone.ATTENTION
+                                                },
+                                            )
+                                        }
                                     }
+                                }
+                                if (threshold != null) {
+                                    vn.edu.smartpoultry.android.ui.components.ThresholdBar(
+                                        value = reading.value,
+                                        minNormal = threshold.minNormalValue(),
+                                        maxNormal = threshold.maxNormalValue(),
+                                        minAttention = threshold.minAttentionValue(),
+                                        maxAttention = threshold.maxAttentionValue(),
+                                        minCritical = threshold.minCriticalValue(),
+                                        maxCritical = threshold.maxCriticalValue(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                    )
                                 }
                             }
                         }
@@ -202,17 +315,20 @@ fun IotAlertsScreen(
                     if (!alert.description.isNullOrBlank()) {
                         Text(alert.description, color = glass.textMuted, fontSize = 12.sp)
                     }
-                    if (!isTerminal) {
+                    if (!isTerminal && canManageAlerts) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (alert.status.equals("OPEN", ignoreCase = true)) {
                                 OutlinedButton(
                                     enabled = busyAlertId == null,
+                                    shape = RoundedCornerShape(999.dp),
                                     onClick = {
                                         scope.launch {
                                             busyAlertId = alert.id
                                             try {
                                                 repository.acknowledgeAlert(alert.id)
-                                                if (!selectedHouseId.isNullOrBlank()) load(selectedHouseId)
+                                                if (!selectedHouseId.isNullOrBlank()) {
+                                                    fetchData(selectedHouseId, silent = true)
+                                                }
                                             } catch (ex: Exception) {
                                                 error = ex.message
                                             } finally {
@@ -226,6 +342,7 @@ fun IotAlertsScreen(
                             }
                             Button(
                                 enabled = busyAlertId == null,
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = glass.primaryAccent,
                                     contentColor = Color.White,
@@ -235,7 +352,9 @@ fun IotAlertsScreen(
                                         busyAlertId = alert.id
                                         try {
                                             repository.resolveAlert(alert.id)
-                                            if (!selectedHouseId.isNullOrBlank()) load(selectedHouseId)
+                                            if (!selectedHouseId.isNullOrBlank()) {
+                                                fetchData(selectedHouseId, silent = true)
+                                            }
                                         } catch (ex: Exception) {
                                             error = ex.message
                                         } finally {
@@ -244,7 +363,7 @@ fun IotAlertsScreen(
                                     }
                                 },
                             ) {
-                                Text("Đã xử lý")
+                                Text("Hoàn tất")
                             }
                         }
                     }
@@ -253,3 +372,6 @@ fun IotAlertsScreen(
         }
     }
 }
+
+private fun formatNum(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)

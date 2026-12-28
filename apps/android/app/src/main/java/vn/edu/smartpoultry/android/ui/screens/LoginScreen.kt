@@ -190,7 +190,7 @@ fun LoginScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(
-                        Triple("Admin", "admin", "admin"),
+                        Triple("Admin", "admin", "AdminLocal123!"),
                         Triple("Manager", "manager", "manager"),
                         Triple("Staff", "staff", "staff"),
                     ).forEach { (label, u, p) ->
