@@ -20,6 +20,14 @@ Thư mục này quản lý kế hoạch công việc theo từng giai đoạn ch
 | **TV2 — Đạt** | Backend **`AUTOMATIC` (`DEC-015`) + `Simulation Clock` (`DEC-011`)** + **Desktop Electron (`apps/desktop/`)** | `services/backend/`, `apps/desktop/` | [phase-3/tv2.md](phase-3/tv2.md) | **Hoàn tất** (PR #17, #18 & #25 đã merge vào `main`) |
 | **TV3 — Thiều** | **Android App (`apps/android/` — Kotlin/Compose)** + nâng cấp Wokwi (`HEATER` GPIO27 + LCD 20×4 + khóa chéo nhiệt) + E2E Phase 3 | `apps/android/`, `iot/`, `docs/quality/` | [phase-3/tv3.md](phase-3/tv3.md) | **Hoàn tất** (PR #16, #19, #21, #22, #23, #24 đã merge vào `main`) |
 
+### Chặng Phát hành (`Release v1.0.0`) & Hoàn thiện Báo cáo *(Đang triển khai — cập nhật `2026-12-29`)*
+
+| Thành viên | Trọng tâm Chặng Phát hành | Thư mục sở hữu chính | Chi tiết nhiệm vụ | Trạng thái |
+|---|---|---|---|---|
+| **TV1 — Mạnh** | Chỉnh & chèn **2 sơ đồ (`1.1, 2.7`) + 2 ảnh AI (`4.1, 4.2`)** vào báo cáo chung, chốt mục lục/PDF & nghiệm thu gắn tag `v1.0.0` | Báo cáo chung, `docs/`, GitHub Releases | [release/tv1-manh.md](release/tv1-manh.md) | **Đang thực hiện** |
+| **TV2 — Đạt** | Tạo CI/CD **`.github/workflows/release.yaml`** đẩy bộ cài **Desktop (`.exe` / `.AppImage`)** lên **GitHub Releases**, cập nhật Downloads `README.md`; chỉnh & chèn **4 sơ đồ (`2.1, 2.4, 3.2, 3.3`) + 5 ảnh (`4.3, 4.5, 4.6, 4.7, 4.9`)** vào báo cáo chung | `.github/workflows/`, `apps/desktop/`, `README.md` | [release/tv2.md](release/tv2.md) | **Đang thực hiện** |
+| **TV3 — Thiều** | Đóng gói **Android `.apk`** ghép vào **GitHub Releases**, tổng duyệt demo Wokwi/Simulator; chỉnh & chèn **4 sơ đồ (`2.2, 2.3, 2.5, 2.6`) + 4 ảnh (`3.1, 4.4, 4.8, 4.10`)** vào báo cáo chung | `apps/android/`, `iot/` | [release/tv3.md](release/tv3.md) | **Đang thực hiện** |
+
 ## 2. Trạng thái `OPEN_DECISIONS` (20/20 `APPROVED`)
 
 Toàn bộ **20/20 quyết định (`DEC-001` → `DEC-020`)** đã được Project Owner chốt `APPROVED` tại [OPEN_DECISIONS.md](../decisions/OPEN_DECISIONS.md) và [03_DECISION_STATUS.md](../ai-standard/03_DECISION_STATUS.md).
