@@ -266,7 +266,7 @@ export function CareAndKnowledgePage() {
       title: "",
       category: "HUSBANDRY",
       sourceType: "INTERNAL_PROCEDURE",
-      sourceReference: "SOP Nội bộ Trại Đức Hoà",
+      sourceReference: "SOP Nội bộ Trang trại Gia cầm Thông minh",
       stages: ["BROODING", "GROWING"],
       tagsText: "chăn nuôi, quy trình",
       content: "",

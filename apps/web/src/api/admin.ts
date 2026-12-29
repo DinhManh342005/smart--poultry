@@ -29,8 +29,8 @@ export const DEMO_ADMIN_USERS: UserProfile[] = [
   },
   {
     id: "demo-user-manager",
-    username: "quanly_duchoa",
-    email: "manager.duchoa@smartpoultry.vn",
+    username: "quanly_trangtrai",
+    email: "manager@smartpoultry.vn",
     fullName: "Lê Xuân Đạt",
     phone: "0912 645 890",
     isActive: true,
@@ -69,7 +69,7 @@ export const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
   },
   {
     id: "demo-aud-2",
-    actorId: "quanly_duchoa",
+    actorId: "quanly_trangtrai",
     actorType: "USER",
     action: "CREATE_DEVICE_COMMAND",
     resourceType: "DEVICE_COMMAND",

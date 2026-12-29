@@ -154,7 +154,7 @@ export function LoginPage({
             Smart Poultry
           </div>
           <div className="mt-0.5 text-xs text-[color:var(--scene-ink-soft)] sm:text-sm">
-            Trang trại Đức Hoà
+            Trang trại Gia cầm Thông minh
           </div>
         </div>
       </div>

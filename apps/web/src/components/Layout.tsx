@@ -347,7 +347,7 @@ export function Layout({
             <div className="truncate text-base font-bold tracking-tight text-foreground">
               SmartPoultry
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">AI Monitoring · Đức Hoà</div>
+            <div className="truncate text-[11px] text-muted-foreground">IoT &amp; AI · Gia cầm</div>
           </div>
         </div>
 

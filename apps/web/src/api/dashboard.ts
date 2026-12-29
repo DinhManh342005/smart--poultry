@@ -188,8 +188,8 @@ export const DEMO_SERIES: ChartPoint[] = [
 const DEMO_FARM: Farm = {
   id: "farm-1",
   code: "FARM_01",
-  name: "Trại Đức Hoà",
-  address: "Đức Hoà, Long An",
+  name: "Trang trại Gia cầm Thông minh",
+  address: "Khu Nông nghiệp Công nghệ cao",
   status: "ACTIVE",
 };
 

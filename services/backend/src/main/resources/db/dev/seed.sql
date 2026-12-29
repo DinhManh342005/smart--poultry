@@ -2,7 +2,7 @@
 -- Mirrors the sample data the web dashboard shows in demo mode, but as real rows
 -- so the live API path can be exercised end-to-end.
 INSERT INTO farms (id, code, name, address, latitude, longitude, status)
-VALUES ('farm-demo-01', 'FARM_01', 'Trại Đức Hoà', 'Đức Hoà, Long An', 10.74980000, 106.37720000, 'ACTIVE');
+VALUES ('farm-demo-01', 'FARM_01', 'Trang trại Gia cầm Thông minh', 'Khu Nông nghiệp Công nghệ cao', 21.02850000, 105.85420000, 'ACTIVE');
 
 INSERT INTO houses (id, farm_id, code, name, capacity, area_sqm, status)
 VALUES ('house-a-01', 'farm-demo-01', 'CHUỒNG A', 'Chuồng A', 2000, 480.00, 'ACTIVE'),

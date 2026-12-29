@@ -50,7 +50,7 @@ describe("farms & houses api", () => {
 
     await fetchFarms();
     await createFarm({ code: "F02", name: "Trại 2" });
-    await updateFarm("f-1", { name: "Trại Đức Hoà Mới" });
+    await updateFarm("f-1", { name: "Trang trại Gia cầm Mới" });
     await fetchHouses({ farmId: "f-1", page: 0, size: 20 });
     await createHouse({ farmId: "f-1", code: "E", name: "Chuồng E", capacity: 1600 });
     await updateHouse("h-a", { capacity: 2200, status: "ACTIVE" });

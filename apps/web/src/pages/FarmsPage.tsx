@@ -755,7 +755,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                 required
                 disabled={farmFormMode === "edit"}
                 className={cn(inputClass, "w-full font-mono disabled:opacity-60")}
-                placeholder="TR-DUCHOA"
+                placeholder="FARM-SP01"
                 value={farmForm.code}
                 onChange={(e) => setFarmForm((c) => ({ ...c, code: e.target.value }))}
               />
@@ -765,7 +765,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
               <input
                 required
                 className={cn(inputClass, "w-full")}
-                placeholder="Trại Đức Hoà"
+                placeholder="Trang trại Gia cầm Thông minh"
                 value={farmForm.name}
                 onChange={(e) => setFarmForm((c) => ({ ...c, name: e.target.value }))}
               />
@@ -774,7 +774,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
               <span className="mb-1 block">Địa chỉ</span>
               <input
                 className={cn(inputClass, "w-full")}
-                placeholder="Đức Hoà, Long An"
+                placeholder="Khu Nông nghiệp Công nghệ cao"
                 value={farmForm.address}
                 onChange={(e) => setFarmForm((c) => ({ ...c, address: e.target.value }))}
               />

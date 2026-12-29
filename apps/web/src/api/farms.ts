@@ -21,9 +21,9 @@ function minutesAgo(minutes: number): string {
 export const DEMO_FARMS: Farm[] = [
   {
     id: "f-1",
-    code: "TR-DUCHOA",
-    name: "Trại Đức Hoà",
-    address: "Ấp Bình Tiền, Đức Hoà, Long An",
+    code: "FARM-SP01",
+    name: "Trang trại Gia cầm Thông minh",
+    address: "Khu Nông nghiệp Công nghệ cao",
     latitude: "10.8792",
     longitude: "106.4158",
     status: "ACTIVE",
@@ -34,8 +34,8 @@ export const DEMO_HOUSES: House[] = [
   {
     id: "h-a",
     farmId: "f-1",
-    farmCode: "TR-DUCHOA",
-    farmName: "Trại Đức Hoà",
+    farmCode: "FARM-SP01",
+    farmName: "Trang trại Gia cầm Thông minh",
     code: "A",
     name: "Chuồng A — Khu Úm",
     capacity: 2000,
@@ -49,8 +49,8 @@ export const DEMO_HOUSES: House[] = [
   {
     id: "h-b",
     farmId: "f-1",
-    farmCode: "TR-DUCHOA",
-    farmName: "Trại Đức Hoà",
+    farmCode: "FARM-SP01",
+    farmName: "Trang trại Gia cầm Thông minh",
     code: "B",
     name: "Chuồng B — Khu Sinh trưởng",
     capacity: 2000,
@@ -64,8 +64,8 @@ export const DEMO_HOUSES: House[] = [
   {
     id: "h-c",
     farmId: "f-1",
-    farmCode: "TR-DUCHOA",
-    farmName: "Trại Đức Hoà",
+    farmCode: "FARM-SP01",
+    farmName: "Trang trại Gia cầm Thông minh",
     code: "C",
     name: "Chuồng C — Khu Vỗ béo",
     capacity: 1500,
@@ -79,8 +79,8 @@ export const DEMO_HOUSES: House[] = [
   {
     id: "h-d",
     farmId: "f-1",
-    farmCode: "TR-DUCHOA",
-    farmName: "Trại Đức Hoà",
+    farmCode: "FARM-SP01",
+    farmName: "Trang trại Gia cầm Thông minh",
     code: "D",
     name: "Chuồng D — Cách ly & Vệ sinh",
     capacity: 1800,
