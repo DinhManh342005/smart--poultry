@@ -30,3 +30,9 @@
    ./gradlew testDebugUnitTest assembleDebug
    ```
 4. Khởi động Backend Docker ở máy host (`docker compose -f infra/compose.yaml up -d`) rồi bấm **Run** trên Android Emulator (dùng sẵn địa chỉ `http://10.0.2.2:8080/api/v1`).
+
+## Cài đặt cho người dùng cuối (GitHub Releases)
+
+1. Mở trang **GitHub Releases** của dự án trên điện thoại Android và tải **`Smart-Poultry-Android-v1.0.0.apk`**.
+2. Bật quyền cài đặt từ nguồn không xác định (khi Android hỏi), cài ứng dụng và mở **Smart Poultry**.
+3. Tại màn hình Đăng nhập, chọn chip **`LAN Wi-Fi`** (`http://<IP-máy-chủ>:8080/api/v1`) hoặc **`Tunnel HTTPS`** (`https://<domain>.trycloudflare.com/api/v1`) — không cần build lại ứng dụng.

@@ -146,6 +146,11 @@ fun LoginScreen(
                         label = { Text("Emulator", fontSize = 11.sp) },
                     )
                     FilterChip(
+                        selected = serverUrl.startsWith("http://192.168."),
+                        onClick = { serverUrl = "http://192.168.1.10:8080/api/v1" },
+                        label = { Text("LAN Wi-Fi", fontSize = 11.sp) },
+                    )
+                    FilterChip(
                         selected = serverUrl.startsWith("https://"),
                         onClick = { serverUrl = "https://your-tunnel.trycloudflare.com/api/v1" },
                         label = { Text("Tunnel HTTPS", fontSize = 11.sp) },
