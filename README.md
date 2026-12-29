@@ -15,6 +15,21 @@
 
 ---
 
+## Tải ứng dụng cho người dùng cuối (Downloads)
+
+Không cần cài đặt Node.js, Android Studio hay chạy mã nguồn — tải trực tiếp bộ cài đặt mới nhất tại trang **[GitHub Releases (Latest)](https://github.com/DinhManh342005/smart--poultry/releases/latest)**:
+
+| Nền tảng | Tệp tải về trong mục **Assets** | Cách chạy nhanh |
+|---|---|---|
+| **Windows (Cài đặt)** | `Smart-Poultry-Desktop-Windows-Setup-*.exe` | Bấm đúp cài đặt (tự tạo shortcut Desktop) và mở ứng dụng |
+| **Windows (Portable)** | `Smart-Poultry-Desktop-Windows-Portable-*.exe` | Bấm đúp chạy thẳng ngay không cần cài đặt |
+| **Linux (x64)** | `Smart-Poultry-Desktop-Linux-*.AppImage` | `chmod +x Smart-Poultry-Desktop-Linux-*.AppImage` rồi bấm đúp chạy |
+| **Android (8.0+)** | `Smart-Poultry-Android-*.apk` | Cài tệp `.apk` lên điện thoại Android hoặc Emulator |
+
+- **Kết nối máy chủ Backend:** Trên **Desktop**, mặc định trỏ về `http://localhost:8080/api/v1` (nhấn `Ctrl+,` để đổi sang IP LAN hoặc Cloudflare Tunnel); trên **Android**, chọn nhanh chip **Emulator** / **LAN Wi-Fi** / **Tunnel HTTPS** ngay ở màn hình Đăng nhập.
+
+---
+
 ## Kiến trúc tổng thể
 
 ```text

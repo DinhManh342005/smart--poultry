@@ -1,4 +1,4 @@
-name: Release v1.0.0 (Desktop & Android)
+name: Release (Desktop & Android)
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version tag (e.g. v1.0.0)"
+        description: "Release version tag (e.g. v3.0.0)"
         required: false
-        default: "v1.0.0"
+        default: "v3.0.0"
 
 permissions:
   contents: write
@@ -38,7 +38,7 @@ jobs:
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=${{ inputs.version || 'v1.0.0' }}" >> "$GITHUB_OUTPUT"
+            echo "version=${{ inputs.version || 'v3.0.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run Android unit tests and build APK
@@ -80,7 +80,7 @@ jobs:
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=${{ inputs.version || 'v1.0.0' }}" >> "$GITHUB_OUTPUT"
+            echo "version=${{ inputs.version || 'v3.0.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install web and desktop dependencies
@@ -130,7 +130,7 @@ jobs:
             "version=$env:GITHUB_REF_NAME" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
             $ver = "${{ inputs.version }}"
-            if (-not $ver) { $ver = "v1.0.0" }
+            if (-not $ver) { $ver = "v3.0.0" }
             "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           }
 
