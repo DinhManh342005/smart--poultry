@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "description": "Smart Poultry Desktop application (Electron shell wrapping apps/web Spatial Glassmorphism UI)",
+  "author": "Smart Poultry Team <smartpoultry@example.com>",
+  "homepage": "https://github.com/DinhManh342005/smart--poultry",
   "main": "src/main.cjs",
   "engines": {
     "node": ">=22"
@@ -15,7 +17,7 @@
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/prepare-web.mjs --rebuild && node --check src/main.cjs && node --check src/preload.cjs && node --test tests/*.test.mjs",
     "package:win": "node scripts/prepare-web.mjs --rebuild && electron-builder --win nsis portable --publish never",
-    "package:linux": "node scripts/prepare-web.mjs --rebuild && electron-builder --linux AppImage --publish never",
+    "package:linux": "node scripts/prepare-web.mjs --rebuild && electron-builder --linux deb --publish never",
     "dist": "node scripts/prepare-web.mjs --rebuild && electron-builder"
   },
   "build": {
@@ -62,7 +64,7 @@
       "category": "Utility",
       "target": [
         {
-          "target": "AppImage",
+          "target": "deb",
           "arch": ["x64"]
         }
       ]

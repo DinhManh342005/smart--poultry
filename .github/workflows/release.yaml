@@ -62,7 +62,7 @@ jobs:
           path: release-assets/Smart-Poultry-Android-*.apk
 
   build-desktop-linux:
-    name: Build Desktop Linux (.AppImage)
+    name: Build Desktop Linux (.deb)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -88,27 +88,27 @@ jobs:
           cd apps/web && npm ci
           cd ../desktop && npm ci
 
-      - name: Lint, test and package Linux AppImage
+      - name: Lint, test and package Linux .deb installer
         working-directory: apps/desktop
         run: |
           npm run lint
           npm test
           npm run package:linux
 
-      - name: Package standardized Linux AppImage
+      - name: Package standardized Linux .deb installer
         shell: bash
         run: |
           mkdir -p release-assets
-          APPIMAGE_FILE=$(find apps/desktop/dist -maxdepth 1 -name "*.AppImage" | head -n 1)
-          test -n "$APPIMAGE_FILE"
-          cp "$APPIMAGE_FILE" "release-assets/Smart-Poultry-Desktop-Linux-${{ steps.meta.outputs.version }}.AppImage"
+          DEB_FILE=$(find apps/desktop/dist -maxdepth 1 -name "*.deb" | head -n 1)
+          test -n "$DEB_FILE"
+          cp "$DEB_FILE" "release-assets/Smart-Poultry-Desktop-Linux-${{ steps.meta.outputs.version }}.deb"
           ls -lh release-assets/
 
-      - name: Upload Linux AppImage artifact
+      - name: Upload Linux desktop artifact
         uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
-          path: release-assets/Smart-Poultry-Desktop-Linux-*.AppImage
+          path: release-assets/Smart-Poultry-Desktop-Linux-*.deb
 
   build-desktop-windows:
     name: Build Desktop Windows (.exe)
@@ -196,9 +196,9 @@ jobs:
 
             | Nền tảng | Tệp cài đặt | Cách sử dụng nhanh |
             |---|---|---|
-            | **Windows (Cài đặt)** | `Smart-Poultry-Desktop-Windows-Setup-${{ github.ref_name }}.exe` | Tải về, chạy bộ cài đặt và mở từ màn hình Desktop |
-            | **Windows (Chạy ngay)** | `Smart-Poultry-Desktop-Windows-Portable-${{ github.ref_name }}.exe` | Tải về và bấm đúp chạy ngay không cần cài đặt |
-            | **Linux** | `Smart-Poultry-Desktop-Linux-${{ github.ref_name }}.AppImage` | `chmod +x Smart-Poultry-Desktop-Linux-*.AppImage` rồi bấm chạy |
+            | **Windows (Cài đặt)** | `Smart-Poultry-Desktop-Windows-Setup-${{ github.ref_name }}.exe` | Nháy đúp cài đặt, tự tạo shortcut ngoài Desktop |
+            | **Windows (Portable)** | `Smart-Poultry-Desktop-Windows-Portable-${{ github.ref_name }}.exe` | Nháy đúp chạy thẳng ngay không cần cài đặt |
+            | **Linux (Ubuntu/Debian)** | `Smart-Poultry-Desktop-Linux-${{ github.ref_name }}.deb` | Nháy đúp cài qua App Center và mở từ Menu ứng dụng |
             | **Android (8.0+)** | `Smart-Poultry-Android-${{ github.ref_name }}.apk` | Tải về điện thoại Android, cho phép cài nguồn ngoài và mở app |
 
             ### Kết nối tới máy chủ Backend (3 bước)
