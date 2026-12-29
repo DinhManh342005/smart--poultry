@@ -1,32 +1,24 @@
-# Nhiệm vụ Chặng Phát hành (`Release v1.0.0`) — TV1 (Mạnh)
+# Nhiệm vụ Chặng Phát hành (`Release v3.0.2`) — TV1 (Mạnh)
 
-- **Vai trò:** Hoàn thiện phần AI trong Báo cáo chung, Rà soát bản nộp cuối & Phát hành Release `v1.0.0`
-- **Phạm vi chính:** File báo cáo chung (`BAO_CAO_DO_AN_SMART_POULTRY.docx`), `SMART_POULTRY_DIAGRAMS.drawio`, GitHub Releases
-
----
-
-## 1. `REL-TV1-01` — Chỉnh sơ đồ & Chèn ảnh mảng AI vào Báo cáo chung
-- [ ] Mở file `SMART_POULTRY_DIAGRAMS.drawio`, rà soát/chỉnh sửa đẹp và xuất PNG nét (`Zoom 200%–300%`) rồi **chèn trực tiếp vào file báo cáo chung** (thay khối `@startuml`) cho **2 sơ đồ**:
-  - **`Hình 1.1`:** Sơ đồ Use Case tổng quát các tác nhân và nhóm chức năng.
-  - **`Hình 2.7`:** Sơ đồ đường ống xử lý Thị giác máy tính (`YOLO11s + DBSCAN`) và Chuỗi thời gian (`Chronos-Bolt-Tiny`).
-- [ ] Chụp và **chèn trực tiếp vào file báo cáo chung** (thay khung vàng placeholder) **2 ảnh thực tế**:
-  - **`Hình 4.1`:** Đối chiếu nhận diện `YOLO11s` trước và sau fine-tune đa chuồng trên ảnh có máng ăn treo màu đỏ (`test_coop_normal.jpg`).
-  - **`Hình 4.2`:** Biểu đồ dự báo nhiệt độ/độ ẩm 10 phút kèm dải bất định `[q10, q90]` của `Chronos-Bolt-Tiny` trên màn hình **AI Insights**.
-
-## 2. `REL-TV1-02` — Tổng kiểm tra Báo cáo, Nghiệm thu như người dùng cuối & Gắn tag `v1.0.0`
-- [ ] Kiểm tra Trang bìa (thông tin 3 thành viên, GVHD, dấu cách tên đề tài trang bìa phụ), rà soát toàn bộ 21 hình vẽ & 26 bảng biểu sau khi TV2 và TV3 chèn xong phần của mình.
-- [ ] Cập nhật tự động **Mục lục** (`Update Field → Update entire table`), kiểm tra đánh số trang La Mã (`i, ii...`) và Ả Rập (`1, 2...`), xuất bản PDF chuẩn để nộp.
-- [ ] Review & merge PR phát hành của TV2 và TV3, sau đó tạo tag kích hoạt phát hành tự động lên **GitHub Releases**:
-  ```bash
-  git tag -a v1.0.0 -m "Release v1.0.0: Smart Poultry Desktop (Windows/Linux) & Android"
-  git push origin v1.0.0
-  ```
-- [ ] Trực tiếp đóng vai **người dùng cuối** vào trang **GitHub Releases** tải thử file `.AppImage` / `.exe` / `.apk` về chạy kiểm tra trải nghiệm thực tế.
+- **Vai trò:** Hoàn thiện Báo cáo đồ án, Sơ đồ Draw.io, Chụp minh họa Web/AI/Desktop & Phát hành `Release v3.0.2`
+- **Trạng thái:** **Hoàn tất** (chỉ chờ ghép nốt 2 hình IoT cuối từ TV3 để xuất PDF nộp)
 
 ---
 
-## Kết quả cuối & Tiêu chí nghiệm thu
-1. **Về Báo cáo chung:** File báo cáo hoàn thiện 100% (không còn khối `@startuml` hay khung vàng placeholder), Mục lục khớp đúng số trang thực tế, xuất được bản PDF rõ nét sẵn sàng nộp.
-2. **Về Phát hành sản phẩm (`GitHub Releases`):**
-   - Truy cập trực tiếp tại mục **Releases** trên trang chủ repository GitHub (`https://github.com/<owner>/<repo>/releases/latest`) hiển thị đầy đủ bản phát hành **`v1.0.0`** kèm đủ bộ cài cho người dùng cuối tải 1 chạm (Windows `.exe`, Linux `.AppImage`, Android `.apk`).
-   - Nghiệm thu thực tế dưới góc nhìn người dùng cuối (tải từ trang Releases về bấm chạy trực tiếp, không qua lệnh code) hoạt động ổn định.
+## 1. `REL-TV1-01` — Hoàn thiện Báo cáo Word & 10/10 Sơ đồ Draw.io
+- [x] Hoàn thiện nội dung 4 chương chuẩn thể thức Học viện Kỹ thuật Mật mã (Times New Roman 14pt, 3 section đánh số trang, Mục lục Hình & Bảng có liên kết nhảy trực tiếp `Fig_*` / `Tbl_*`).
+- [x] Thiết kế và chuẩn hóa bộ 10 sơ đồ vector đen-trắng (chữ 15–17pt) trong `SMART_POULTRY_DIAGRAMS.drawio` và chèn hoàn chỉnh **10/10 sơ đồ** (`Hình 1.1`, `2.1`–`2.7`, `3.2`, `3.3`) vào báo cáo.
+
+## 2. `REL-TV1-02` — Chụp & Chèn ảnh thực tế Web, AI & Desktop (8 hình)
+- [x] **`Hình 4.1`:** Suy luận thật `YOLO11s` đa chuồng (`chicken_yolov11s_finetuned.pt`, `imgsz=960, conf=0.35`) + `DBSCAN` trên ảnh chuồng có máng ăn đỏ & chuồng tụ đàn.
+- [x] **`Hình 4.2`:** Màn hình **AI Insights** (dự báo 10 phút `Chronos-Bolt-Tiny`, đánh giá rủi ro & khuyến nghị).
+- [x] **`Hình 4.3`:** Màn hình **Dashboard** Web App ghép song song 2 chế độ **Light Daylight Glass** & **Dark Nocturne Glass**.
+- [x] **`Hình 4.4` – `Hình 4.7`:** Các màn hình **Giám sát IoT**, **Cảnh báo (`Alerts`)**, **Điều khiển 3 chế độ** và **Camera & AI Vision**.
+- [x] **`Hình 4.9`:** Cài đặt thực tế bản **`.deb` (`v3.0.2`)** trên Ubuntu, chụp cửa sổ Desktop Electron (`Ctrl+,` cấu hình server + Native OS Notification `CRITICAL` + icon dock).
+- [x] Ghép ảnh **`Hình 4.10`** (Android 4 tab) vào báo cáo.
+
+## 3. `REL-TV1-03` — Chuẩn hóa phát hành `v3.0.2` lên GitHub Releases
+- [x] Cập nhật bảng **Tải ứng dụng cho người dùng cuối (Downloads)** trên `README.md` trỏ trực tiếp tới [GitHub Releases](https://github.com/DinhManh342005/smart--poultry/releases/latest).
+- [x] Nâng cấp `apps/desktop/assets/icon.ico` lên `256×256` và chuyển gói Linux sang bộ cài chuẩn **`.deb`** (nháy đúp cài trực tiếp trên Ubuntu/Debian).
+- [x] Phát hành thành công bản **`v3.0.2`** đầy đủ 4 bộ cài (Windows Setup `.exe`, Windows Portable `.exe`, Linux `.deb`, Android `.apk`) và cài nghiệm thu trực tiếp như người dùng cuối.
+- [ ] Ghép nốt 2 hình IoT (`Hình 3.1`, `Hình 4.8`) từ TV3 → `Update Field` Mục lục → xuất PDF nộp bài.
