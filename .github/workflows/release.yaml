@@ -1,0 +1,209 @@
+name: Release v1.0.0 (Desktop & Android)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve release version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ inputs.version || 'v1.0.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Android unit tests and build APK
+        working-directory: apps/android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Package standardized Android APK
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk \
+            "release-assets/Smart-Poultry-Android-${{ steps.meta.outputs.version }}.apk"
+          ls -lh release-assets/
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: release-assets/Smart-Poultry-Android-*.apk
+
+  build-desktop-linux:
+    name: Build Desktop Linux (.AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve release version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ inputs.version || 'v1.0.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install web and desktop dependencies
+        run: |
+          cd apps/web && npm ci
+          cd ../desktop && npm ci
+
+      - name: Lint, test and package Linux AppImage
+        working-directory: apps/desktop
+        run: |
+          npm run lint
+          npm test
+          npm run package:linux
+
+      - name: Package standardized Linux AppImage
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          APPIMAGE_FILE=$(find apps/desktop/dist -maxdepth 1 -name "*.AppImage" | head -n 1)
+          test -n "$APPIMAGE_FILE"
+          cp "$APPIMAGE_FILE" "release-assets/Smart-Poultry-Desktop-Linux-${{ steps.meta.outputs.version }}.AppImage"
+          ls -lh release-assets/
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: release-assets/Smart-Poultry-Desktop-Linux-*.AppImage
+
+  build-desktop-windows:
+    name: Build Desktop Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            "version=$env:GITHUB_REF_NAME" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            $ver = "${{ inputs.version }}"
+            if (-not $ver) { $ver = "v1.0.0" }
+            "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Install web and desktop dependencies
+        shell: pwsh
+        run: |
+          Set-Location apps/web; npm ci
+          Set-Location ../desktop; npm ci
+
+      - name: Lint, test and package Windows installers
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          npm run lint
+          npm test
+          npm run package:win
+
+      - name: Package standardized Windows EXE files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $ver = "${{ steps.meta.outputs.version }}"
+          $setup = Get-ChildItem "apps/desktop/dist" -Filter "*Setup*.exe" | Select-Object -First 1
+          $portable = Get-ChildItem "apps/desktop/dist" -Filter "*.exe" | Where-Object { $_.Name -notlike "*Setup*" } | Select-Object -First 1
+          if (-not $setup -or -not $portable) { throw "Missing Windows .exe artifacts in apps/desktop/dist" }
+          Copy-Item $setup.FullName "release-assets/Smart-Poultry-Desktop-Windows-Setup-$ver.exe" -Force
+          Copy-Item $portable.FullName "release-assets/Smart-Poultry-Desktop-Windows-Portable-$ver.exe" -Force
+          Get-ChildItem release-assets | Select-Object Name, Length
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: release-assets/Smart-Poultry-Desktop-Windows-*.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-android-apk
+      - build-desktop-linux
+      - build-desktop-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Smart Poultry ${{ github.ref_name }}"
+          generate_release_notes: true
+          body: |
+            ## Smart Poultry — Bản phát hành ${{ github.ref_name }}
+
+            Tải trực tiếp bộ cài đặt phù hợp với thiết bị của bạn ở mục **Assets** bên dưới:
+
+            | Nền tảng | Tệp cài đặt | Cách sử dụng nhanh |
+            |---|---|---|
+            | **Windows (Cài đặt)** | `Smart-Poultry-Desktop-Windows-Setup-${{ github.ref_name }}.exe` | Tải về, chạy bộ cài đặt và mở từ màn hình Desktop |
+            | **Windows (Chạy ngay)** | `Smart-Poultry-Desktop-Windows-Portable-${{ github.ref_name }}.exe` | Tải về và bấm đúp chạy ngay không cần cài đặt |
+            | **Linux** | `Smart-Poultry-Desktop-Linux-${{ github.ref_name }}.AppImage` | `chmod +x Smart-Poultry-Desktop-Linux-*.AppImage` rồi bấm chạy |
+            | **Android (8.0+)** | `Smart-Poultry-Android-${{ github.ref_name }}.apk` | Tải về điện thoại Android, cho phép cài nguồn ngoài và mở app |
+
+            ### Kết nối tới máy chủ Backend (3 bước)
+            1. Khởi động Backend Docker (`docker compose -f infra/compose.yaml up -d`).
+            2. **Desktop:** mặc định trỏ tới `http://localhost:8080/api/v1` (bấm `Ctrl+,` để đổi sang IP LAN hoặc Cloudflare Tunnel).
+            3. **Android:** chọn chip **Emulator**, **LAN Wi-Fi** hoặc **Tunnel HTTPS** ngay trên màn hình Đăng nhập.
+          files: |
+            release-assets/*
