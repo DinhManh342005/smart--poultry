@@ -24,8 +24,9 @@ import {
   fetchCareSchedules,
 } from "../api/care";
 import {
-  DEMO_RECOMMENDATIONS,
   fetchHouseRecommendations,
+  getDemoRecommendations,
+  RECOMMENDATIONS_CHANGED_EVENT,
   recommendationStatus,
   recommendationSummary,
 } from "../api/control";
@@ -865,17 +866,25 @@ const CARE_TYPE_LABELS: Record<CareSchedule["type"], string> = {
   OTHER: "Khác",
 };
 
+let demoChecklistStore: ChecklistEntry[] | null = null;
+
 function buildInitialDemoChecklist(): ChecklistEntry[] {
-  return [
-    ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
-      schedule: { ...schedule },
-      houseCode: "CHUỒNG A",
-    })),
-    ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
-      schedule: { ...schedule },
-      houseCode: "CHUỒNG B",
-    })),
-  ].slice(0, 4);
+  if (!demoChecklistStore) {
+    demoChecklistStore = [
+      ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
+        schedule: { ...schedule },
+        houseCode: "CHUỒNG A",
+      })),
+      ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
+        schedule: { ...schedule },
+        houseCode: "CHUỒNG B",
+      })),
+    ].slice(0, 4);
+  }
+  return demoChecklistStore.map((entry) => ({
+    houseCode: entry.houseCode,
+    schedule: { ...entry.schedule },
+  }));
 }
 
 function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: boolean }) {
@@ -915,19 +924,24 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
   const handleToggleItem = async (entry: ChecklistEntry) => {
     const isCompleted = entry.schedule.status === "COMPLETED";
     if (isDemo) {
-      setDemoItems((prev) =>
-        prev.map((item) =>
+      setDemoItems((prev) => {
+        const next = prev.map((item) =>
           item.schedule.id === entry.schedule.id
             ? {
                 ...item,
                 schedule: {
                   ...item.schedule,
-                  status: isCompleted ? "PENDING" : "COMPLETED",
+                  status: isCompleted ? ("PENDING" as const) : ("COMPLETED" as const),
                 },
               }
             : item,
-        ),
-      );
+        );
+        demoChecklistStore = next.map((item) => ({
+          houseCode: item.houseCode,
+          schedule: { ...item.schedule },
+        }));
+        return next;
+      });
       return;
     }
     if (isCompleted) return;
@@ -1062,9 +1076,19 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
 }
 
 function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo: boolean }) {
+  const [demoStore, setDemoStore] = useState<Record<string, ControlDecision[]>>(() =>
+    getDemoRecommendations(),
+  );
   const [liveItems, setLiveItems] = useState<Array<{ houseCode: string; rec: ControlDecision }>>(
     [],
   );
+
+  useEffect(() => {
+    if (!isDemo) return;
+    const onChanged = () => setDemoStore(getDemoRecommendations());
+    window.addEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+  }, [isDemo]);
 
   useEffect(() => {
     if (isDemo || model.houses.length === 0) return;
@@ -1089,10 +1113,14 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
 
   const recs: Array<{ houseCode: string; rec: ControlDecision }> = isDemo
     ? [
-        ...(DEMO_RECOMMENDATIONS["h-a"] ?? []).map((rec) => ({ houseCode: "CHUỒNG A", rec })),
-        ...(DEMO_RECOMMENDATIONS["h-b"] ?? []).map((rec) => ({ houseCode: "CHUỒNG B", rec })),
+        ...(demoStore["h-a"] ?? []).map((rec) => ({ houseCode: "CHUỒNG A", rec })),
+        ...(demoStore["h-b"] ?? []).map((rec) => ({ houseCode: "CHUỒNG B", rec })),
       ].slice(0, 2)
     : liveItems;
+
+  const hasPending = recs.some(
+    ({ rec }) => recommendationStatus(rec.decision) === "PENDING_APPROVAL",
+  );
 
   return (
     <Card className="glass-spotlight flex h-full flex-col p-5">
@@ -1118,13 +1146,27 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
         ) : (
           recs.map(({ houseCode, rec }) => {
             const st = recommendationStatus(rec.decision);
+            const badgeVariant =
+              st === "PENDING_APPROVAL"
+                ? "attention"
+                : st === "ACCEPTED"
+                  ? "normal"
+                  : st === "REJECTED"
+                    ? "secondary"
+                    : "outline";
+            const badgeLabel =
+              st === "PENDING_APPROVAL"
+                ? "Chờ duyệt"
+                : st === "ACCEPTED"
+                  ? "Đã chấp nhận"
+                  : st === "REJECTED"
+                    ? "Đã từ chối"
+                    : "Đã ghi nhận";
             return (
               <div key={rec.id} className="py-3 first:pt-1 text-xs">
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span className="font-bold text-foreground">{houseCode}</span>
-                  <Badge variant={st === "PENDING_APPROVAL" ? "attention" : "normal"}>
-                    {st === "PENDING_APPROVAL" ? "Chờ duyệt" : "Đã ghi nhận"}
-                  </Badge>
+                  <Badge variant={badgeVariant}>{badgeLabel}</Badge>
                 </div>
                 <p className="leading-relaxed text-muted-foreground">
                   {recommendationSummary(rec.decision)}
@@ -1153,10 +1195,15 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
       <div className="mt-4 flex gap-2 border-t border-border/60 pt-4">
         <a
           href="#/control"
-          className="gradient-primary flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold text-primary-foreground shadow-sm transition-all hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            hasPending
+              ? "gradient-primary text-primary-foreground shadow-sm hover:brightness-105"
+              : "border border-border bg-card/80 text-foreground hover:bg-secondary",
+          )}
         >
           <Cpu className="h-3.5 w-3.5" aria-hidden />
-          Điều khiển
+          {hasPending ? "Duyệt điều khiển" : "Điều khiển"}
         </a>
         <a
           href="#/camera"

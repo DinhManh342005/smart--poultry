@@ -151,6 +151,64 @@ export const DEMO_RECOMMENDATIONS: Record<string, ControlDecision[]> = {
 export type RecommendationStatus =
   "PENDING_APPROVAL" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
 
+export const RECOMMENDATIONS_CHANGED_EVENT = "sp-demo-recommendations-changed";
+
+let demoRecommendationsStore: Record<string, ControlDecision[]> = cloneDemoRecommendations();
+
+function cloneDemoRecommendations(): Record<string, ControlDecision[]> {
+  return Object.fromEntries(
+    Object.entries(DEMO_RECOMMENDATIONS).map(([houseId, list]) => [
+      houseId,
+      list.map((rec) => ({
+        ...rec,
+        ...(rec.decision ? { decision: { ...rec.decision } } : {}),
+      })),
+    ]),
+  );
+}
+
+export function getDemoRecommendations(): Record<string, ControlDecision[]> {
+  return Object.fromEntries(
+    Object.entries(demoRecommendationsStore).map(([houseId, list]) => [
+      houseId,
+      list.map((rec) => ({
+        ...rec,
+        ...(rec.decision ? { decision: { ...rec.decision } } : {}),
+      })),
+    ]),
+  );
+}
+
+export function mutateDemoRecommendation(
+  houseId: string,
+  recommendationId: string,
+  action: "accept" | "reject",
+): Record<string, ControlDecision[]> {
+  const nextStatus = action === "accept" ? "ACCEPTED" : "REJECTED";
+  demoRecommendationsStore = {
+    ...demoRecommendationsStore,
+    [houseId]: (demoRecommendationsStore[houseId] ?? []).map((rec) =>
+      rec.id === recommendationId
+        ? {
+            ...rec,
+            executed: action === "accept",
+            decision: {
+              ...(rec.decision ?? {}),
+              status: nextStatus,
+            },
+          }
+        : rec,
+    ),
+  };
+  const snapshot = getDemoRecommendations();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(RECOMMENDATIONS_CHANGED_EVENT, { detail: { recommendations: snapshot } }),
+    );
+  }
+  return snapshot;
+}
+
 export function recommendationStatus(decision?: Record<string, unknown>): RecommendationStatus {
   const raw = typeof decision?.status === "string" ? decision.status.toUpperCase() : "";
   if (raw === "PENDING_APPROVAL" || raw === "ACCEPTED" || raw === "REJECTED" || raw === "EXPIRED") {

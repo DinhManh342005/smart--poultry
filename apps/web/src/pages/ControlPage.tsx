@@ -20,10 +20,12 @@ import {
   createControlPolicy,
   DEMO_CONTROL_MODES,
   DEMO_CONTROL_POLICIES,
-  DEMO_RECOMMENDATIONS,
   fetchControlMode,
   fetchControlPolicies,
   fetchHouseRecommendations,
+  getDemoRecommendations,
+  mutateDemoRecommendation,
+  RECOMMENDATIONS_CHANGED_EVENT,
   recommendationStatus,
   recommendationSummary,
   rejectRecommendation,
@@ -223,9 +225,16 @@ export function ControlPage() {
   const [demoPolicies, setDemoPolicies] = useState<Record<string, ControlPolicy[]>>(() => ({
     ...DEMO_CONTROL_POLICIES,
   }));
-  const [demoRecs, setDemoRecs] = useState<Record<string, ControlDecision[]>>(() => ({
-    ...DEMO_RECOMMENDATIONS,
-  }));
+  const [demoRecs, setDemoRecs] = useState<Record<string, ControlDecision[]>>(() =>
+    getDemoRecommendations(),
+  );
+
+  useEffect(() => {
+    if (!isDemo) return;
+    const onChanged = () => setDemoRecs(getDemoRecommendations());
+    window.addEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+  }, [isDemo]);
   const [demoDevices, setDemoDevices] = useState<Device[]>(() =>
     DEMO_DEVICES.map((d) => ({
       ...d,
@@ -505,21 +514,7 @@ export function ControlPage() {
     setNotice(null);
     try {
       if (isDemo) {
-        setDemoRecs((prev) => ({
-          ...prev,
-          [houseId]: (prev[houseId] ?? []).map((rec) =>
-            rec.id === recommendationId
-              ? {
-                  ...rec,
-                  executed: action === "accept",
-                  decision: {
-                    ...(rec.decision ?? {}),
-                    status: action === "accept" ? "ACCEPTED" : "REJECTED",
-                  },
-                }
-              : rec,
-          ),
-        }));
+        setDemoRecs(mutateDemoRecommendation(houseId, recommendationId, action));
         setNotice(
           action === "accept"
             ? "Đã chấp nhận đề xuất vận hành (dữ liệu mẫu Demo)."
