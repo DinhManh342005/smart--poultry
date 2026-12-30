@@ -130,6 +130,7 @@ export interface ChartPoint {
   time: string;
   temp: number;
   humidity: number | null;
+  nh3?: number | null;
 }
 
 export interface SeriesSet {
@@ -171,18 +172,18 @@ export interface DashboardModel {
 const STALE_MINUTES = 15;
 
 export const DEMO_SERIES: ChartPoint[] = [
-  { time: "02:00", temp: 24.8, humidity: 71 },
-  { time: "04:00", temp: 24.2, humidity: 73 },
-  { time: "06:00", temp: 24.6, humidity: 72 },
-  { time: "08:00", temp: 25.9, humidity: 69 },
-  { time: "10:00", temp: 27.2, humidity: 66 },
-  { time: "12:00", temp: 28.4, humidity: 63 },
-  { time: "14:00", temp: 29.8, humidity: 60 },
-  { time: "16:00", temp: 29.1, humidity: 62 },
-  { time: "18:00", temp: 28.0, humidity: 65 },
-  { time: "20:00", temp: 26.5, humidity: 68 },
-  { time: "22:00", temp: 25.4, humidity: 70 },
-  { time: "00:00", temp: 24.9, humidity: 71 },
+  { time: "02:00", temp: 24.8, humidity: 65, nh3: 7 },
+  { time: "04:00", temp: 24.2, humidity: 67, nh3: 6 },
+  { time: "06:00", temp: 24.6, humidity: 66, nh3: 7 },
+  { time: "08:00", temp: 25.9, humidity: 63, nh3: 8 },
+  { time: "10:00", temp: 27.2, humidity: 60, nh3: 9 },
+  { time: "12:00", temp: 28.4, humidity: 58, nh3: 10 },
+  { time: "14:00", temp: 29.8, humidity: 56, nh3: 11 },
+  { time: "16:00", temp: 29.1, humidity: 58, nh3: 10 },
+  { time: "18:00", temp: 28.0, humidity: 60, nh3: 9 },
+  { time: "20:00", temp: 26.5, humidity: 62, nh3: 8 },
+  { time: "22:00", temp: 25.4, humidity: 63, nh3: 8 },
+  { time: "00:00", temp: 24.9, humidity: 62, nh3: 8 },
 ];
 
 const DEMO_FARM: Farm = {
@@ -248,6 +249,8 @@ export function stageFromAge(ageInDays: number): FlockInfo["stage"] {
 }
 
 const DEMO_CHART_OFFSETS = [0, 4.4, 2.5, -4.1];
+const DEMO_HUMIDITY_OFFSETS = [0, 16, 8, -4];
+const DEMO_NH3_OFFSETS = [0, 13, 6, -3];
 
 const DEMO_ALERTS: AlertItem[] = [
   {
@@ -304,7 +307,14 @@ export const DEMO_DASHBOARD: DashboardModel = {
     points: DEMO_SERIES.map((point) => ({
       time: point.time,
       temp: Math.round((point.temp + (DEMO_CHART_OFFSETS[index] ?? 0)) * 10) / 10,
-      humidity: point.humidity,
+      humidity:
+        point.humidity !== null
+          ? Math.min(96, Math.max(35, Math.round(point.humidity + (DEMO_HUMIDITY_OFFSETS[index] ?? 0))))
+          : null,
+      nh3:
+        point.nh3 !== null && point.nh3 !== undefined
+          ? Math.max(1, Math.round(point.nh3 + (DEMO_NH3_OFFSETS[index] ?? 0)))
+          : null,
     })),
   })),
   aiJobs: [],
@@ -560,17 +570,28 @@ function buildingSeriesSets(
       report?.metrics.find((metric) => metric.metric === "TEMPERATURE")?.series ?? [];
     const humiditySeries =
       report?.metrics.find((metric) => metric.metric === "HUMIDITY")?.series ?? [];
+    const nh3Series =
+      report?.metrics.find((metric) => metric.metric === "NH3")?.series ?? [];
     const humidityByTime = new Map(
       humiditySeries.map((reading) => [reading.measuredAt ?? reading.id, Number(reading.value)]),
+    );
+    const nh3ByTime = new Map(
+      nh3Series.map((reading) => [reading.measuredAt ?? reading.id, Number(reading.value)]),
     );
     const points: ChartPoint[] = tempSeries
       .filter((reading) => Number.isFinite(Number(reading.value)))
       .sort((a, b) => (a.measuredAt ?? "").localeCompare(b.measuredAt ?? ""))
-      .map((reading) => ({
-        time: reading.measuredAt ? formatClock(reading.measuredAt) : "",
-        temp: Number(reading.value),
-        humidity: humidityByTime.get(reading.measuredAt ?? reading.id) ?? null,
-      }));
+      .map((reading) => {
+        const key = reading.measuredAt ?? reading.id;
+        const hum = humidityByTime.get(key);
+        const nh3 = nh3ByTime.get(key);
+        return {
+          time: reading.measuredAt ? formatClock(reading.measuredAt) : "",
+          temp: Number(reading.value),
+          humidity: hum !== undefined && Number.isFinite(hum) ? hum : null,
+          nh3: nh3 !== undefined && Number.isFinite(nh3) ? nh3 : null,
+        };
+      });
     return {
       houseId: house.id,
       houseCode: house.code,

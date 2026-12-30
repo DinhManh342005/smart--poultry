@@ -36,8 +36,8 @@ export function SidebarNav({
   return (
     <nav
       className={cn(
-        "flex-1 overflow-y-auto overflow-x-hidden py-3",
-        collapsed ? "space-y-2 px-2" : "space-y-4 px-3",
+        "flex-1 overflow-y-auto overflow-x-hidden",
+        collapsed ? "space-y-1.5 px-1.5 py-2" : "space-y-4 px-3 py-3",
       )}
       aria-label="Điều hướng chính"
     >
@@ -45,7 +45,7 @@ export function SidebarNav({
         <section key={group.label} aria-label={group.label}>
           {collapsed ? (
             groupIndex > 0 ? (
-              <div className="mx-auto my-2 h-px w-6 bg-border" aria-hidden />
+              <div className="mx-auto my-1.5 h-px w-5 bg-border" aria-hidden />
             ) : null
           ) : (
             <div className="overflow-hidden whitespace-nowrap px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -70,7 +70,7 @@ export function SidebarNav({
                     <span
                       className={cn(
                         "relative flex cursor-not-allowed items-center rounded-lg text-sm text-muted-foreground/50",
-                        collapsed ? "mx-auto h-10 w-10 justify-center" : "px-3 py-2.5",
+                        collapsed ? "mx-auto h-9 w-9 justify-center" : "px-3 py-2.5",
                       )}
                       aria-disabled="true"
                       aria-label={collapsed ? `${item.label} (chưa khả dụng)` : undefined}
@@ -108,7 +108,7 @@ export function SidebarNav({
                     onBlur={collapsed ? hideTipFallback(onHideTip) : undefined}
                     className={cn(
                       "relative flex items-center rounded-lg text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                      collapsed ? "mx-auto h-10 w-10 justify-center" : "px-3 py-2.5",
+                      collapsed ? "mx-auto h-9 w-9 justify-center" : "px-3 py-2.5",
                       active
                         ? "bg-primary/14 font-semibold text-primary-text ring-1 ring-inset ring-primary/35 shadow-sm before:absolute before:bottom-2 before:left-1 before:top-2 before:w-[3px] before:rounded-full before:bg-primary"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground",

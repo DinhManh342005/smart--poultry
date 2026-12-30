@@ -6,8 +6,11 @@ import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { Logo } from "../components/Logo";
 import { MotionToggle } from "../components/MotionToggle";
+import { DesktopWindowControls } from "../components/DesktopWindowControls";
 import { FarmScene } from "../components/FarmScene";
+import { useDesktopWindowState } from "../lib/desktop";
 import { captureBrandLogoRect, type LogoMorphSnapshot } from "../lib/logoMorph";
+import { useTheme } from "../theme/ThemeProvider";
 import { cn } from "../lib/utils";
 
 export function LoginPage({
@@ -16,6 +19,8 @@ export function LoginPage({
   onBeforeEnterApp?: (snapshot: LogoMorphSnapshot | null) => void;
 }) {
   const { login, demoLogin, sessionNotice, clearSessionNotice } = useAuth();
+  const { theme } = useTheme();
+  const { isDesktop, maximized } = useDesktopWindowState();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,6 +32,15 @@ export function LoginPage({
   const ctaRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
+
+  // Đảm bảo viền kính Acrylic của Windows khớp nền đêm khi ở màn Đăng nhập (không ghi đè lựa chọn Sáng/Tối của người dùng)
+  useEffect(() => {
+    if (!isDesktop) return;
+    void window.smartPoultryDesktop?.setTheme?.("dark", { persist: false, broadcast: false });
+    return () => {
+      void window.smartPoultryDesktop?.setTheme?.(theme, { persist: false, broadcast: false });
+    };
+  }, [isDesktop, theme]);
 
   // Dừng chuyển động khi tab ẩn để không đốt CPU nền.
   useEffect(() => {
@@ -125,8 +139,23 @@ export function LoginPage({
   // Ẩn hẳn phần hero khỏi trình đọc màn hình + tab order khi bảng mở (React 18 chưa có `inert`).
   const hiddenWhenRevealed = revealed ? ({ visibility: "hidden" } as const) : undefined;
 
-  return (
-    <main className="dark login-enter relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
+  const sceneMain = (
+    <main
+      className={cn(
+        "dark login-enter relative overflow-hidden bg-background text-foreground",
+        isDesktop
+          ? "desktop-shell-surface h-full w-full rounded-xl border border-white/16 shadow-[0_20px_50px_-16px_rgb(0_0_0_/_0.72)]"
+          : "min-h-[100dvh]",
+      )}
+    >
+      {/* Dải kéo cửa sổ vô hình trên bầu trời (chỉ bật trên Desktop, không double-click phóng to) */}
+      {isDesktop ? (
+        <div
+          aria-hidden="true"
+          className="desktop-drag-region absolute inset-x-0 top-0 z-[15] h-16"
+        />
+      ) : null}
+
       {/* Cảnh đêm toàn màn hình; khi mở bảng bên trái thì dịch nhẹ sang phải để không che 3 chú gà */}
       <div
         className={cn(
@@ -145,7 +174,12 @@ export function LoginPage({
       />
 
       {/* Thương hiệu duy nhất góc trên trái (z-40) — đứng yên tuyệt đối làm mỏ neo FLIP morph (0px lệch frame) */}
-      <div className="pointer-events-none fixed left-0 top-0 z-40 flex w-max items-center gap-3.5 px-6 py-4 lg:px-8 lg:py-6">
+      <div
+        className={cn(
+          "pointer-events-none left-0 top-0 z-40 flex w-max items-center gap-3.5 px-6 py-4 lg:px-8 lg:py-6",
+          isDesktop ? "absolute" : "fixed",
+        )}
+      >
         <span data-brand-logo="true" className="inline-flex shrink-0">
           <Logo className="h-11 w-11 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px]" />
         </span>
@@ -159,16 +193,19 @@ export function LoginPage({
         </div>
       </div>
 
-      {/* Công tắc giảm chuyển động góc trên phải — ẩn gọn khi mở bảng Đăng nhập */}
-      <div
-        aria-hidden={revealed}
-        style={hiddenWhenRevealed}
-        className={cn(
-          "login-hero-enter absolute right-4 top-4 z-20 transition-opacity duration-200 sm:right-6 sm:top-5 lg:right-8 lg:top-6",
-          revealed && "pointer-events-none opacity-0",
-        )}
-      >
-        <MotionToggle variant="scene" />
+      {/* Góc trên phải: Giảm chuyển động (ẩn khi mở bảng) + cụm nút cửa sổ nổi kiểu Launcher (luôn bấm được trên Desktop) */}
+      <div className="absolute right-4 top-4 z-40 flex items-center gap-2 sm:right-6 sm:top-5 lg:right-8 lg:top-6">
+        <div
+          aria-hidden={revealed}
+          style={hiddenWhenRevealed}
+          className={cn(
+            "login-hero-enter desktop-no-drag transition-opacity duration-200",
+            revealed && "pointer-events-none opacity-0",
+          )}
+        >
+          <MotionToggle variant="scene" />
+        </div>
+        {isDesktop ? <DesktopWindowControls variant="scene" maximized={maximized} /> : null}
       </div>
 
       {/* Thanh đáy biên tập cân 2 cánh: trái = nội dung giới thiệu căn lề chuẩn, phải = hành động Đăng nhập / Demo */}
@@ -238,12 +275,13 @@ export function LoginPage({
         aria-hidden="true"
         onClick={() => setRevealed(false)}
         className={cn(
-          "fixed inset-0 z-20 bg-[color:var(--scene-scrim)] transition-opacity duration-250",
+          "inset-0 z-20 bg-[color:var(--scene-scrim)] transition-opacity duration-250",
+          isDesktop ? "absolute" : "fixed",
           revealed ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
 
-      {/* Bảng đăng nhập kính tối ánh ấm: desktop trượt từ TRÁI (khớp vị trí Sidebar Dashboard), mobile trượt từ đáy */}
+      {/* Bảng đăng nhập dạng thẻ kính nổi bo tròn tách mép nhẹ (đồng bộ Spatial Glass, giữ nguyên FLIP morph Logo) */}
       <section
         ref={panelRef}
         role="dialog"
@@ -251,8 +289,9 @@ export function LoginPage({
         aria-labelledby="login-title"
         aria-hidden={!revealed}
         className={cn(
-          "login-panel fixed inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-background/94 px-6 pb-8 shadow-2xl backdrop-blur-xl",
-          "lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:h-full lg:w-[448px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-none lg:border-r lg:border-t-0 lg:px-10 lg:pt-24",
+          "login-panel inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/12 bg-background/92 px-6 pb-8 shadow-2xl backdrop-blur-xl",
+          isDesktop ? "absolute" : "fixed",
+          "lg:inset-y-4 lg:left-4 lg:right-auto lg:flex lg:h-[calc(100%-2rem)] lg:w-[436px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-2xl lg:border lg:border-white/14 lg:px-9 lg:pt-24 lg:shadow-[0_24px_64px_-16px_rgb(0_0_0_/_0.72)]",
           revealed ? "login-panel--open" : "pointer-events-none",
         )}
       >
@@ -436,4 +475,14 @@ export function LoginPage({
       </section>
     </main>
   );
+
+  if (isDesktop) {
+    return (
+      <div className="h-screen w-screen overflow-hidden bg-[linear-gradient(150deg,rgb(10_28_64_/_0.22)_0%,rgb(12_32_72_/_0.18)_55%,rgb(8_22_52_/_0.22)_100%)] p-2">
+        {sceneMain}
+      </div>
+    );
+  }
+
+  return sceneMain;
 }

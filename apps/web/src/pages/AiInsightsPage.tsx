@@ -30,14 +30,14 @@ import type {
   SensorReading,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Sparkline } from "../components/Sparkline";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate } from "../lib/format";
 
 type AiTab = "risk" | "forecast" | "anomaly";
 
@@ -111,7 +111,7 @@ function labelAiModel(name?: string): string {
 function riskTone(level?: string): BadgeTone {
   const upper = (level ?? "").toUpperCase();
   if (upper === "CRITICAL" || upper === "HIGH") return "critical";
-  if (upper === "MEDIUM") return "attention";
+  if (upper === "MEDIUM") return "warning";
   if (upper === "LOW" || upper === "NORMAL") return "normal";
   return "secondary";
 }
@@ -268,17 +268,23 @@ export function AiInsightsPage() {
         </div>
       </div>
 
+      {/* Lưu ý vận hành AI — đồng bộ Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
       <div
         role="note"
-        className="cine-sheen flex items-start gap-3 rounded-xl border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
+        className="glass-surface cine-sheen flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-sm text-foreground"
       >
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
+        <span
+          aria-hidden
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+        >
+          <ShieldAlert className="size-4" />
+        </span>
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">
+            <span className="font-semibold text-foreground">
               Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y
             </span>
-            <StatusBadge tone="attention">Chỉ mang tính tham khảo</StatusBadge>
+            <StatusBadge tone="cold">Chỉ mang tính tham khảo</StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
             AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết
@@ -297,7 +303,10 @@ export function AiInsightsPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="ai-tabs"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <SlidingTabs
           ariaLabel="Chế độ phân tích AI"
           value={tab}
@@ -347,6 +356,7 @@ export function AiInsightsPage() {
       {tab === "risk" ? (
         <section
           key={`risk-${houseId}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Đánh giá rủi ro chuồng"
         >
@@ -491,6 +501,7 @@ export function AiInsightsPage() {
       {tab === "forecast" ? (
         <section
           key={`fc-${houseId}-${metric}-${horizonMinutes}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Dự báo môi trường"
         >
@@ -538,9 +549,18 @@ export function AiInsightsPage() {
                     Khoảng bất định (±)
                   </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                    {shownForecast.uncertainty !== undefined
-                      ? `± ${formatNumber(shownForecast.uncertainty, METRIC_UNITS[shownForecast.metric], 1)}`
-                      : "—"}
+                    {shownForecast.uncertainty !== undefined ? (
+                      <>
+                        ±{" "}
+                        <SmoothNumber
+                          value={shownForecast.uncertainty}
+                          decimals={1}
+                          suffix={` ${METRIC_UNITS[shownForecast.metric]}`}
+                        />
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     Mô hình:{" "}
@@ -556,6 +576,7 @@ export function AiInsightsPage() {
                   </div>
                   <div className="mt-2">
                     <Sparkline
+                      key={`fc-spark-${houseId}-${metric}-${horizonMinutes}`}
                       series={forecastSeries}
                       width={220}
                       height={44}
@@ -597,6 +618,7 @@ export function AiInsightsPage() {
       {tab === "anomaly" ? (
         <section
           key={`anom-${houseId}-${metric}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Phát hiện bất thường"
         >
@@ -626,7 +648,7 @@ export function AiInsightsPage() {
                     Số cờ bất thường
                   </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                    {shownAnomaly.flags.length}
+                    <SmoothNumber value={shownAnomaly.flags.length} />
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     Phương pháp:{" "}
@@ -660,7 +682,7 @@ export function AiInsightsPage() {
                   <ul className="mt-2 space-y-2 text-sm text-foreground">
                     {shownAnomaly.flags.map((flag, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <StatusBadge tone="attention">
+                        <StatusBadge tone="warning">
                           {typeof flag.type === "string"
                             ? (ANOMALY_FLAG_LABELS[flag.type] ?? flag.type)
                             : "Bất thường"}
@@ -688,9 +710,17 @@ export function AiInsightsPage() {
         </section>
       ) : null}
 
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-        <div className="flex items-start gap-3">
-          <Camera className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+      <Card
+        data-tour="ai-camera-link"
+        className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
+      >
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="glass-medallion h-9 w-9 shrink-0 text-primary-text"
+          >
+            <Camera className="size-4" />
+          </span>
           <div>
             <p className="font-semibold text-foreground">
               Phân tích hình ảnh chuồng & phát hiện tụ đàn (Camera & AI Vision)

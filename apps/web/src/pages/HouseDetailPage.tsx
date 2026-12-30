@@ -11,7 +11,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { houseStatusTone, qualityTone } from "../components/badges";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { Sparkline } from "../components/Sparkline";
 import { StatusBadge } from "../components/StatusBadge";
 import { Card } from "../components/ui/card";
@@ -216,7 +216,10 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
                         {METRIC_LABELS[sensor.metric]}
                       </div>
                       <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                        {formatNumber(sensor.value)}{" "}
+                        <SmoothNumber
+                          value={Number.isFinite(Number(sensor.value)) ? Number(sensor.value) : null}
+                          decimals={sensor.metric === "TEMPERATURE" ? 1 : 0}
+                        />{" "}
                         <span className="text-sm font-medium text-muted-foreground">
                           {sensor.unit ?? METRIC_UNITS[sensor.metric]}
                         </span>
@@ -311,9 +314,14 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
               <div className="mt-1 flex items-end justify-between gap-2">
                 <div>
                   <div className="text-2xl font-bold text-foreground tabular">
-                    {metric.latestValue !== null && metric.latestValue !== undefined
-                      ? formatNumber(metric.latestValue)
-                      : "—"}{" "}
+                    <SmoothNumber
+                      value={
+                        metric.latestValue !== null && metric.latestValue !== undefined
+                          ? Number(metric.latestValue)
+                          : null
+                      }
+                      decimals={metric.metric === "TEMPERATURE" ? 1 : 0}
+                    />{" "}
                     <span className="text-sm font-medium text-muted-foreground">
                       {metric.unit ?? METRIC_UNITS[metric.metric]}
                     </span>

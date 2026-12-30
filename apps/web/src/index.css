@@ -30,12 +30,13 @@
   --icon-moon: #475569;
   --icon-fill-opacity: 0.2;
 
-  /* ngữ nghĩa nhiệt độ & cảm biến (tách rạch ròi với --primary, đạt WCAG AA >= 4.5:1 trên badge sáng) */
+  /* ngữ nghĩa nhiệt độ & cảm biến (cảnh báo/rủi ro tách hẳn sang hệ Đỏ --warning / --critical, đạt WCAG AA >= 4.5:1) */
   --normal: #066a4c;
   --attention: #9a4a0a;
+  --warning: #be123c;
   --critical: #b91c1c;
   --critical-foreground: #ffffff;
-  --cold: #1d4ed8;
+  --cold: #0369a1;
 
   /* brand (logo đèn úm) */
   --brand-tile: #fffbeb;
@@ -119,9 +120,10 @@
 
   --normal: #34d399;
   --attention: #fbbf24;
+  --warning: #fb7185;
   --critical: #f87171;
   --critical-foreground: #140707;
-  --cold: #60a5fa;
+  --cold: #38bdf8;
 
   --brand-tile: #0f172a;
   --brand-lamp: #f1f5f9;
@@ -189,6 +191,7 @@
   --color-primary-text: var(--primary-text);
   --color-normal: var(--normal);
   --color-attention: var(--attention);
+  --color-warning: var(--warning);
   --color-critical: var(--critical);
   --color-critical-foreground: var(--critical-foreground);
   --color-cold: var(--cold);
@@ -271,6 +274,335 @@
 /* số liệu thẳng hàng cột (bảng chỉ số) */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* ===== Desktop Spatial Shell (Electron Acrylic — chỉ bật khi chạy trong apps/desktop) ===== */
+html.desktop-acrylic-host,
+html.desktop-acrylic-host body {
+  background-color: transparent !important;
+  background-image: none !important;
+  overflow: hidden;
+}
+
+.desktop-drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.desktop-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Sân khấu nội dung bên dưới Topbar trên Desktop (Tầng 2): độ đục kính ~46–52% để lộ chiều sâu Acrylic
+   mềm mại ở các vùng thoáng, trong khi các thẻ KPI & bảng dữ liệu (.glass-surface) phía trên vẫn sắc nét. */
+.desktop-stage.app-ambient-bg {
+  background-color: transparent;
+  background-image:
+    radial-gradient(50% 44% at 6% 4%, rgb(245 158 11 / 0.12), transparent 62%),
+    radial-gradient(46% 40% at 94% 8%, rgb(59 130 246 / 0.1), transparent 62%),
+    radial-gradient(52% 44% at 62% 96%, rgb(16 185 129 / 0.08), transparent 64%),
+    linear-gradient(
+      155deg,
+      rgb(248 246 242 / 0.54) 0%,
+      rgb(241 239 233 / 0.46) 50%,
+      rgb(239 242 247 / 0.52) 100%
+    );
+  background-attachment: local;
+}
+
+.dark .desktop-stage.app-ambient-bg {
+  background-color: transparent;
+  background-image:
+    radial-gradient(48% 44% at 10% 6%, rgb(245 158 11 / 0.14), transparent 62%),
+    radial-gradient(46% 42% at 90% 12%, rgb(59 130 246 / 0.14), transparent 62%),
+    radial-gradient(50% 44% at 55% 94%, rgb(16 185 129 / 0.09), transparent 64%),
+    linear-gradient(
+      155deg,
+      rgb(7 14 28 / 0.5) 0%,
+      rgb(11 21 40 / 0.42) 50%,
+      rgb(8 16 32 / 0.48) 100%
+    );
+}
+
+.desktop-stage.app-ambient-bg::before,
+.desktop-stage.app-ambient-bg::after {
+  position: absolute;
+}
+
+/* Chuyển pha 2 bước Phóng to ↔ Khôi phục chậm rãi, êm chuẩn Expo-Out / Fluent (không nhảy cắt, không ảnh hưởng kéo cạnh tay) */
+@keyframes desktop-fluent-os-expand {
+  from {
+    opacity: 0.64;
+    transform: scale(0.945);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes desktop-fluent-os-restore {
+  from {
+    opacity: 0.66;
+    transform: scale(1.036);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-desktop-transition="tuck-expand"] .desktop-shell-surface {
+    will-change: transform, opacity;
+    transform-origin: center center;
+    transition:
+      transform 110ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 110ms ease-out;
+    transform: scale(0.955);
+    opacity: 0.62;
+  }
+
+  html[data-desktop-transition="tuck-restore"] .desktop-shell-surface {
+    will-change: transform, opacity;
+    transform-origin: center center;
+    transition:
+      transform 110ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 110ms ease-out;
+    transform: scale(1.032);
+    opacity: 0.64;
+  }
+
+  html[data-desktop-transition="glide-expand"] .desktop-shell-surface,
+  html[data-desktop-transition="glide-restore"] .desktop-shell-surface {
+    will-change: transform, opacity;
+    transform-origin: center center;
+    transition:
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 360ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  html[data-desktop-transition="os-expand"] .desktop-shell-surface {
+    will-change: transform, opacity;
+    transform-origin: center center;
+    animation: desktop-fluent-os-expand 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html[data-desktop-transition="os-restore"] .desktop-shell-surface {
+    will-change: transform, opacity;
+    transform-origin: center center;
+    animation: desktop-fluent-os-restore 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Hiệu ứng loang tròn chuẩn tâm icon (Circular Ink-Spread) với mặt nạ cắt bù trừ.
+   Lớp mới dùng clip-path tròn sắc nét, lớp cũ dùng radial-gradient khoét rỗng đúng bán kính tương ứng
+   nên không cần phủ nền đặc (khử 2 cú nháy đầu/cuối trên nền kính Acrylic) và loang đúng từ tâm icon. */
+@property --theme-bloom-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes theme-ink-bloom {
+  0% {
+    --theme-bloom-p: 0;
+  }
+  100% {
+    --theme-bloom-p: 1;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  --_r: calc(var(--theme-bloom-p) * var(--theme-bloom-end, 1800px));
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    transparent max(0px, calc(var(--_r) - 0.5px)),
+    #000 var(--_r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    transparent max(0px, calc(var(--_r) - 0.5px)),
+    #000 var(--_r)
+  );
+  animation: theme-ink-bloom 480ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  clip-path: circle(var(--_r) at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%));
+  animation: theme-ink-bloom 480ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+html[data-theme-rippling="1"] *,
+html[data-theme-rippling="1"] *::before,
+html[data-theme-rippling="1"] *::after {
+  transition: none !important;
+}
+
+@keyframes theme-icon-swap {
+  from {
+    opacity: 0.4;
+    transform: rotate(-38deg) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle-icon {
+    animation: theme-icon-swap 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+:root[data-motion="reduce"] .theme-toggle-icon {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .actuator-live-motion {
+  animation-play-state: paused !important;
+}
+
+/* Bóng đèn chiếu sáng (ControlPage): 5 tia sáng toả ra thở nhẹ, ánh lòng bóng rất dịu không lấn đèn sưởi */
+.lightbulb-lit-core {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+
+.lightbulb-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 220ms ease;
+}
+
+@keyframes lightbulb-rays-breathe {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.07);
+  }
+}
+
+/* Đèn sưởi hồng ngoại (ControlPage): 3 làn sóng nhiệt toả xuống thở ấm */
+.heater-bulb-core {
+  fill: currentColor;
+  fill-opacity: 0.24;
+}
+
+.heater-heat-waves {
+  transform-box: fill-box;
+  transform-origin: top center;
+  transition: opacity 220ms ease;
+}
+
+@keyframes heater-waves-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(1.4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbulb-rays--on {
+    animation: lightbulb-rays-breathe 2.6s ease-in-out infinite;
+  }
+
+  .heater-heat-waves--on {
+    animation: heater-waves-breathe 2.2s ease-in-out infinite;
+  }
+}
+
+/* 4 thẻ KPI Bảng điều khiển: đường kẻ nối hết khung vẽ trượt trái → phải + ánh glow dịu đồng bộ lúc số chạy */
+@keyframes kpi-accent-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.45;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes kpi-accent-glow {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scaleX(0.35);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  100% {
+    opacity: 0.34;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+@keyframes kpi-value-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kpi-accent-bar {
+    transform-origin: left center;
+    animation: kpi-accent-draw 780ms cubic-bezier(0.16, 1, 0.3, 1) var(--kpi-delay, 0ms) both;
+  }
+
+  .kpi-accent-glow {
+    transform-origin: left top;
+    animation: kpi-accent-glow 1150ms cubic-bezier(0.22, 1, 0.36, 1) var(--kpi-delay, 0ms) both;
+  }
+
+  .kpi-value-enter {
+    animation: kpi-value-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) var(--kpi-delay, 0ms) both;
+  }
+}
+
+:root[data-motion="reduce"] .kpi-accent-bar,
+:root[data-motion="reduce"] .kpi-accent-glow,
+:root[data-motion="reduce"] .kpi-value-enter {
+  animation: none !important;
+  transform: none !important;
+}
+
+:root[data-motion="reduce"] .kpi-accent-glow {
+  opacity: 0.34;
+}
+
+:root[data-motion="reduce"][data-desktop-transition] .desktop-shell-surface {
+  transition: none !important;
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto;
 }
 
 /* ===== Frosted Glassmorphism + demoUI Gradients ===== */

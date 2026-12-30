@@ -1,15 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Check,
+  Clock,
+  FastForward,
   FileSearch,
   Lock,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shield,
   Unlock,
   UserCog,
   Users,
 } from "lucide-react";
+import {
+  buildDemoSimulationClock,
+  fetchSimulationClock,
+  updateSimulationClock,
+  type SimulationClockState,
+} from "../api/simulation";
 import {
   createAdminUser,
   DEMO_ADMIN_USERS,
@@ -82,10 +91,20 @@ function outcomeTone(outcome: AuditOutcome): BadgeTone {
 export function SettingsPage() {
   const { user, isDemo } = useAuth();
   const isAdmin = isDemo || (user?.roles.includes("ADMIN") ?? false);
+  const canControlClock =
+    isDemo ||
+    (user?.roles.includes("ADMIN") ?? false) ||
+    (user?.roles.includes("FARM_MANAGER") ?? false);
 
   const [tab, setTab] = useState<SettingsTab>("profile");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Đồng hồ mô phỏng (/simulation/clock) — cho phép Admin / Quản lý tua ngày nuôi khi demo
+  const [simClock, setSimClock] = useState<SimulationClockState | null>(() =>
+    isDemo ? buildDemoSimulationClock(0, "REALTIME") : null,
+  );
+  const [busyClock, setBusyClock] = useState(false);
 
   // Tab 1: My Profile (/users/me)
   const [profile, setProfile] = useState<UserProfile | null>(() =>
@@ -207,6 +226,59 @@ export function SettingsPage() {
       cancelled = true;
     };
   }, [isDemo, isAdmin, tab, auditResourceFilter, auditActionFilter, auditQueryKey]);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetchSimulationClock()
+      .then((clock) => {
+        if (!cancelled) setSimClock(clock);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
+  const handleClockUpdate = async (patch: {
+    mode: "REALTIME" | "SIMULATED";
+    advanceDays?: number;
+    advanceMinutes?: number;
+  }) => {
+    setBusyClock(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (isDemo) {
+        if (patch.mode === "REALTIME") {
+          setSimClock(buildDemoSimulationClock(0, "REALTIME"));
+          setNotice("Đã trả đồng hồ mô phỏng về thời gian thực (Demo).");
+        } else {
+          const deltaSeconds =
+            (patch.advanceDays ?? 0) * 86_400 + (patch.advanceMinutes ?? 0) * 60;
+          const nextOffset = (simClock?.offsetSeconds ?? 0) + deltaSeconds;
+          setSimClock(buildDemoSimulationClock(nextOffset, "SIMULATED"));
+          setNotice(
+            deltaSeconds > 0
+              ? `Đã tua đồng hồ mô phỏng thêm ${patch.advanceDays ? `${patch.advanceDays} ngày` : `${Math.round((patch.advanceMinutes ?? 0) / 60)} giờ`} (Demo).`
+              : "Đã chuyển sang chế độ đồng hồ mô phỏng (Demo).",
+          );
+        }
+        return;
+      }
+      const updated = await updateSimulationClock(patch);
+      setSimClock(updated);
+      setNotice(
+        updated.mode === "REALTIME"
+          ? "Đã khôi phục đồng hồ hệ thống về thời gian thực."
+          : `Đồng hồ mô phỏng đang ở ngày ${updated.simulationDate}.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không cập nhật được đồng hồ mô phỏng");
+    } finally {
+      setBusyClock(false);
+    }
+  };
 
   const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -534,6 +606,91 @@ export function SettingsPage() {
               Phiên làm việc: <span className="font-medium text-foreground">{isDemo ? "Chế độ Demo mô phỏng" : "Kết nối máy chủ trực tiếp"}</span>
             </div>
           </Card>
+
+          {simClock ? (
+            <Card className="p-5 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="glass-medallion h-9 w-9 shrink-0 text-primary-text">
+                    <Clock className="size-4" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-bold text-foreground">
+                      Đồng hồ mô phỏng hệ thống (Simulation Clock)
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Điều chỉnh mốc thời gian hệ thống để kiểm thử giai đoạn lứa nuôi, lịch vắc-xin
+                      và kịch bản cảnh báo.
+                    </p>
+                  </div>
+                </div>
+                <StatusBadge tone={simClock.simulated ? "attention" : "normal"}>
+                  {simClock.simulated ? "Đang mô phỏng" : "Thời gian thực"}
+                </StatusBadge>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1 text-xs">
+                  <div className="text-muted-foreground">
+                    Mốc thời gian hiện hành:{" "}
+                    <span className="font-mono text-sm font-bold text-foreground tabular">
+                      {formatDate(simClock.currentTime)}
+                    </span>
+                  </div>
+                  <div className="text-muted-foreground tabular">
+                    Ngày mô phỏng: <span className="font-mono text-foreground">{simClock.simulationDate}</span>
+                    {simClock.offsetSeconds !== 0
+                      ? ` · Lệch +${Math.round(simClock.offsetSeconds / 3600)} giờ so với thực tế`
+                      : " · Khớp thời gian thực"}
+                  </div>
+                </div>
+
+                {canControlClock ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busyClock}
+                      onClick={() =>
+                        void handleClockUpdate({ mode: "SIMULATED", advanceMinutes: 360 })
+                      }
+                    >
+                      <FastForward className="size-3.5" aria-hidden />
+                      +6 giờ
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busyClock}
+                      onClick={() => void handleClockUpdate({ mode: "SIMULATED", advanceDays: 1 })}
+                    >
+                      <FastForward className="size-3.5" aria-hidden />
+                      +1 ngày
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={busyClock}
+                      onClick={() => void handleClockUpdate({ mode: "SIMULATED", advanceDays: 7 })}
+                    >
+                      <FastForward className="size-3.5" aria-hidden />
+                      +7 ngày
+                    </Button>
+                    {simClock.simulated ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyClock}
+                        onClick={() => void handleClockUpdate({ mode: "REALTIME" })}
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden />
+                        Về thời gian thực
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          ) : null}
         </div>
       ) : tab === "users" && isAdmin ? (
         <div key="admin-users" className="cine-panel space-y-4">

@@ -8,7 +8,7 @@
   </head>
   <body class="app-ambient-bg">
     <main class="shell">
-      <header class="glass-chrome topbar">
+      <header class="glass-chrome topbar drag-region">
         <div class="brand">
           <div class="brand-badge" aria-hidden="true">SP</div>
           <div>
@@ -16,15 +16,20 @@
             <p class="subtitle">Cấu hình máy chủ Backend &amp; Thông báo hệ thống</p>
           </div>
         </div>
-        <button id="themeToggleBtn" type="button" class="glass-pill-btn" title="Đổi giao diện Sáng / Tối">
-          Chế độ Sáng
-        </button>
+        <div class="topbar-actions no-drag">
+          <button id="themeToggleBtn" type="button" class="glass-pill-btn" title="Đổi giao diện Sáng / Tối">
+            Chế độ Sáng
+          </button>
+          <button id="closeTopBtn" type="button" class="win-close-btn" title="Đóng cửa sổ" aria-label="Đóng cửa sổ">
+            &times;
+          </button>
+        </div>
       </header>
 
       <section class="glass-surface card">
         <div class="section-head">
           <h2>Địa chỉ máy chủ API (API_BASE_URL)</h2>
-          <span class="badge-chip">DEC-017</span>
+          <span class="badge-chip">Kết nối trực tiếp</span>
         </div>
         <p class="muted">
           Nhập địa chỉ Backend Spring Boot để kết nối trực tiếp từ ứng dụng Desktop (hỗ trợ Localhost, LAN,

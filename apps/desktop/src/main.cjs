@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, nativeTheme, shell } = require("electron");
 
 const { ConfigStore, normalizeApiBaseUrl, resolveUpstreamApiUrl } = require("./config-store.cjs");
 const { LocalDesktopBridge } = require("./local-bridge.cjs");
@@ -21,6 +21,7 @@ let bridgeBaseUrl = "";
 let activeCriticalCount = 0;
 let isQuitting = false;
 let trayHintShown = false;
+let acrylicRefreshTimer = null;
 
 function resolveAssetPath(filename) {
   const packagedPath = path.join(process.resourcesPath || "", "assets", filename);
@@ -258,8 +259,6 @@ function buildApplicationMenu() {
         { role: "resetZoom", label: "Kích thước mặc định" },
         { role: "zoomIn", label: "Phóng to" },
         { role: "zoomOut", label: "Thu nhỏ" },
-        { type: "separator" },
-        { role: "togglefullscreen", label: "Toàn màn hình" },
         ...(!app.isPackaged ? [{ type: "separator" }, { role: "toggleDevTools", label: "Công cụ lập trình (DevTools)" }] : []),
       ],
     },
@@ -279,6 +278,9 @@ function openSettingsWindow() {
   const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : undefined;
 
   settingsWindow = new BrowserWindow(buildSettingsWindowOptions({ preloadPath, iconPath, parent }));
+  if (process.platform === "win32") {
+    settingsWindow.setMenuBarVisibility(false);
+  }
   settingsWindow.once("ready-to-show", () => {
     if (settingsWindow && !settingsWindow.isDestroyed()) {
       settingsWindow.show();
@@ -290,17 +292,36 @@ function openSettingsWindow() {
   void settingsWindow.loadFile(path.join(__dirname, "ui", "settings.html"));
 }
 
+function readMainWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return { maximized: false, fullscreen: false };
+  }
+  return {
+    maximized: mainWindow.isMaximized(),
+    fullscreen: mainWindow.isFullScreen(),
+  };
+}
+
+function broadcastMainWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send("desktop:window-state", readMainWindowState());
+}
+
 function createMainWindow() {
   const preloadPath = path.join(__dirname, "preload.cjs");
   const iconPath = resolveAssetPath(process.platform === "win32" ? "icon.ico" : "icon.png");
 
   mainWindow = new BrowserWindow(buildMainWindowOptions({ preloadPath, iconPath }));
+  if (process.platform === "win32") {
+    mainWindow.setMenuBarVisibility(false);
+  }
 
   mainWindow.once("ready-to-show", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (process.env.DESKTOP_SMOKE_TEST !== "1") {
         mainWindow.show();
       }
+      broadcastMainWindowState();
       rebuildTrayMenu();
     }
   });
@@ -318,8 +339,15 @@ function createMainWindow() {
     });
   }
 
-  mainWindow.on("show", () => rebuildTrayMenu());
+  mainWindow.on("show", () => {
+    broadcastMainWindowState();
+    rebuildTrayMenu();
+  });
   mainWindow.on("hide", () => rebuildTrayMenu());
+  mainWindow.on("maximize", () => broadcastMainWindowState());
+  mainWindow.on("unmaximize", () => broadcastMainWindowState());
+  mainWindow.on("enter-full-screen", () => broadcastMainWindowState());
+  mainWindow.on("leave-full-screen", () => broadcastMainWindowState());
 
   mainWindow.on("close", (event) => {
     const cfg = configStore ? configStore.get() : { minimizeToTrayOnClose: true };
@@ -443,6 +471,66 @@ async function probeBackendConnection(candidateUrl) {
   }
 }
 
+function applyDesktopTheme(mode, options = {}) {
+  if (mode !== "light" && mode !== "dark" && mode !== "system") {
+    return nativeTheme.themeSource;
+  }
+  const opts = options && typeof options === "object" ? options : {};
+  const shouldPersist = opts.persist !== false;
+  const shouldBroadcast = opts.broadcast !== false;
+  const senderId = typeof opts.senderId === "number" ? opts.senderId : null;
+  const deferAcrylicMs =
+    typeof opts.deferAcrylicMs === "number" && opts.deferAcrylicMs >= 0
+      ? Math.min(opts.deferAcrylicMs, 1000)
+      : 16;
+
+  if (shouldPersist && configStore && (mode === "light" || mode === "dark")) {
+    if (configStore.get().theme !== mode) {
+      configStore.update({ theme: mode });
+    }
+  }
+
+  if (shouldBroadcast && (mode === "light" || mode === "dark")) {
+    for (const win of [mainWindow, settingsWindow]) {
+      if (win && !win.isDestroyed() && win.webContents.id !== senderId) {
+        win.webContents.send("desktop:theme-changed", mode);
+      }
+    }
+  }
+
+  if (acrylicRefreshTimer) {
+    clearTimeout(acrylicRefreshTimer);
+    acrylicRefreshTimer = null;
+  }
+
+  const applyNativeMaterial = () => {
+    const changed = nativeTheme.themeSource !== mode;
+    nativeTheme.themeSource = mode;
+    if (!changed || process.platform !== "win32") return;
+    setTimeout(() => {
+      for (const win of [mainWindow, settingsWindow]) {
+        if (win && !win.isDestroyed() && typeof win.setBackgroundMaterial === "function") {
+          win.setBackgroundColor("#00000000");
+          win.setBackgroundMaterial("none");
+          win.setBackgroundMaterial("acrylic");
+        }
+      }
+    }, 16);
+  };
+
+  if (deferAcrylicMs > 16) {
+    // Chờ lớp View Transition đang che kín cửa sổ rồi mới đổi chất liệu DWM Acrylic, tránh nháy màu
+    acrylicRefreshTimer = setTimeout(() => {
+      acrylicRefreshTimer = null;
+      applyNativeMaterial();
+    }, deferAcrylicMs);
+  } else {
+    applyNativeMaterial();
+  }
+
+  return mode;
+}
+
 function registerIpcHandlers() {
   ipcMain.handle("desktop:get-config", () => configStore.get());
 
@@ -455,6 +543,10 @@ function registerIpcHandlers() {
       alertWatcher.clearAuthToken();
     } else if (alertWatcher && alertWatcher.hasActiveToken()) {
       alertWatcher.start();
+    }
+
+    if (updated.theme === "light" || updated.theme === "dark") {
+      applyDesktopTheme(updated.theme, { persist: false, broadcast: true });
     }
 
     rebuildTrayMenu();
@@ -489,6 +581,40 @@ function registerIpcHandlers() {
     });
   });
 
+  ipcMain.handle("desktop:window-minimize", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.minimize();
+    }
+    return true;
+  });
+
+  ipcMain.handle("desktop:window-toggle-maximize", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize();
+      } else {
+        mainWindow.maximize();
+      }
+    }
+    return readMainWindowState();
+  });
+
+  ipcMain.handle("desktop:window-close", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+    return true;
+  });
+
+  ipcMain.handle("desktop:window-get-state", () => readMainWindowState());
+
+  ipcMain.handle("desktop:set-theme", (event, mode, options = {}) =>
+    applyDesktopTheme(mode, {
+      ...(options && typeof options === "object" ? options : {}),
+      senderId: event.sender.id,
+    }),
+  );
+
   ipcMain.handle("desktop:get-runtime-info", () => ({
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,
@@ -504,6 +630,8 @@ async function bootstrap() {
   app.setAppUserModelId(APP_ID);
 
   configStore = new ConfigStore(app.getPath("userData"));
+  const initialTheme = configStore.get().theme;
+  nativeTheme.themeSource = initialTheme === "light" || initialTheme === "dark" ? initialTheme : "dark";
   alertWatcher = new CriticalAlertWatcher({
     getApiBaseUrl: () => configStore.get().apiBaseUrl,
     isNotificationsEnabled: () => configStore.get().notificationsEnabled,

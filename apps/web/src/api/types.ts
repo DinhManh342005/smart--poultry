@@ -526,12 +526,12 @@ export interface FlockReportSummary {
 export interface FlockReport {
   flock: Flock;
   summary: FlockReportSummary;
-  timeline: unknown[];
-  events: unknown[];
-  feedRecords: unknown[];
-  waterRecords: unknown[];
-  careRecords: unknown[];
-  vaccinations: unknown[];
+  timeline: FlockDailyRecord[];
+  events: FlockEvent[];
+  feedRecords: FeedRecord[];
+  waterRecords: WaterRecord[];
+  careRecords: CareRecord[];
+  vaccinations: Vaccination[];
 }
 
 export type CommandType = "TURN_ON" | "TURN_OFF" | "SET_SPEED" | "SET_TARGET" | "CALIBRATE";

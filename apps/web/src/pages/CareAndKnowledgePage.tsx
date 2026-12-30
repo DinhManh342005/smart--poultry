@@ -568,13 +568,18 @@ export function CareAndKnowledgePage() {
         </div>
       ) : (
         <div key="kb-pane" className="cine-panel space-y-4">
-          {/* Domain Safety Rule disclaimer */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <div>
-              <span className="font-semibold">Tài liệu tham khảo kỹ thuật:</span> Các quy trình
-              trong thư viện dùng để hỗ trợ vận hành chuồng trại, không phải chẩn đoán thú y tự động
-              và không thay thế chỉ định điều trị của bác sĩ thú y.
+          {/* Domain Safety Rule disclaimer — đồng bộ Phương án 1: Thẻ kính .glass-surface + Xanh Sky sáng */}
+          <div className="glass-surface flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
+            <span
+              aria-hidden
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+            >
+              <Info className="size-4" />
+            </span>
+            <div className="leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">Tài liệu tham khảo kỹ thuật:</span>{" "}
+              Các quy trình trong thư viện dùng để hỗ trợ vận hành chuồng trại, không phải chẩn đoán
+              thú y tự động và không thay thế chỉ định điều trị của bác sĩ thú y.
             </div>
           </div>
 

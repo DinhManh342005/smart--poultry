@@ -7,6 +7,8 @@ import {
   fetchControlMode,
   fetchControlPolicies,
   fetchHouseRecommendations,
+  getDemoRecommendations,
+  mutateDemoRecommendation,
   recommendationStatus,
   recommendationSummary,
   rejectRecommendation,
@@ -72,5 +74,20 @@ describe("control api", () => {
     expect(recommendationSummary({ summary: "Tăng quạt" })).toBe("Tăng quạt");
     expect(recommendationSummary({ actionCode: "TURN_ON_FAN" })).toBe("TURN_ON_FAN");
     expect(recommendationSummary(undefined)).toBe("Đề xuất điều khiển");
+  });
+
+  it("lưu bền trạng thái duyệt/từ chối đề xuất trong bộ nhớ Demo giữa các trang", () => {
+    const before = getDemoRecommendations()["h-a"] ?? [];
+    expect(before[0]?.id).toBe("demo-rec-a1");
+    expect(recommendationStatus(before[0]?.decision)).toBe("PENDING_APPROVAL");
+
+    mutateDemoRecommendation("h-a", "demo-rec-a1", "accept");
+    const afterAccept = getDemoRecommendations()["h-a"] ?? [];
+    expect(recommendationStatus(afterAccept[0]?.decision)).toBe("ACCEPTED");
+    expect(afterAccept[0]?.executed).toBe(true);
+
+    mutateDemoRecommendation("h-a", "demo-rec-a1", "reject");
+    const afterReject = getDemoRecommendations()["h-a"] ?? [];
+    expect(recommendationStatus(afterReject[0]?.decision)).toBe("REJECTED");
   });
 });

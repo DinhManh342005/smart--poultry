@@ -18,7 +18,7 @@ import type { BadgeTone } from "./StatusBadge";
 const DEVICE_STATUS_TONES: Record<DeviceStatus, BadgeTone> = {
   ONLINE: "normal",
   OFFLINE: "secondary",
-  STALE: "attention",
+  STALE: "warning",
   ERROR: "critical",
   MAINTENANCE: "cold",
 };
@@ -46,19 +46,19 @@ const HOUSE_STATUS_TONES: Record<HouseStatus, BadgeTone> = {
 
 const QUALITY_TONES: Record<ReadingQuality, BadgeTone> = {
   GOOD: "normal",
-  UNCERTAIN: "attention",
+  UNCERTAIN: "warning",
   BAD: "critical",
   STALE: "secondary",
 };
 
 const ALERT_SEVERITY_TONES: Record<AlertSeverity, BadgeTone> = {
   INFO: "cold",
-  WARNING: "attention",
+  WARNING: "warning",
   CRITICAL: "critical",
 };
 
 const ALERT_STATUS_TONES: Record<AlertStatus, BadgeTone> = {
-  OPEN: "attention",
+  OPEN: "warning",
   ACKNOWLEDGED: "cold",
   IN_PROGRESS: "cold",
   RESOLVED: "normal",

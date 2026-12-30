@@ -3,6 +3,7 @@ import {
   Activity,
   Droplets,
   Gauge,
+  History,
   RefreshCw,
   SlidersHorizontal,
   Sun,
@@ -12,20 +13,29 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buildDemoHouseDetail, DEMO_HOUSES, fetchHouses, fetchHouseThresholds } from "../api/farms";
-import { fetchLatestHouseSensors } from "../api/devices";
+import { fetchHouseSensorHistory, fetchLatestHouseSensors } from "../api/devices";
 import { DEMO_ENVIRONMENT, fetchEnvironmentReport } from "../api/reports";
 import { METRIC_LABELS, METRIC_UNITS, QUALITY_LABELS } from "../api/labels";
-import type { EnvironmentMetricSummary, House, HouseThreshold, SensorReading } from "../api/types";
+import type {
+  EnvironmentMetricSummary,
+  House,
+  HouseThreshold,
+  SensorMetric,
+  SensorReading,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { qualityTone } from "../components/badges";
 import { Sparkline } from "../components/Sparkline";
+import { SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatNumber, formatRelative } from "../lib/format";
+import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { useMotionPreference } from "../lib/motion";
 import { useAutoRefresh } from "../lib/useAutoRefresh";
+import { useInViewOnce } from "../lib/useInViewOnce";
 import { cn } from "../lib/utils";
 import { DevicesPage } from "./DevicesPage";
 
@@ -40,7 +50,7 @@ const LEVEL_LABEL: Record<Level, string> = {
 
 const LEVEL_TONE: Record<Level, BadgeTone> = {
   normal: "normal",
-  attention: "attention",
+  attention: "warning",
   critical: "critical",
   unknown: "secondary",
 };
@@ -64,7 +74,7 @@ function classifyReading(value: number, threshold?: HouseThreshold): Level {
   return "critical";
 }
 
-/** Thước đo ngang: vùng nguy hiểm / chú ý / bình thường + vạch giá trị hiện tại. */
+/** Thước đo ngang: vùng nguy hiểm / chú ý / bình thường + kim chỉ thị trượt mượt theo giá trị đo. */
 function ThresholdBar({
   value,
   threshold,
@@ -72,6 +82,8 @@ function ThresholdBar({
   value: number;
   threshold: HouseThreshold | undefined;
 }) {
+  const [barRef, inView] = useInViewOnce<HTMLDivElement>(0.2);
+  const { reduced } = useMotionPreference();
   if (!threshold) return null;
   const lo = num(threshold.minCritical) ?? num(threshold.minAttention) ?? num(threshold.minNormal);
   const hi = num(threshold.maxCritical) ?? num(threshold.maxAttention) ?? num(threshold.maxNormal);
@@ -84,24 +96,48 @@ function ThresholdBar({
   const nStart = pct(num(threshold.minNormal), aStart);
   const nEnd = pct(num(threshold.maxNormal), aEnd);
   const marker = pct(value, 50);
+  const displayMarker = reduced || inView ? marker : 0;
 
   return (
-    <div className="mt-3">
-      <div className="relative h-2 w-full overflow-hidden rounded-full bg-critical/25">
+    <div ref={barRef} className="mt-3">
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary">
+        {aStart > 0 ? (
+          <div
+            className="absolute inset-y-0 left-0 bg-critical/70"
+            style={{ width: `${aStart}%` }}
+          />
+        ) : null}
+        {nStart > aStart ? (
+          <div
+            className="absolute inset-y-0 bg-warning/35"
+            style={{ left: `${aStart}%`, width: `${nStart - aStart}%` }}
+          />
+        ) : null}
         <div
-          className="absolute inset-y-0 bg-attention/45"
-          style={{ left: `${aStart}%`, width: `${Math.max(0, aEnd - aStart)}%` }}
-        />
-        <div
-          className="absolute inset-y-0 bg-normal/60"
+          className="absolute inset-y-0 bg-normal/65"
           style={{ left: `${nStart}%`, width: `${Math.max(0, nEnd - nStart)}%` }}
         />
+        {aEnd > nEnd ? (
+          <div
+            className="absolute inset-y-0 bg-warning/35"
+            style={{ left: `${nEnd}%`, width: `${aEnd - nEnd}%` }}
+          />
+        ) : null}
+        {aEnd < 100 ? (
+          <div
+            className="absolute inset-y-0 bg-critical/70"
+            style={{ left: `${aEnd}%`, width: `${100 - aEnd}%` }}
+          />
+        ) : null}
       </div>
       <div className="relative h-0">
         <span
           aria-hidden
-          className="absolute -top-3 h-4 w-1 -translate-x-1/2 rounded-full bg-foreground shadow"
-          style={{ left: `${marker}%` }}
+          className={cn(
+            "absolute -top-3 h-4 w-1 -translate-x-1/2 rounded-full bg-foreground shadow",
+            !reduced && "transition-[left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          )}
+          style={{ left: `${displayMarker}%` }}
         />
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular">
@@ -173,6 +209,8 @@ export function IotMonitoringPage() {
   const [sensors, setSensors] = useState<SensorReading[]>([]);
   const [thresholds, setThresholds] = useState<HouseThreshold[]>([]);
   const [trends, setTrends] = useState<EnvironmentMetricSummary[]>([]);
+  const [historyMetric, setHistoryMetric] = useState<"ALL" | SensorMetric>("ALL");
+  const [liveHistory, setLiveHistory] = useState<SensorReading[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +269,25 @@ export function IotMonitoringPage() {
     };
   }, [isDemo, houseId, queryKey]);
 
+  useEffect(() => {
+    if (isDemo || !houseId) return;
+    let cancelled = false;
+    fetchHouseSensorHistory(houseId, {
+      ...(historyMetric !== "ALL" ? { metric: historyMetric } : {}),
+      page: 0,
+      size: 12,
+    })
+      .then((page) => {
+        if (!cancelled) setLiveHistory(page.content);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, houseId, historyMetric, reloadKey]);
+
   const demoDetail = useMemo(
     () => (isDemo && houseId ? buildDemoHouseDetail(houseId) : null),
     [isDemo, houseId],
@@ -242,6 +299,22 @@ export function IotMonitoringPage() {
   const groupedZones = useMemo(() => groupSensorsByZone(shownSensors), [shownSensors]);
   const shownThresholds = demoDetail ? demoDetail.thresholds : thresholds;
   const shownTrends = isDemo ? DEMO_ENVIRONMENT.metrics : trends;
+  const shownHistory = useMemo(() => {
+    if (!isDemo) return liveHistory;
+    const allDemo = DEMO_ENVIRONMENT.metrics
+      .flatMap((m) =>
+        m.series.slice(-4).map((r) => ({
+          ...r,
+          houseId,
+          deviceCode:
+            shownSensors.find((s) => s.metric === r.metric)?.deviceCode ?? r.deviceCode ?? "ESP32",
+        })),
+      )
+      .sort((a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? ""));
+    return historyMetric === "ALL"
+      ? allDemo.slice(0, 10)
+      : allDemo.filter((r) => r.metric === historyMetric).slice(0, 10);
+  }, [isDemo, liveHistory, houseId, shownSensors, historyMetric]);
 
   const trendFor = (metric: SensorReading["metric"]) =>
     shownTrends.find((item) => item.metric === metric);
@@ -268,7 +341,10 @@ export function IotMonitoringPage() {
 
   return (
     <div className="cine-page space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="iot-controls"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
             Giám sát IoT
@@ -344,7 +420,11 @@ export function IotMonitoringPage() {
           Đang đọc telemetry…
         </div>
       ) : (
-        <section className="space-y-3" aria-label="Telemetry mới nhất">
+        <section
+          data-tour="iot-sensors"
+          className="space-y-3"
+          aria-label="Telemetry mới nhất"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Activity className="size-4 text-primary-text" aria-hidden />
@@ -411,19 +491,23 @@ export function IotMonitoringPage() {
                                   level === "critical"
                                     ? "text-critical"
                                     : level === "attention"
-                                      ? "text-attention"
+                                      ? "text-warning"
                                       : level === "normal"
                                         ? "text-normal"
                                         : "text-foreground",
                                 )}
                               >
-                                {Number.isFinite(value) ? formatNumber(value) : "—"}
+                                <SmoothNumber
+                                  value={Number.isFinite(value) ? value : null}
+                                  decimals={sensor.metric === "TEMPERATURE" ? 1 : 0}
+                                />
                                 <span className="ml-1 text-sm font-medium text-muted-foreground">
                                   {sensor.unit ?? METRIC_UNITS[sensor.metric]}
                                 </span>
                               </div>
                               {trend ? (
                                 <Sparkline
+                                  key={`iot-spark-${houseId}-${sensor.metric}`}
                                   series={trend.series}
                                   label={`Xu hướng 24 giờ ${METRIC_LABELS[sensor.metric]}`}
                                 />
@@ -454,6 +538,83 @@ export function IotMonitoringPage() {
           )}
         </section>
       )}
+
+      {/* Lịch sử mẫu đo cảm biến từ endpoint /houses/{id}/sensors/history */}
+      {houseId && !loading ? (
+        <section
+          data-tour="iot-history"
+          className="space-y-3"
+          aria-label="Lịch sử mẫu đo cảm biến"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="size-4 text-primary-text" aria-hidden />
+              <h2 className="text-base font-semibold text-foreground">Lịch sử mẫu đo gần đây</h2>
+            </div>
+            <SlidingTabs
+              role="group"
+              ariaLabel="Lọc lịch sử theo chỉ số"
+              size="sm"
+              framed
+              value={historyMetric}
+              onChange={setHistoryMetric}
+              items={[
+                { value: "ALL" as const, label: "Tất cả" },
+                { value: "TEMPERATURE" as const, label: "Nhiệt độ" },
+                { value: "HUMIDITY" as const, label: "Độ ẩm" },
+                { value: "NH3" as const, label: "Khí NH₃" },
+              ]}
+            />
+          </div>
+
+          {shownHistory.length === 0 ? (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              Chưa có mẫu đo lịch sử trong nhóm chỉ số này.
+            </Card>
+          ) : (
+            <div className="glass-surface overflow-x-auto rounded-2xl border">
+              <table className="w-full text-sm">
+                <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-2.5">Thời điểm</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Chỉ số</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Giá trị</th>
+                    <th className="hidden whitespace-nowrap px-4 py-2.5 sm:table-cell">Thiết bị</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Tín hiệu</th>
+                  </tr>
+                </thead>
+                <tbody className="cine-rows divide-y divide-border/70">
+                  {shownHistory.map((item) => (
+                    <tr key={item.id} className="transition-colors hover:bg-secondary/35">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground tabular">
+                        {formatDate(item.measuredAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-medium text-foreground">
+                        {METRIC_LABELS[item.metric]}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-foreground tabular">
+                        {formatNumber(item.value, item.unit ?? METRIC_UNITS[item.metric])}
+                      </td>
+                      <td className="hidden whitespace-nowrap px-4 py-2.5 font-mono text-xs text-muted-foreground sm:table-cell">
+                        {item.deviceCode ?? "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        {item.qualityStatus ? (
+                          <StatusBadge tone={qualityTone(item.qualityStatus)}>
+                            {QUALITY_LABELS[item.qualityStatus]}
+                          </StatusBadge>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       <DevicesPage embedded />
     </div>

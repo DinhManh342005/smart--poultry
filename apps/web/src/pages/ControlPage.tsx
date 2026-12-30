@@ -4,11 +4,10 @@ import {
   Check,
   Cpu,
   Fan,
-  Flame,
-  Lightbulb,
   Pencil,
   Plus,
   Power,
+  PowerOff,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -21,10 +20,12 @@ import {
   createControlPolicy,
   DEMO_CONTROL_MODES,
   DEMO_CONTROL_POLICIES,
-  DEMO_RECOMMENDATIONS,
   fetchControlMode,
   fetchControlPolicies,
   fetchHouseRecommendations,
+  getDemoRecommendations,
+  mutateDemoRecommendation,
+  RECOMMENDATIONS_CHANGED_EVENT,
   recommendationStatus,
   recommendationSummary,
   rejectRecommendation,
@@ -61,12 +62,14 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { commandStatusTone, controlModeTone, deviceStatusTone } from "../components/badges";
+import { AnimatedProgressBar, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatDate, formatRelative } from "../lib/format";
+import { useMotionPreference } from "../lib/motion";
 import { useAutoRefresh } from "../lib/useAutoRefresh";
 import { cn } from "../lib/utils";
 
@@ -140,8 +143,75 @@ function formatParamValue(key: string, value: unknown): string {
   return JSON.stringify(value);
 }
 
+function BrooderHeaterIcon({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      {/* Dây treo & chụp đèn sưởi hồng ngoại (chuồng úm gia cầm) */}
+      <path d="M12 2.5v2" />
+      <path d="M7.5 9.5a4.5 4.5 0 0 1 9 0l2 3.25H5.5l2-3.25Z" />
+      <path d="M9.75 12.75a2.25 2.25 0 0 0 4.5 0" className={active ? "heater-bulb-core" : undefined} />
+      {/* 3 làn sóng nhiệt toả xuống khi bật */}
+      <g
+        className={cn(
+          "actuator-live-motion heater-heat-waves",
+          active ? "heater-heat-waves--on opacity-100" : "opacity-0",
+        )}
+      >
+        <path d="M8 16.5c.65.85-.65 1.75 0 2.75" />
+        <path d="M12 16.75c.65.85-.65 1.75 0 2.75" />
+        <path d="M16 16.5c.65.85-.65 1.75 0 2.75" />
+      </g>
+    </svg>
+  );
+}
+
+function LightbulbRaysIcon({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      {/* 5 tia sáng toả nhẹ xung quanh bóng đèn khi bật */}
+      <g
+        className={cn(
+          "actuator-live-motion lightbulb-rays",
+          active ? "lightbulb-rays--on opacity-100" : "opacity-0",
+        )}
+      >
+        <path d="M12 2.2v1.6" />
+        <path d="M5.1 5.1l1.15 1.15" />
+        <path d="M18.9 5.1l-1.15 1.15" />
+        <path d="M2.5 11.5h1.6" />
+        <path d="M19.9 11.5h1.6" />
+      </g>
+      <path
+        d="M12 6.5a4.5 4.5 0 0 0-2.85 7.98c.55.44.85 1.07.95 1.77h3.8c.1-.7.4-1.33.95-1.77A4.5 4.5 0 0 0 12 6.5Z"
+        className={active ? "lightbulb-lit-core" : undefined}
+      />
+      <path d="M9.75 19.25h4.5" />
+      <path d="M10.5 21.5h3" />
+    </svg>
+  );
+}
+
 export function ControlPage() {
   const { user, isDemo, isStaffOnly, canAccessHouse } = useAuth();
+  const { reduced } = useMotionPreference();
   const canManage =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -155,9 +225,16 @@ export function ControlPage() {
   const [demoPolicies, setDemoPolicies] = useState<Record<string, ControlPolicy[]>>(() => ({
     ...DEMO_CONTROL_POLICIES,
   }));
-  const [demoRecs, setDemoRecs] = useState<Record<string, ControlDecision[]>>(() => ({
-    ...DEMO_RECOMMENDATIONS,
-  }));
+  const [demoRecs, setDemoRecs] = useState<Record<string, ControlDecision[]>>(() =>
+    getDemoRecommendations(),
+  );
+
+  useEffect(() => {
+    if (!isDemo) return;
+    const onChanged = () => setDemoRecs(getDemoRecommendations());
+    window.addEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(RECOMMENDATIONS_CHANGED_EVENT, onChanged);
+  }, [isDemo]);
   const [demoDevices, setDemoDevices] = useState<Device[]>(() =>
     DEMO_DEVICES.map((d) => ({
       ...d,
@@ -437,21 +514,7 @@ export function ControlPage() {
     setNotice(null);
     try {
       if (isDemo) {
-        setDemoRecs((prev) => ({
-          ...prev,
-          [houseId]: (prev[houseId] ?? []).map((rec) =>
-            rec.id === recommendationId
-              ? {
-                  ...rec,
-                  executed: action === "accept",
-                  decision: {
-                    ...(rec.decision ?? {}),
-                    status: action === "accept" ? "ACCEPTED" : "REJECTED",
-                  },
-                }
-              : rec,
-          ),
-        }));
+        setDemoRecs(mutateDemoRecommendation(houseId, recommendationId, action));
         setNotice(
           action === "accept"
             ? "Đã chấp nhận đề xuất vận hành (dữ liệu mẫu Demo)."
@@ -643,22 +706,25 @@ export function ControlPage() {
         </div>
       </div>
 
-      <details className="glass-surface group rounded-2xl border border-attention/35 bg-attention/10 px-4 py-2.5 text-sm text-foreground">
+      <details
+        data-tour="control-safety"
+        className="glass-surface group rounded-2xl border border-normal/35 bg-normal/10 px-4 py-2.5 text-sm text-foreground"
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
           <span className="inline-flex items-center gap-2">
-            <ShieldAlert className="size-4 shrink-0 text-attention" aria-hidden />
+            <ShieldAlert className="size-4 shrink-0 text-normal" aria-hidden />
             <span className="text-xs font-semibold sm:text-sm">
               Rào chắn an toàn đang bật · Tự động có kiểm soát (Safe-State)
             </span>
           </span>
-          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-attention group-open:hidden">
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-normal group-open:hidden">
             Chi tiết
           </span>
           <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted-foreground group-open:inline">
             Thu gọn
           </span>
         </summary>
-        <p className="mt-2 border-t border-attention/25 pt-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-2 border-t border-normal/25 pt-2 text-xs leading-relaxed text-muted-foreground">
           Chế độ Tự động chỉ phát lệnh khi có chính sách an toàn đang áp dụng và dữ liệu cảm biến
           còn mới, hợp lệ; hệ thống tự chặn lệnh nếu cảm biến lỗi hoặc trễ tín hiệu, và thiết bị tự
           đưa về trạng thái an toàn (Safe-State) khi mất kết nối. AI không bao giờ điều khiển trực
@@ -838,7 +904,11 @@ export function ControlPage() {
           </section>
 
           {/* Điều khiển trực tiếp thiết bị chấp hành */}
-          <section className="space-y-3" aria-label="Điều khiển thiết bị chấp hành">
+          <section
+            data-tour="control-actuators"
+            className="space-y-3"
+            aria-label="Điều khiển thiết bị chấp hành"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Cpu className="size-4 text-primary-text" aria-hidden />
@@ -875,37 +945,72 @@ export function ControlPage() {
                     actuator.deviceType === "ACTUATOR_VENT" ||
                     actuator.deviceType === "GATEWAY";
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
+                  const isLight = actuator.deviceType === "ACTUATOR_LIGHT";
                   const isOn = power === "ON";
-                  const DeviceIcon = isFan ? Fan : isHeater ? Flame : Lightbulb;
+                  const fanPct = isOn ? (typeof speed === "number" ? speed : 70) : 0;
+                  const heaterPct = isOn
+                    ? Math.min(100, Math.max(20, (((typeof targetC === "number" ? targetC : 30) - 24) / 10) * 100))
+                    : 0;
+                  const lightPct = isOn ? 100 : 0;
+                  const barPercent = isFan ? fanPct : isHeater ? heaterPct : lightPct;
 
                   return (
                     <Card
                       key={actuator.id}
                       className={cn(
-                        "cine-interactive flex flex-col justify-between gap-4 p-5",
-                        isOn && "border-primary/45",
+                        "cine-interactive relative flex flex-col justify-between gap-4 overflow-hidden p-5 transition-[border-color,box-shadow] duration-300",
+                        isOn
+                          ? isHeater
+                            ? "border-attention/50 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.32)]"
+                            : "border-primary/45 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.22)]"
+                          : "border-border/80",
                       )}
                     >
-                      <div>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "pointer-events-none absolute inset-0 transition-opacity duration-300",
+                          isHeater
+                            ? "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(249_115_22_/_0.15),transparent_70%)]"
+                            : isLight
+                              ? "bg-[radial-gradient(70%_70%_at_95%_0%,rgb(245_158_11_/_0.08),transparent_70%)]"
+                              : "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(245_158_11_/_0.12),transparent_70%)]",
+                          isOn ? "opacity-100" : "opacity-0",
+                        )}
+                      />
+                      <div className="relative">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <span
                               className={cn(
-                                "glass-medallion h-11 w-11 shrink-0",
+                                "glass-medallion relative h-11 w-11 shrink-0 overflow-hidden transition-[background-color,border-color,color,box-shadow] duration-300",
                                 isOn
                                   ? isHeater
-                                    ? "border-attention/50 bg-attention/12 text-attention"
-                                    : "border-primary/50 bg-primary/12 text-primary-text"
+                                    ? "border-attention/50 bg-attention/16 text-attention shadow-[0_0_22px_-6px_rgb(245_158_11_/_0.58)]"
+                                    : isLight
+                                      ? "border-primary/40 bg-primary/10 text-primary-text"
+                                      : "border-primary/50 bg-primary/12 text-primary-text"
                                   : "text-muted-foreground",
                               )}
                             >
-                              <DeviceIcon
-                                className={cn(
-                                  "size-5",
-                                  isFan && isOn && "motion-safe:animate-[spin_3s_linear_infinite]",
-                                )}
-                                aria-hidden
-                              />
+                              {isFan ? (
+                                <Fan
+                                  className={cn(
+                                    "actuator-live-motion relative z-10 size-5 transition-transform duration-300",
+                                    isOn &&
+                                      (typeof speed === "number" && speed >= 90
+                                        ? "motion-safe:animate-[spin_0.95s_linear_infinite]"
+                                        : typeof speed === "number" && speed >= 60
+                                          ? "motion-safe:animate-[spin_1.75s_linear_infinite]"
+                                          : "motion-safe:animate-[spin_2.9s_linear_infinite]"),
+                                  )}
+                                  aria-hidden
+                                />
+                              ) : isHeater ? (
+                                <BrooderHeaterIcon active={isOn} className="relative z-10 size-5" />
+                              ) : (
+                                <LightbulbRaysIcon active={isOn} className="relative z-10 size-5" />
+                              )}
                             </span>
                             <div className="min-w-0">
                               <span className="block truncate font-mono text-sm font-bold text-foreground">
@@ -922,44 +1027,92 @@ export function ControlPage() {
                         </div>
 
                         <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-                          {typeof power === "string" ? (
-                            <StatusBadge tone={isOn ? "normal" : "secondary"}>
-                              {isOn ? "Đang bật (ON)" : "Đang tắt (OFF)"}
+                          <StatusBadge tone={isOn ? "normal" : "secondary"}>
+                            {isOn ? "Đang bật (ON)" : "Đang tắt (OFF)"}
+                          </StatusBadge>
+                          {typeof speed === "number" ? (
+                            <StatusBadge tone="default">
+                              Tốc độ <SmoothNumber value={isOn ? speed : 0} suffix="%" />
                             </StatusBadge>
                           ) : null}
-                          {typeof speed === "number" ? (
-                            <StatusBadge tone="default">Tốc độ {speed}%</StatusBadge>
-                          ) : null}
                           {typeof targetC === "number" ? (
-                            <StatusBadge tone="attention">Mục tiêu {targetC}°C</StatusBadge>
+                            <StatusBadge tone="attention">
+                              Mục tiêu <SmoothNumber value={targetC} suffix="°C" />
+                            </StatusBadge>
                           ) : null}
+                        </div>
+
+                        <div className="mt-3">
+                          <AnimatedProgressBar
+                            percent={barPercent}
+                            barClassName={
+                              isOn
+                                ? isHeater
+                                  ? "gradient-orange"
+                                  : "gradient-primary"
+                                : "bg-muted-foreground/30"
+                            }
+                            trackClassName="h-1.5 w-full"
+                            durationMs={680}
+                            reactiveDurationMs={520}
+                          />
                         </div>
                       </div>
 
-                      <div className="space-y-2.5 border-t border-border/50 pt-3.5">
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            className="flex-1 rounded-full"
+                      <div className="relative space-y-2.5 border-t border-border/50 pt-3.5">
+                        {/* Công tắc trượt 2 trạng thái: viên thuốc sáng lướt mượt giữa Bật thiết bị ↔ Tắt kèm hover nổi rõ */}
+                        <div
+                          role="group"
+                          aria-label={`Nguồn ${actuator.deviceCode}`}
+                          className="glass-inset relative grid grid-cols-2 rounded-full p-1"
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full",
+                              !reduced &&
+                                "transition-[transform,background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                              isOn
+                                ? "translate-x-0 gradient-primary"
+                                : "translate-x-full border border-critical/45 bg-critical/18 shadow-[0_6px_18px_-8px_rgb(239_68_68_/_0.45)]",
+                            )}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={isOn}
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_ON", { power: "ON" })
                             }
+                            className={cn(
+                              "relative z-10 inline-flex h-8 touch-manipulation items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[color,background-color,transform,filter] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+                              isOn
+                                ? "text-primary-foreground hover:brightness-110"
+                                : "text-muted-foreground hover:bg-primary/14 hover:text-primary-text",
+                            )}
                           >
+                            <Power className="size-3.5 shrink-0" aria-hidden />
                             Bật thiết bị
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 rounded-full"
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={!isOn}
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_OFF", { power: "OFF" })
                             }
+                            className={cn(
+                              "relative z-10 inline-flex h-8 touch-manipulation items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[color,background-color,transform,filter] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+                              !isOn
+                                ? "text-critical hover:bg-critical/10"
+                                : "text-muted-foreground hover:bg-critical/14 hover:text-critical",
+                            )}
                           >
+                            <PowerOff className="size-3.5 shrink-0" aria-hidden />
                             Tắt
-                          </Button>
+                          </button>
                         </div>
+
                         {isFan ? (
                           <div className="glass-subtile flex items-center justify-between gap-1 rounded-full p-1 text-xs">
                             <span className="pl-2.5 text-muted-foreground">Công suất:</span>
@@ -977,10 +1130,10 @@ export function ControlPage() {
                                     })
                                   }
                                   className={cn(
-                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.95] disabled:opacity-50",
                                     speed === pct && isOn
-                                      ? "bg-primary text-primary-foreground shadow-sm"
-                                      : "text-foreground hover:bg-secondary/80",
+                                      ? "gradient-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-primary/14 hover:text-primary-text",
                                   )}
                                 >
                                   {pct}%
@@ -1005,16 +1158,29 @@ export function ControlPage() {
                                     })
                                   }
                                   className={cn(
-                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.95] disabled:opacity-50",
                                     targetC === deg && isOn
-                                      ? "bg-primary text-primary-foreground shadow-sm"
-                                      : "text-foreground hover:bg-secondary/80",
+                                      ? "gradient-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-primary/14 hover:text-primary-text",
                                   )}
                                 >
                                   {deg}°C
                                 </button>
                               ))}
                             </div>
+                          </div>
+                        ) : null}
+                        {isLight ? (
+                          <div className="glass-subtile flex items-center justify-between gap-2 rounded-full px-3.5 py-1.5 text-xs">
+                            <span className="text-muted-foreground">Chiếu sáng chuồng:</span>
+                            <span
+                              className={cn(
+                                "font-semibold",
+                                isOn ? "text-primary-text" : "text-muted-foreground",
+                              )}
+                            >
+                              {isOn ? "Đang bật sáng (100%)" : "Chế độ nghỉ (0%)"}
+                            </span>
                           </div>
                         ) : null}
                       </div>
@@ -1053,7 +1219,11 @@ export function ControlPage() {
           </section>
 
           {/* Đề xuất điều khiển */}
-          <section className="space-y-3" aria-label="Đề xuất điều khiển">
+          <section
+            data-tour="control-recommendations"
+            className="space-y-3"
+            aria-label="Đề xuất điều khiển"
+          >
             <h2 className="text-base font-semibold text-foreground">
               Đề xuất & quyết định điều khiển ({shownRecommendations.length})
             </h2>

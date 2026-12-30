@@ -45,12 +45,12 @@ import type {
   MediaSourceType,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { AnimatedProgressBar, CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
+import { AnimatedProgressBar, SmoothNumber } from "../components/MotionPrimitives";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { formatDate, formatRelative } from "../lib/format";
 import { useMotionPreference } from "../lib/motion";
 import { cn } from "../lib/utils";
 
@@ -487,14 +487,21 @@ export function CameraVisionPage() {
         </div>
       </div>
 
-      {/* Domain Safety Disclaimer */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <div>
-          <span className="font-semibold">Lưu ý phạm vi đếm & nguồn dữ liệu:</span> Số cá thể phát
-          hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không đồng nhất với
-          tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không thay thế chẩn
-          đoán thú y.
+      {/* Domain Safety Disclaimer — Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
+      <div className="glass-surface flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
+        <span
+          aria-hidden
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+        >
+          <Info className="size-4" />
+        </span>
+        <div className="leading-relaxed text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            Lưu ý phạm vi đếm &amp; nguồn dữ liệu:
+          </span>{" "}
+          Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không
+          đồng nhất với tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không
+          thay thế chẩn đoán thú y.
         </div>
       </div>
 
@@ -518,7 +525,10 @@ export function CameraVisionPage() {
       ) : null}
 
       {/* Upload & Inference Config Bar */}
-      <Card className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+      <Card
+        data-tour="camera-controls"
+        className="flex flex-wrap items-end justify-between gap-3 p-3.5"
+      >
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-semibold text-muted-foreground">
             <span className="mb-1 block">Chuồng gắn kèm khi tải lên</span>
@@ -666,7 +676,7 @@ export function CameraVisionPage() {
         <div className="space-y-4">
           <div className="grid items-stretch gap-4 xl:grid-cols-[1.65fr_1fr]">
             {/* Left: 16:9 Vision Viewport + dải chỉ số suy luận liền khối (khớp phẳng đáy 2 cột ở mọi kích cỡ cửa sổ) */}
-            <Card className="flex flex-col overflow-hidden p-0">
+            <Card data-tour="camera-frame" className="flex flex-col overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
@@ -991,10 +1001,12 @@ export function CameraVisionPage() {
                     Cá thể trong khung
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    <CountUpValue
-                      key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
+                    <SmoothNumber
                       value={parsed.totalCount}
-                      unit="con"
+                      suffix=" con"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={0}
                     />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -1006,9 +1018,14 @@ export function CameraVisionPage() {
                     Độ tự tin trung bình
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    {parsed.avgConfidence !== null
-                      ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
-                      : "—"}
+                    <SmoothNumber
+                      value={parsed.avgConfidence !== null ? parsed.avgConfidence * 100 : null}
+                      decimals={1}
+                      suffix="%"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={90}
+                    />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Ngưỡng lọc ≥ {Math.round(confidenceThreshold * 100)}%
@@ -1019,7 +1036,13 @@ export function CameraVisionPage() {
                     Thời gian xử lý
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    {parsed.processingTimeMs !== null ? `${parsed.processingTimeMs} ms` : "—"}
+                    <SmoothNumber
+                      value={parsed.processingTimeMs}
+                      suffix=" ms"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={180}
+                    />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {selectedMedia?.mediaType === "VIDEO" ? "Phân tích video" : "Suy luận ảnh tĩnh"}
@@ -1029,11 +1052,11 @@ export function CameraVisionPage() {
             </Card>
 
             {/* Right: Cluster Alert, 3-Zone Distribution & Provenance */}
-            <div className="flex flex-col gap-3">
+            <div data-tour="camera-zones" className="flex flex-col gap-3">
               {parsed.clusters.length > 0 ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
+                  className="flex items-center gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
                 >
                   <AlertTriangle className="size-4 shrink-0" aria-hidden />
                   <div>
@@ -1119,7 +1142,7 @@ export function CameraVisionPage() {
                           trackClassName="h-2 w-full"
                           barClassName={cn(
                             "transition-[background-color,filter] duration-200",
-                            highSkew ? "bg-attention" : "bg-primary",
+                            highSkew ? "bg-warning" : "bg-primary",
                             isHovered && "brightness-110",
                           )}
                         />

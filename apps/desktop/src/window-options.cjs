@@ -14,15 +14,19 @@ const DEFAULT_WINDOW_HEIGHT = 860;
  * - minimum viewport 1200x760
  */
 function buildMainWindowOptions({ preloadPath, iconPath, platform = process.platform }) {
+  const isWin = platform === "win32";
+  const isMac = platform === "darwin";
+
   const options = {
     width: DEFAULT_WINDOW_WIDTH,
     height: DEFAULT_WINDOW_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
+    fullscreenable: false,
     title: "Smart Poultry Desktop",
-    backgroundColor: "#080f1a",
+    backgroundColor: isWin ? "#00000000" : "#080f1a",
     show: false,
-    autoHideMenuBar: false,
+    autoHideMenuBar: true,
     icon: iconPath,
     webPreferences: {
       preload: preloadPath,
@@ -35,26 +39,35 @@ function buildMainWindowOptions({ preloadPath, iconPath, platform = process.plat
     },
   };
 
-  if (platform === "darwin") {
+  if (isWin) {
+    // Khung không tiêu đề Windows 11 + kính mờ Acrylic gốc (giữ nguyên Snap Layouts, bo góc và đổ bóng DWM)
+    options.titleBarStyle = "hidden";
+    options.backgroundMaterial = "acrylic";
+  } else if (isMac) {
     options.titleBarStyle = "hiddenInset";
+    options.vibrancy = "under-window";
   }
 
   return options;
 }
 
-function buildSettingsWindowOptions({ preloadPath, iconPath, parent }) {
-  return {
-    width: 600,
-    height: 620,
-    minWidth: 520,
-    minHeight: 540,
+function buildSettingsWindowOptions({ preloadPath, iconPath, parent, platform = process.platform }) {
+  const isWin = platform === "win32";
+  const isMac = platform === "darwin";
+
+  const options = {
+    width: 616,
+    height: 650,
+    minWidth: 540,
+    minHeight: 560,
     resizable: true,
     minimizable: false,
     maximizable: false,
+    fullscreenable: false,
     parent,
     modal: Boolean(parent),
     title: "Cấu hình máy chủ — Smart Poultry Desktop",
-    backgroundColor: "#080f1a",
+    backgroundColor: isWin ? "#00000000" : "#080f1a",
     show: false,
     autoHideMenuBar: true,
     icon: iconPath,
@@ -67,6 +80,16 @@ function buildSettingsWindowOptions({ preloadPath, iconPath, parent }) {
       allowRunningInsecureContent: false,
     },
   };
+
+  if (isWin) {
+    options.titleBarStyle = "hidden";
+    options.backgroundMaterial = "acrylic";
+  } else if (isMac) {
+    options.titleBarStyle = "hiddenInset";
+    options.vibrancy = "under-window";
+  }
+
+  return options;
 }
 
 function isAllowedExternalUrl(rawUrl) {

@@ -10,18 +10,66 @@ const probeBanner = document.getElementById("probeBanner");
 const testConnBtn = document.getElementById("testConnBtn");
 const testNotifyBtn = document.getElementById("testNotifyBtn");
 const cancelBtn = document.getElementById("cancelBtn");
+const closeTopBtn = document.getElementById("closeTopBtn");
 const saveBtn = document.getElementById("saveBtn");
 const themeToggleBtn = document.getElementById("themeToggleBtn");
 const runtimeFooter = document.getElementById("runtimeFooter");
 
 let currentTheme = "dark";
 
-function applyTheme(mode) {
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
   const effectiveDark =
     mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  currentTheme = effectiveDark ? "dark" : "light";
-  document.documentElement.classList.toggle("dark", effectiveDark);
-  themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+  const prevTheme = currentTheme;
+  const nextTheme = effectiveDark ? "dark" : "light";
+  const changed = nextTheme !== prevTheme;
+
+  const commit = () => {
+    currentTheme = nextTheme;
+    document.documentElement.classList.toggle("dark", effectiveDark);
+    themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+  };
+
+  const willRipple =
+    animateRipple && changed && !prefersReducedMotion() && typeof document.startViewTransition === "function";
+
+  if (notifyDesktop && desktopApi && typeof desktopApi.setTheme === "function") {
+    void desktopApi.setTheme(nextTheme, {
+      persist: true,
+      broadcast: true,
+      ...(willRipple ? { deferAcrylicMs: 220 } : {}),
+    });
+  }
+
+  if (!willRipple) {
+    commit();
+    return;
+  }
+
+  const root = document.documentElement;
+  const rect = themeToggleBtn.getBoundingClientRect();
+  const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth - 110;
+  const y = rect.height > 0 ? rect.top + rect.height / 2 : 34;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
+  root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
+  root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 4)}px`);
+  root.dataset.themeRippling = "1";
+
+  const transition = document.startViewTransition(commit);
+  transition.finished
+    .catch(() => undefined)
+    .finally(() => {
+      delete root.dataset.themeRippling;
+    });
 }
 
 function showBanner(kind, message) {
@@ -35,12 +83,20 @@ async function init() {
     return;
   }
 
+  if (typeof desktopApi.onThemeChange === "function") {
+    desktopApi.onThemeChange((nextTheme) => {
+      if (nextTheme === "light" || nextTheme === "dark") {
+        applyTheme(nextTheme, false, true);
+      }
+    });
+  }
+
   try {
     const [config, runtime] = await Promise.all([desktopApi.getConfig(), desktopApi.getRuntimeInfo()]);
     urlInput.value = config.apiBaseUrl || "http://localhost:8080/api/v1";
     notificationsToggle.checked = Boolean(config.notificationsEnabled);
     trayToggle.checked = Boolean(config.minimizeToTrayOnClose);
-    applyTheme(config.theme || "system");
+    applyTheme(config.theme || "dark", false);
 
     runtimeFooter.textContent = `v${runtime.appVersion} · Electron ${runtime.electronVersion} · Node ${runtime.nodeVersion} · ${runtime.platform}`;
   } catch (err) {
@@ -59,7 +115,7 @@ document.querySelectorAll(".preset-pill").forEach((btn) => {
 });
 
 themeToggleBtn.addEventListener("click", () => {
-  applyTheme(currentTheme === "dark" ? "light" : "dark");
+  applyTheme(currentTheme === "dark" ? "light" : "dark", true, true);
 });
 
 testConnBtn.addEventListener("click", async () => {
@@ -96,6 +152,14 @@ cancelBtn.addEventListener("click", () => {
     void desktopApi.closeSettings();
   }
 });
+
+if (closeTopBtn) {
+  closeTopBtn.addEventListener("click", () => {
+    if (desktopApi) {
+      void desktopApi.closeSettings();
+    }
+  });
+}
 
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();

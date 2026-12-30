@@ -101,6 +101,10 @@ export const DEMO_FLOCKS: Flock[] = [
   },
 ];
 
+function daysAgoDate(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export const DEMO_FLOCK_REPORT: FlockReport = {
   flock: DEMO_FLOCKS[0]!,
   summary: {
@@ -110,12 +114,86 @@ export const DEMO_FLOCK_REPORT: FlockReport = {
     totalCulledCount: 0,
     survivalRatePercent: "99.4",
   },
-  timeline: [],
+  timeline: [
+    {
+      id: "demo-dr-4",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(0),
+      ageInDays: 12,
+      currentCount: 1988,
+      averageWeight: "0.34",
+      feedAmount: "36.5",
+      waterAmount: "74.0",
+      mortalityCount: 1,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-3",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(1),
+      ageInDays: 11,
+      currentCount: 1989,
+      averageWeight: "0.31",
+      feedAmount: "34.2",
+      waterAmount: "70.5",
+      mortalityCount: 2,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-2",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(2),
+      ageInDays: 10,
+      currentCount: 1991,
+      averageWeight: "0.28",
+      feedAmount: "31.8",
+      waterAmount: "66.0",
+      mortalityCount: 1,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+    {
+      id: "demo-dr-1",
+      flockId: "demo-flock-a",
+      recordDate: daysAgoDate(3),
+      ageInDays: 9,
+      currentCount: 1992,
+      averageWeight: "0.25",
+      feedAmount: "29.4",
+      waterAmount: "61.2",
+      mortalityCount: 2,
+      cullCount: 0,
+      sourceType: "SIMULATED",
+    },
+  ],
   events: [],
   feedRecords: [],
   waterRecords: [],
   careRecords: [],
-  vaccinations: [],
+  vaccinations: [
+    {
+      id: "demo-vac-1",
+      flockId: "demo-flock-a",
+      vaccineName: "Newcastle + IB (lần 1)",
+      vaccineType: "LIVE",
+      administeredAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      dosage: "1 liều / con",
+      route: "EYE_DROP",
+      administeredBy: "Nguyễn Văn A",
+    },
+    {
+      id: "demo-vac-2",
+      flockId: "demo-flock-a",
+      vaccineName: "Gumboro IBD (mũi 1)",
+      vaccineType: "LIVE",
+      administeredAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      dosage: "1 liều / con",
+      route: "DRINKING_WATER",
+      administeredBy: "Trần Thị B",
+    },
+  ],
 };
 
 export function environmentReportPath(houseId: string, hours: number, now = Date.now()): string {

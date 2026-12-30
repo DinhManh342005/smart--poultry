@@ -1,58 +1,60 @@
-/* Synchronized with .agents/skills/smart-poultry-glass-ui/SKILL.md & apps/web/src/index.css */
+/* Synchronized with apps/web/src/index.css (Warm Brooder Amber + Windows 11 Acrylic Glass) */
 :root {
   color-scheme: light;
-  --background: #edf4f2;
+  --ripple-backdrop: #f5f4f0;
+  --background: rgb(245 244 240 / 0.54);
   --foreground: #0f172a;
   --muted-foreground: #475569;
-  --primary: #059669;
-  --primary-hover: #047857;
+  --primary: #b45309;
+  --primary-hover: #9a3412;
   --primary-foreground: #ffffff;
-  --normal: #057a48;
-  --attention: #b45309;
-  --critical: #dc2626;
-  --glass-chrome: rgb(255 255 255 / 0.72);
-  --glass-bg: rgb(255 255 255 / 0.68);
-  --glass-subtile: rgb(255 255 255 / 0.58);
-  --glass-border: rgb(255 255 255 / 0.85);
-  --glass-outer-ring: rgb(15 23 42 / 0.1);
-  --input-bg: rgb(255 255 255 / 0.76);
-  --input-border: rgb(15 23 42 / 0.16);
+  --primary-text: #9a3412;
+  --normal: #066a4c;
+  --attention: #9a4a0a;
+  --critical: #b91c1c;
+  --glass-chrome: rgb(255 255 255 / 0.78);
+  --glass-bg: rgb(255 255 255 / 0.76);
+  --glass-subtile: rgb(15 23 42 / 0.055);
+  --glass-border: rgb(15 23 42 / 0.14);
+  --glass-outer-ring: rgb(15 23 42 / 0.13);
+  --input-bg: rgb(255 255 255 / 0.88);
+  --input-border: rgb(15 23 42 / 0.18);
   --glass-specular:
     inset 0 1px 0 rgb(255 255 255 / 0.96),
     0 12px 30px -12px rgb(15 23 42 / 0.14);
   --ambient-mesh:
-    radial-gradient(50% 44% at 6% 4%, rgb(16 185 129 / 0.22), transparent 62%),
-    radial-gradient(46% 40% at 94% 8%, rgb(59 130 246 / 0.18), transparent 62%),
-    radial-gradient(52% 44% at 62% 96%, rgb(245 158 11 / 0.16), transparent 64%),
-    linear-gradient(155deg, #f2f8f6 0%, #e6f0ed 50%, #ebf1f8 100%);
+    radial-gradient(50% 44% at 8% 4%, rgb(245 158 11 / 0.16), transparent 62%),
+    radial-gradient(46% 40% at 94% 10%, rgb(59 130 246 / 0.12), transparent 62%),
+    linear-gradient(155deg, rgb(248 246 242 / 0.56) 0%, rgb(241 239 233 / 0.58) 100%);
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #080f1a;
-  --foreground: #ecf3f7;
-  --muted-foreground: #94a8b8;
-  --primary: #10b981;
-  --primary-hover: #059669;
-  --primary-foreground: #ffffff;
-  --normal: #35d07f;
-  --attention: #f5b843;
-  --critical: #ff5d5d;
-  --glass-chrome: rgb(13 21 37 / 0.72);
-  --glass-bg: rgb(19 28 49 / 0.64);
-  --glass-subtile: rgb(255 255 255 / 0.055);
+  --ripple-backdrop: #080f1a;
+  --background: rgb(8 14 25 / 0.56);
+  --foreground: #f1f5f9;
+  --muted-foreground: #94a3b8;
+  --primary: #f59e0b;
+  --primary-hover: #fbbf24;
+  --primary-foreground: #140c02;
+  --primary-text: #fbbf24;
+  --normal: #34d399;
+  --attention: #fbbf24;
+  --critical: #f87171;
+  --glass-chrome: rgb(13 21 37 / 0.78);
+  --glass-bg: rgb(19 28 49 / 0.72);
+  --glass-subtile: rgb(255 255 255 / 0.065);
   --glass-border: rgb(255 255 255 / 0.16);
-  --glass-outer-ring: rgb(255 255 255 / 0.1);
-  --input-bg: rgb(10 17 30 / 0.68);
+  --glass-outer-ring: rgb(255 255 255 / 0.12);
+  --input-bg: rgb(10 17 30 / 0.78);
   --input-border: rgb(255 255 255 / 0.18);
   --glass-specular:
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     0 20px 44px -16px rgb(0 0 0 / 0.65);
   --ambient-mesh:
-    radial-gradient(55% 48% at 10% 6%, rgb(16 185 129 / 0.2), transparent 62%),
-    radial-gradient(48% 42% at 92% 10%, rgb(245 158 11 / 0.16), transparent 62%),
-    radial-gradient(52% 44% at 60% 96%, rgb(56 189 248 / 0.14), transparent 64%),
-    linear-gradient(155deg, #070e12 0%, #0b1524 52%, #080f1a 100%);
+    radial-gradient(52% 46% at 10% 6%, rgb(245 158 11 / 0.16), transparent 62%),
+    radial-gradient(48% 42% at 92% 10%, rgb(59 130 246 / 0.14), transparent 62%),
+    linear-gradient(155deg, rgb(7 13 22 / 0.58) 0%, rgb(11 21 36 / 0.62) 100%);
 }
 
 * {
@@ -82,9 +84,46 @@ body.app-ambient-bg {
   gap: 14px;
 }
 
+.drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.win-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-outer-ring);
+  background: var(--glass-subtile);
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.win-close-btn:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
 .glass-chrome {
   background: var(--glass-chrome);
-  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular);
   border-radius: 999px;
@@ -112,9 +151,9 @@ body.app-ambient-bg {
   place-items: center;
   font-weight: 700;
   font-size: 13px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #059669, #d97706);
-  box-shadow: 0 6px 16px -6px rgb(5 150 105 / 0.65);
+  color: var(--primary-foreground);
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  box-shadow: 0 6px 16px -6px rgb(245 158 11 / 0.55);
 }
 
 .topbar h1 {
@@ -132,10 +171,11 @@ body.app-ambient-bg {
 
 .glass-surface {
   background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
   backdrop-filter: blur(26px) saturate(190%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular);
-  border-radius: 24px;
+  border-radius: 22px;
 }
 
 .card {
@@ -160,9 +200,9 @@ body.app-ambient-bg {
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
-  color: var(--primary);
-  background: rgb(16 185 129 / 0.14);
-  border: 1px solid rgb(16 185 129 / 0.28);
+  color: var(--primary-text);
+  background: rgb(245 158 11 / 0.14);
+  border: 1px solid rgb(245 158 11 / 0.3);
 }
 
 .muted {
@@ -203,7 +243,7 @@ body.app-ambient-bg {
 
 .glass-input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgb(16 185 129 / 0.22);
+  box-shadow: 0 0 0 3px rgb(245 158 11 / 0.22);
 }
 
 .preset-row {
@@ -368,4 +408,54 @@ button {
   text-align: center;
   font-size: 11.5px;
   color: var(--muted-foreground);
+}
+
+/* Hiệu ứng loang tròn chuẩn tâm nút (Circular Ink-Spread) đồng bộ trong cửa sổ Cài đặt */
+@property --theme-bloom-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes theme-ink-bloom {
+  0% {
+    --theme-bloom-p: 0;
+  }
+  100% {
+    --theme-bloom-p: 1;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  --_r: calc(var(--theme-bloom-p) * var(--theme-bloom-end, 960px));
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    transparent max(0px, calc(var(--_r) - 0.5px)),
+    #000 var(--_r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    transparent max(0px, calc(var(--_r) - 0.5px)),
+    #000 var(--_r)
+  );
+  animation: theme-ink-bloom 440ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  clip-path: circle(var(--_r) at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%));
+  animation: theme-ink-bloom 440ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+html[data-theme-rippling="1"] *,
+html[data-theme-rippling="1"] *::before,
+html[data-theme-rippling="1"] *::after {
+  transition: none !important;
 }
