@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   AlertTriangle,
@@ -62,6 +62,7 @@ const STAGE_LABELS: Record<"BROODING" | "GROWING" | "FINISHING", string> = {
 export function DashboardPage() {
   const { isStaffOnly } = useAuth();
   const { status, model, error, source, refreshing, loadLive, loadDemo, refresh } = useDashboard();
+  const [selectedHouseId, setSelectedHouseId] = useState<string | null>(null);
 
   useAutoRefresh(refresh, 10_000, source === "live" && status !== "loading" && status !== "error");
 
@@ -74,6 +75,14 @@ export function DashboardPage() {
   if (status === "empty" || !model) {
     return <DashboardEmpty onDemo={loadDemo} isStaffOnly={isStaffOnly} />;
   }
+
+  const withData = model.seriesSets.filter((set) => set.sampleCount > 0);
+  const activeHouseId =
+    model.seriesSets.find((set) => set.houseId === selectedHouseId)?.houseId ??
+    withData[0]?.houseId ??
+    model.seriesSets[0]?.houseId ??
+    model.houses[0]?.id ??
+    null;
 
   return (
     <div className="space-y-6 motion-safe-fade">
@@ -88,9 +97,13 @@ export function DashboardPage() {
       {/* Row 2: Environment Chart (2/3) + AI Risk Gauge (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <TempChartCard model={model} />
+          <TempChartCard
+            model={model}
+            selectedHouseId={activeHouseId}
+            onSelectHouse={setSelectedHouseId}
+          />
         </div>
-        <RiskGaugeCard model={model} />
+        <RiskGaugeCard model={model} selectedHouseId={activeHouseId} />
       </div>
 
       {/* Row 3: Farm Map 2x2 (2/3) + Recent Alerts (1/3) */}
@@ -261,7 +274,7 @@ function StatGrid({ model }: { model: DashboardModel }) {
       href: "#/iot",
       label: "Thiết bị trực tuyến",
       value: model.counts.onlineDevices,
-      sub: "Cảm biến & thiết bị chấp hành",
+      sub: "Cảm biến & điều khiển",
       tone: "normal",
       icon: ShieldCheck,
     },
@@ -329,8 +342,14 @@ function StatGrid({ model }: { model: DashboardModel }) {
   );
 }
 
-function RiskGaugeCard({ model }: { model: DashboardModel }) {
-  const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.35);
+function RiskGaugeCard({
+  model,
+  selectedHouseId,
+}: {
+  model: DashboardModel;
+  selectedHouseId: string | null;
+}) {
+  const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.15);
   const { score, label } = model.risk;
   const strokeColor =
     score >= 70 ? "var(--critical)" : score >= 40 ? "var(--attention)" : "var(--normal)";
@@ -338,9 +357,9 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
   const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "attention" : "normal";
 
   const clamped = Math.min(100, Math.max(0, score));
-  const cx = 80;
-  const cy = 76;
-  const r = 60;
+  const cx = 90;
+  const cy = 86;
+  const r = 68;
   const startX = cx - r;
   const trackPath = `M ${startX} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
   const ratio = clamped / 100;
@@ -359,7 +378,10 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
   });
 
   const primaryHouse =
-    model.houses.find((h) => h.temp !== null) ?? model.houses[0] ?? null;
+    model.houses.find((h) => h.id === selectedHouseId) ??
+    model.houses.find((h) => h.temp !== null) ??
+    model.houses[0] ??
+    null;
 
   return (
     <Card className="flex h-full flex-col">
@@ -367,11 +389,11 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
         <CardTitle className="font-bold">Đánh giá rủi ro AI</CardTitle>
         <p className="text-xs text-muted-foreground">Tổng hợp từ IoT + Camera + Dữ liệu đàn</p>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-between gap-3">
-        <div ref={gaugeRef} className="flex flex-col items-center justify-center py-2">
-          <div className="relative h-[96px] w-[160px]">
+      <CardContent className="flex flex-1 flex-col gap-3">
+        <div ref={gaugeRef} className="flex flex-1 flex-col items-center justify-center py-3">
+          <div className="relative h-[104px] w-[180px]">
             <svg
-              viewBox="0 0 160 96"
+              viewBox="0 0 180 104"
               className="block h-full w-full overflow-visible"
               role="img"
               aria-label={`Chỉ số rủi ro ${clamped} trên 100`}
@@ -380,7 +402,7 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                 d={trackPath}
                 fill="none"
                 stroke="var(--border)"
-                strokeWidth={11}
+                strokeWidth={12}
                 strokeLinecap="round"
               />
               {clamped > 0 ? (
@@ -390,17 +412,17 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                     d={activePath}
                     fill="none"
                     stroke={strokeColor}
-                    strokeWidth={11}
+                    strokeWidth={12}
                     strokeLinecap="round"
                   />
                   <g ref={dotRef} transform={`translate(${endX.toFixed(2)} ${endY.toFixed(2)})`}>
-                    <circle cx={0} cy={0} r={6} fill={strokeColor} opacity={0.25} />
-                    <circle cx={0} cy={0} r={3.5} fill={strokeColor} />
+                    <circle cx={0} cy={0} r={6.5} fill={strokeColor} opacity={0.25} />
+                    <circle cx={0} cy={0} r={3.8} fill={strokeColor} />
                   </g>
                 </>
               ) : null}
             </svg>
-            <div className="pointer-events-none absolute inset-x-0 bottom-1 flex flex-col items-center leading-none">
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center leading-none">
               <span className={cn("font-mono text-4xl font-bold tabular", toneClass)}>
                 <CountUpValue value={clamped} />
               </span>
@@ -409,7 +431,7 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
           </div>
 
           <div className="mt-3">
-            <Badge variant={badgeVariant} className="px-3 py-1 text-xs font-bold">
+            <Badge variant={badgeVariant} className="px-3.5 py-1 text-xs font-bold">
               {label}
             </Badge>
           </div>
@@ -430,17 +452,35 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                       : "text-normal",
               )}
             >
-              {primaryHouse?.temp !== null && primaryHouse?.temp !== undefined
-                ? `${formatVn(primaryHouse.temp)}°C`
-                : "—"}
+              <SmoothNumber
+                value={primaryHouse?.temp ?? null}
+                decimals={1}
+                suffix="°C"
+                reactiveDuration={560}
+              />
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Độ ẩm:</span>
-            <span className="font-mono font-semibold text-foreground tabular">
-              {primaryHouse?.humidity !== null && primaryHouse?.humidity !== undefined
-                ? `${Math.round(primaryHouse.humidity)}%`
-                : "—"}
+            <span
+              className={cn(
+                "font-mono font-semibold tabular",
+                primaryHouse?.humidity !== null &&
+                  primaryHouse?.humidity !== undefined &&
+                  primaryHouse.humidity >= 75
+                  ? "text-attention"
+                  : "text-foreground",
+              )}
+            >
+              <SmoothNumber
+                value={
+                  primaryHouse?.humidity !== null && primaryHouse?.humidity !== undefined
+                    ? Math.round(primaryHouse.humidity)
+                    : null
+                }
+                suffix="%"
+                reactiveDuration={560}
+              />
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -455,9 +495,15 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                   : "text-normal",
               )}
             >
-              {primaryHouse?.nh3 !== null && primaryHouse?.nh3 !== undefined
-                ? `${Math.round(primaryHouse.nh3)} ppm`
-                : "—"}
+              <SmoothNumber
+                value={
+                  primaryHouse?.nh3 !== null && primaryHouse?.nh3 !== undefined
+                    ? Math.round(primaryHouse.nh3)
+                    : null
+                }
+                suffix=" ppm"
+                reactiveDuration={560}
+              />
             </span>
           </div>
         </div>
@@ -895,15 +941,38 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
   );
 }
 
-function TempChartCard({ model }: { model: DashboardModel }) {
+type EnvMetricFocus = "all" | "temp" | "humidity" | "nh3";
+
+const ENV_THRESHOLDS = {
+  temp: 27,
+  humidity: 75,
+  nh3: 20,
+} as const;
+
+const ENV_METRIC_TABS: Array<{ value: EnvMetricFocus; label: string }> = [
+  { value: "all", label: "Tổng hợp" },
+  { value: "temp", label: "Nhiệt độ" },
+  { value: "humidity", label: "Độ ẩm" },
+  { value: "nh3", label: "Khí NH₃" },
+];
+
+function TempChartCard({
+  model,
+  selectedHouseId,
+  onSelectHouse,
+}: {
+  model: DashboardModel;
+  selectedHouseId: string | null;
+  onSelectHouse: (houseId: string) => void;
+}) {
   const withData = model.seriesSets.filter((set) => set.sampleCount > 0);
-  const [selectedId, setSelectedId] = useState<string | null>(withData[0]?.houseId ?? null);
   const [hours, setHours] = useState(0);
-  const [chartRef, chartInView] = useInViewOnce<HTMLDivElement>(0.4);
+  const [metricFocus, setMetricFocus] = useState<EnvMetricFocus>("all");
+  const [chartRef, chartInView] = useInViewOnce<HTMLDivElement>(0.15);
   const { reduced } = useMotionPreference();
 
   const selected =
-    model.seriesSets.find((set) => set.houseId === selectedId) ??
+    model.seriesSets.find((set) => set.houseId === selectedHouseId) ??
     withData[0] ??
     model.seriesSets[0] ??
     null;
@@ -912,15 +981,39 @@ function TempChartCard({ model }: { model: DashboardModel }) {
   const allHours = Math.max(3, Math.round(spanHours));
   const rangeHours = hours === 0 ? allHours : Math.min(hours, allHours);
 
+  const hasHumidity = Boolean(
+    selected?.points.some((point) => point.humidity !== null && Number.isFinite(point.humidity)),
+  );
+  const hasNh3 = Boolean(
+    selected?.points.some(
+      (point) => point.nh3 !== null && point.nh3 !== undefined && Number.isFinite(point.nh3),
+    ),
+  );
+
+  const thresholdLabel =
+    metricFocus === "humidity"
+      ? `Ngưỡng chú ý ${ENV_THRESHOLDS.humidity}%`
+      : metricFocus === "nh3"
+        ? `Ngưỡng chú ý ${ENV_THRESHOLDS.nh3} ppm`
+        : `Ngưỡng chú ý ${ENV_THRESHOLDS.temp}°C`;
+
+  const toggleLegendMetric = (target: Exclude<EnvMetricFocus, "all">) => {
+    setMetricFocus((current) => (current === target ? "all" : target));
+  };
+
   return (
     <Card className="h-full">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-3">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <div>
           <CardTitle className="font-bold">
             Giám sát môi trường — {selected?.houseCode ?? "Chuồng"}
           </CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {selected ? <SeriesCaption set={selected} /> : "Chưa có nguồn dữ liệu lịch sử"}
+            {selected ? (
+              <SeriesCaption set={selected} focus={metricFocus} />
+            ) : (
+              "Chưa có nguồn dữ liệu lịch sử"
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -930,7 +1023,7 @@ function TempChartCard({ model }: { model: DashboardModel }) {
               ariaLabel="Chọn chuồng để xem biểu đồ"
               size="sm"
               value={selected?.houseId ?? ""}
-              onChange={setSelectedId}
+              onChange={onSelectHouse}
               items={model.seriesSets.map((set) => ({
                 value: set.houseId,
                 label: set.houseCode,
@@ -953,12 +1046,39 @@ function TempChartCard({ model }: { model: DashboardModel }) {
         </div>
       </CardHeader>
       <CardContent>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <SlidingTabs
+            role="group"
+            ariaLabel="Chọn chỉ số môi trường hiển thị"
+            size="sm"
+            framed
+            value={metricFocus}
+            onChange={setMetricFocus}
+            items={ENV_METRIC_TABS.map((item) => ({
+              ...item,
+              disabled:
+                (item.value === "humidity" && !hasHumidity) || (item.value === "nh3" && !hasNh3),
+            }))}
+          />
+          <span className="text-[11px] text-muted-foreground">
+            {metricFocus === "all"
+              ? "Trục phải: °C · bấm từng chỉ số để xem riêng"
+              : `Đang tập trung chỉ số ${
+                  metricFocus === "temp"
+                    ? "Nhiệt độ (°C)"
+                    : metricFocus === "humidity"
+                      ? "Độ ẩm (%)"
+                      : "Khí NH₃ (ppm)"
+                }`}
+          </span>
+        </div>
+
         {selected && selected.points.length >= 2 ? (
           <div ref={chartRef}>
             <TempChart
-              key={selected.houseId}
               series={selected.points}
               hours={rangeHours}
+              metricFocus={metricFocus}
               onHoursChange={setHours}
               animate={chartInView && !reduced}
             />
@@ -972,18 +1092,51 @@ function TempChartCard({ model }: { model: DashboardModel }) {
             </p>
           </div>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => toggleLegendMetric("temp")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-secondary/70 hover:text-foreground",
+              metricFocus === "temp" && "bg-secondary text-foreground font-semibold",
+              metricFocus !== "all" && metricFocus !== "temp" && "opacity-45",
+            )}
+          >
             <span className="h-0.5 w-4 rounded bg-critical" aria-hidden />
             Nhiệt độ (°C)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded bg-cold" aria-hidden />
-            Độ ẩm (%)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
+          </button>
+          {hasHumidity ? (
+            <button
+              type="button"
+              onClick={() => toggleLegendMetric("humidity")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-secondary/70 hover:text-foreground",
+                metricFocus === "humidity" && "bg-secondary text-foreground font-semibold",
+                metricFocus !== "all" && metricFocus !== "humidity" && "opacity-45",
+              )}
+            >
+              <span className="h-0.5 w-4 rounded bg-cold" aria-hidden />
+              Độ ẩm (%)
+            </button>
+          ) : null}
+          {hasNh3 ? (
+            <button
+              type="button"
+              onClick={() => toggleLegendMetric("nh3")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-secondary/70 hover:text-foreground",
+                metricFocus === "nh3" && "bg-secondary text-foreground font-semibold",
+                metricFocus !== "all" && metricFocus !== "nh3" && "opacity-45",
+              )}
+            >
+              <span className="h-0.5 w-4 rounded bg-normal" aria-hidden />
+              Khí NH₃ (ppm)
+            </button>
+          ) : null}
+          <span className="inline-flex items-center gap-1.5 px-1">
             <span className="h-0 w-4 border-t border-dashed border-attention" aria-hidden />
-            Ngưỡng chú ý 27°C
+            {thresholdLabel}
           </span>
           <span className="ml-auto hidden sm:inline">Rê chuột xem chi tiết điểm đo</span>
         </div>
@@ -992,7 +1145,31 @@ function TempChartCard({ model }: { model: DashboardModel }) {
   );
 }
 
-function SeriesCaption({ set }: { set: SeriesSet }) {
+function SeriesCaption({ set, focus }: { set: SeriesSet; focus: EnvMetricFocus }) {
+  if (focus === "humidity") {
+    const values = set.points
+      .map((point) => point.humidity)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    if (values.length === 0) return <>Chưa có dữ liệu độ ẩm ({set.sampleCount} điểm)</>;
+    return (
+      <>
+        Đỉnh {Math.round(Math.max(...values))}% / Đáy {Math.round(Math.min(...values))}% ·{" "}
+        {set.sampleCount} điểm đo
+      </>
+    );
+  }
+  if (focus === "nh3") {
+    const values = set.points
+      .map((point) => point.nh3)
+      .filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+    if (values.length === 0) return <>Chưa có dữ liệu khí NH₃ ({set.sampleCount} điểm)</>;
+    return (
+      <>
+        Đỉnh {Math.round(Math.max(...values))} ppm / Đáy {Math.round(Math.min(...values))} ppm ·{" "}
+        {set.sampleCount} điểm đo
+      </>
+    );
+  }
   const temps = set.points.map((point) => point.temp).filter((v) => Number.isFinite(v));
   if (temps.length === 0) {
     return <>Chưa có dữ liệu nhiệt độ ({set.sampleCount} điểm)</>;
@@ -1009,20 +1186,30 @@ function SeriesCaption({ set }: { set: SeriesSet }) {
 function TempChart({
   series,
   hours,
+  metricFocus,
   onHoursChange,
   animate,
 }: {
   series: ChartPoint[];
   hours: number;
+  metricFocus: EnvMetricFocus;
   onHoursChange: (hours: number) => void;
   animate: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(580);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const areaGradId = useId();
+  const tempGradId = useId();
+  const humGradId = useId();
+  const nh3GradId = useId();
   const { points, stepHours, spanHours } = takeWindow(series, hours);
-  const threshold = 27;
+
+  useLayoutEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+    const measured = Math.round(node.clientWidth);
+    if (measured > 0) setWidth(measured);
+  }, []);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -1054,46 +1241,149 @@ function TempChart({
 
   const height = width < 520 ? 220 : 250;
   const padLeft = 24;
-  const padRight = 46;
+  const padRight = metricFocus === "nh3" ? 56 : 46;
   const padTop = 20;
   const padBottom = 28;
   const baseline = height - padBottom;
   const plotWidth = Math.max(60, width - padLeft - padRight);
-
-  const temps = points.map((point) => point.temp);
-  const rawMin = Math.min(...temps, threshold);
-  const rawMax = Math.max(...temps, threshold);
-  const minTemp = Math.floor(rawMin - 1);
-  const maxTemp = Math.ceil(rawMax + 1);
-  const span = Math.max(1, maxTemp - minTemp);
+  const plotHeight = baseline - padTop;
 
   const x = (index: number) => padLeft + (index / Math.max(1, points.length - 1)) * plotWidth;
-  const y = (temp: number) => padTop + ((maxTemp - temp) / span) * (baseline - padTop);
 
-  const coords = points.map((point, index) => ({ x: x(index), y: y(point.temp) }));
-  const linePath = buildSmoothPath(coords);
-  const lastCoord = coords[coords.length - 1]!;
-  const areaPath = `${linePath} L ${lastCoord.x} ${baseline} L ${coords[0]!.x} ${baseline} Z`;
+  // Thang trục Y theo chế độ chỉ số đang chọn
+  const temps = points.map((point) => point.temp);
+  const tempRawMin = Math.min(...temps, ENV_THRESHOLDS.temp);
+  const tempRawMax = Math.max(...temps, ENV_THRESHOLDS.temp);
+  const tempMin = Math.floor(tempRawMin - 1);
+  const tempMax = Math.ceil(tempRawMax + 1);
+  const tempSpan = Math.max(1, tempMax - tempMin);
+  const yTemp = (val: number) => padTop + ((tempMax - val) / tempSpan) * plotHeight;
 
-  const humidityCoords = points
-    .map((point, index) => {
-      if (point.humidity === null || !Number.isFinite(point.humidity)) return null;
-      const ratio = Math.min(1, Math.max(0, (point.humidity - 30) / 70));
-      const py = baseline - ratio * (baseline - padTop) * 0.85;
-      return { x: x(index), y: py };
-    })
-    .filter((item): item is { x: number; y: number } => item !== null);
-  const humidityPath = humidityCoords.length >= 2 ? buildSmoothPath(humidityCoords) : null;
+  const humValues = points
+    .map((point) => point.humidity)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const humMin =
+    metricFocus === "humidity" && humValues.length > 0
+      ? Math.max(0, Math.floor(Math.min(...humValues, ENV_THRESHOLDS.humidity) - 5))
+      : 35;
+  const humMax =
+    metricFocus === "humidity" && humValues.length > 0
+      ? Math.min(100, Math.ceil(Math.max(...humValues, ENV_THRESHOLDS.humidity) + 5))
+      : 95;
+  const humSpan = Math.max(10, humMax - humMin);
+  const yHum = (val: number) =>
+    padTop + ((humMax - Math.min(humMax, Math.max(humMin, val))) / humSpan) * plotHeight;
 
-  const { pathRef, dotRef, areaRef } = usePathDraw({
-    pathD: linePath,
-    endPoint: lastCoord,
-    animate,
+  const nh3Values = points
+    .map((point) => point.nh3)
+    .filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+  const nh3Min = 0;
+  const nh3Max =
+    metricFocus === "nh3" && nh3Values.length > 0
+      ? Math.max(25, Math.ceil(Math.max(...nh3Values, ENV_THRESHOLDS.nh3) + 4))
+      : Math.max(28, nh3Values.length > 0 ? Math.ceil(Math.max(...nh3Values) + 6) : 28);
+  const nh3Span = Math.max(10, nh3Max - nh3Min);
+  const yNh3 = (val: number) =>
+    padTop + ((nh3Max - Math.min(nh3Max, Math.max(nh3Min, val))) / nh3Span) * plotHeight;
+
+  const tempCoords = points.map((point, index) => ({ x: x(index), y: yTemp(point.temp) }));
+  const humCoordsByIdx = points.map((point, index) =>
+    point.humidity !== null && Number.isFinite(point.humidity)
+      ? { x: x(index), y: yHum(point.humidity) }
+      : null,
+  );
+  const nh3CoordsByIdx = points.map((point, index) =>
+    point.nh3 !== null && point.nh3 !== undefined && Number.isFinite(point.nh3)
+      ? { x: x(index), y: yNh3(point.nh3) }
+      : null,
+  );
+
+  const humCoords = humCoordsByIdx.filter((c): c is { x: number; y: number } => c !== null);
+  const nh3Coords = nh3CoordsByIdx.filter((c): c is { x: number; y: number } => c !== null);
+
+  const showTemp = metricFocus === "all" || metricFocus === "temp";
+  const showHum = (metricFocus === "all" || metricFocus === "humidity") && humCoords.length >= 2;
+  const showNh3 = (metricFocus === "all" || metricFocus === "nh3") && nh3Coords.length >= 2;
+
+  const tempPath = showTemp ? buildSmoothPath(tempCoords) : "";
+  const humPath = showHum ? buildSmoothPath(humCoords) : "";
+  const nh3Path = showNh3 ? buildSmoothPath(nh3Coords) : "";
+
+  const tempLast = tempCoords[tempCoords.length - 1] ?? { x: padLeft, y: baseline };
+  const humLast = humCoords[humCoords.length - 1] ?? { x: padLeft, y: baseline };
+  const nh3Last = nh3Coords[nh3Coords.length - 1] ?? { x: padLeft, y: baseline };
+
+  const tempAreaPath =
+    showTemp && tempCoords.length >= 2
+      ? `${tempPath} L ${tempLast.x} ${baseline} L ${tempCoords[0]!.x} ${baseline} Z`
+      : "";
+  const humAreaPath =
+    metricFocus === "humidity" && humCoords.length >= 2
+      ? `${humPath} L ${humLast.x} ${baseline} L ${humCoords[0]!.x} ${baseline} Z`
+      : "";
+  const nh3AreaPath =
+    metricFocus === "nh3" && nh3Coords.length >= 2
+      ? `${nh3Path} L ${nh3Last.x} ${baseline} L ${nh3Coords[0]!.x} ${baseline} Z`
+      : "";
+
+  const {
+    pathRef: tempPathRef,
+    dotRef: tempDotRef,
+    areaRef: tempAreaRef,
+  } = usePathDraw({
+    pathD: tempPath,
+    endPoint: tempLast,
+    animate: animate && showTemp,
     duration: 850,
-    delay: 80,
+    delay: 60,
+  });
+  const {
+    pathRef: humPathRef,
+    dotRef: humDotRef,
+    areaRef: humAreaRef,
+  } = usePathDraw({
+    pathD: humPath,
+    endPoint: humLast,
+    animate: animate && showHum,
+    duration: 850,
+    delay: metricFocus === "all" ? 150 : 60,
+  });
+  const {
+    pathRef: nh3PathRef,
+    dotRef: nh3DotRef,
+    areaRef: nh3AreaRef,
+  } = usePathDraw({
+    pathD: nh3Path,
+    endPoint: nh3Last,
+    animate: animate && showNh3,
+    duration: 850,
+    delay: metricFocus === "all" ? 230 : 60,
   });
 
-  const gridValues = [minTemp, threshold, maxTemp].filter(
+  // Lưới ngang & mốc trục Y ứng với chỉ số chính đang xem
+  const axisConfig =
+    metricFocus === "humidity"
+      ? {
+          values: [humMin, ENV_THRESHOLDS.humidity, humMax],
+          threshold: ENV_THRESHOLDS.humidity,
+          yOf: yHum,
+          fmt: (v: number) => `${v}%`,
+        }
+      : metricFocus === "nh3"
+        ? {
+            values: [nh3Min, ENV_THRESHOLDS.nh3, nh3Max],
+            threshold: ENV_THRESHOLDS.nh3,
+            yOf: yNh3,
+            fmt: (v: number) => `${v} ppm`,
+          }
+        : {
+            values: [tempMin, ENV_THRESHOLDS.temp, tempMax],
+            threshold: ENV_THRESHOLDS.temp,
+            yOf: yTemp,
+            fmt: (v: number) => `${v}°`,
+          };
+
+  const gridValues = axisConfig.values.filter(
     (value, index, list) => list.indexOf(value) === index,
   );
   const lastX = x(points.length - 1);
@@ -1102,6 +1392,7 @@ function TempChart({
     endPadding: 62,
     endX: lastX,
   });
+  const verticalGridXs = [...labelIndices.map((idx) => x(idx)), lastX];
 
   const handleMouseMove = (event: ReactMouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -1113,7 +1404,19 @@ function TempChart({
   const activeIdx =
     hoverIdx !== null && hoverIdx >= 0 && hoverIdx < points.length ? hoverIdx : null;
   const activePoint = activeIdx !== null ? points[activeIdx]! : null;
-  const activeCoord = activeIdx !== null ? coords[activeIdx]! : null;
+  const activeTempCoord = activeIdx !== null && showTemp ? tempCoords[activeIdx]! : null;
+  const activeHumCoord = activeIdx !== null && showHum ? humCoordsByIdx[activeIdx]! : null;
+  const activeNh3Coord = activeIdx !== null && showNh3 ? nh3CoordsByIdx[activeIdx]! : null;
+
+  const primaryHoverCoord =
+    metricFocus === "humidity"
+      ? activeHumCoord
+      : metricFocus === "nh3"
+        ? activeNh3Coord
+        : (activeTempCoord ?? activeHumCoord ?? activeNh3Coord);
+  const guideStroke =
+    metricFocus === "humidity" ? "#3b82f6" : metricFocus === "nh3" ? "#10b981" : "#ef4444";
+  const tooltipBelow = primaryHoverCoord !== null && primaryHoverCoord.y < 52;
 
   return (
     <div ref={wrapRef} className="relative">
@@ -1125,81 +1428,197 @@ function TempChart({
         onMouseLeave={() => setHoverIdx(null)}
         className="block max-w-full cursor-crosshair select-none"
         role="img"
-        aria-label={`Biểu đồ nhiệt độ ${hours} giờ, từ ${formatVn(rawMin)} đến ${formatVn(rawMax)} độ C`}
+        aria-label={`Biểu đồ giám sát môi trường ${hours} giờ`}
       >
         <defs>
-          <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={tempGradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#ef4444" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
           </linearGradient>
+          <linearGradient id={humGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={nh3GradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+          </linearGradient>
         </defs>
 
-        {gridValues.map((temp) => (
-          <g key={temp}>
+        {/* Đường lưới dọc (vertical gridlines) tại các mốc thời gian */}
+        {verticalGridXs.map((gx, i) => (
+          <line
+            key={`vgrid-${i}`}
+            x1={gx}
+            x2={gx}
+            y1={padTop}
+            y2={baseline}
+            stroke="var(--border)"
+            strokeOpacity={0.65}
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+        ))}
+
+        {/* Đường lưới ngang & ngưỡng chú ý */}
+        {gridValues.map((val) => (
+          <g key={val}>
             <line
               x1={padLeft}
               x2={width - padRight}
-              y1={y(temp)}
-              y2={y(temp)}
-              stroke={temp === threshold ? "var(--attention)" : "var(--border)"}
+              y1={axisConfig.yOf(val)}
+              y2={axisConfig.yOf(val)}
+              stroke={val === axisConfig.threshold ? "var(--attention)" : "var(--border)"}
               strokeWidth={1}
-              strokeDasharray={temp === threshold ? "4 4" : "3 3"}
+              strokeDasharray={val === axisConfig.threshold ? "4 4" : "3 3"}
             />
             <text
               x={width - padRight + 8}
-              y={y(temp) + 4}
-              fill={temp === threshold ? "var(--attention)" : "var(--muted-foreground)"}
+              y={axisConfig.yOf(val) + 4}
+              fill={val === axisConfig.threshold ? "var(--attention)" : "var(--muted-foreground)"}
               fontSize={11}
             >
-              {temp}°
+              {axisConfig.fmt(val)}
             </text>
           </g>
         ))}
 
-        {humidityPath ? (
-          <path
-            d={humidityPath}
-            fill="none"
-            stroke="#3b82f6"
-            strokeWidth={2}
-            strokeLinecap="round"
-            opacity={0.75}
-          />
+        {/* Đường Khí NH₃ (xanh ngọc) */}
+        {showNh3 ? (
+          <>
+            {nh3AreaPath ? (
+              <path ref={nh3AreaRef} d={nh3AreaPath} fill={`url(#${nh3GradId})`} />
+            ) : null}
+            <path
+              ref={nh3PathRef}
+              d={nh3Path}
+              fill="none"
+              stroke="#10b981"
+              strokeWidth={metricFocus === "nh3" ? 2.5 : 1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={metricFocus === "nh3" ? 1 : 0.84}
+            />
+          </>
         ) : null}
 
-        <path ref={areaRef} d={areaPath} fill={`url(#${areaGradId})`} />
-        <path
-          ref={pathRef}
-          d={linePath}
-          fill="none"
-          stroke="#ef4444"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        {/* Đường Độ ẩm (xanh dương) */}
+        {showHum ? (
+          <>
+            {humAreaPath ? (
+              <path ref={humAreaRef} d={humAreaPath} fill={`url(#${humGradId})`} />
+            ) : null}
+            <path
+              ref={humPathRef}
+              d={humPath}
+              fill="none"
+              stroke="#3b82f6"
+              strokeWidth={metricFocus === "humidity" ? 2.5 : 1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={metricFocus === "humidity" ? 1 : 0.84}
+            />
+          </>
+        ) : null}
 
-        {activeCoord ? (
+        {/* Đường Nhiệt độ (đỏ) */}
+        {showTemp ? (
+          <>
+            {tempAreaPath ? (
+              <path ref={tempAreaRef} d={tempAreaPath} fill={`url(#${tempGradId})`} />
+            ) : null}
+            <path
+              ref={tempPathRef}
+              d={tempPath}
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        ) : null}
+
+        {/* Chấm đầu nét vẽ & chấm tĩnh ở mốc cuối — luôn giữ mounted (ẩn bằng opacity khi hover) để đổi chuồng không bao giờ mất chấm */}
+        <g
+          style={{
+            opacity: activeIdx !== null ? 0 : 1,
+            transition: "opacity 120ms ease",
+          }}
+        >
+          {showNh3 ? (
+            <g
+              ref={nh3DotRef}
+              transform={`translate(${nh3Last.x.toFixed(2)} ${nh3Last.y.toFixed(2)})`}
+            >
+              <circle cx={0} cy={0} r={5.5} fill="#10b981" opacity={0.22} />
+              <circle cx={0} cy={0} r={3.2} fill="#10b981" />
+            </g>
+          ) : null}
+          {showHum ? (
+            <g
+              ref={humDotRef}
+              transform={`translate(${humLast.x.toFixed(2)} ${humLast.y.toFixed(2)})`}
+            >
+              <circle cx={0} cy={0} r={5.5} fill="#3b82f6" opacity={0.22} />
+              <circle cx={0} cy={0} r={3.2} fill="#3b82f6" />
+            </g>
+          ) : null}
+          {showTemp ? (
+            <g
+              ref={tempDotRef}
+              transform={`translate(${tempLast.x.toFixed(2)} ${tempLast.y.toFixed(2)})`}
+            >
+              <circle cx={0} cy={0} r={6} fill="#ef4444" opacity={0.24} />
+              <circle cx={0} cy={0} r={3.5} fill="#ef4444" />
+            </g>
+          ) : null}
+        </g>
+
+        {/* Đường gióng đứng + chấm màu đồng bộ trên tất cả các đường khi rê chuột */}
+        {primaryHoverCoord ? (
           <g>
             <line
-              x1={activeCoord.x}
-              x2={activeCoord.x}
+              x1={primaryHoverCoord.x}
+              x2={primaryHoverCoord.x}
               y1={padTop}
               y2={baseline}
-              stroke="#ef4444"
-              strokeOpacity={0.4}
+              stroke={guideStroke}
+              strokeOpacity={0.45}
               strokeDasharray="3 3"
             />
-            <circle cx={activeCoord.x} cy={activeCoord.y} r={5} fill="#ef4444" stroke="var(--card)" strokeWidth={2} />
+            {activeNh3Coord ? (
+              <circle
+                cx={activeNh3Coord.x}
+                cy={activeNh3Coord.y}
+                r={metricFocus === "nh3" ? 5 : 4}
+                fill="#10b981"
+                stroke="var(--card)"
+                strokeWidth={2}
+              />
+            ) : null}
+            {activeHumCoord ? (
+              <circle
+                cx={activeHumCoord.x}
+                cy={activeHumCoord.y}
+                r={metricFocus === "humidity" ? 5 : 4}
+                fill="#3b82f6"
+                stroke="var(--card)"
+                strokeWidth={2}
+              />
+            ) : null}
+            {activeTempCoord ? (
+              <circle
+                cx={activeTempCoord.x}
+                cy={activeTempCoord.y}
+                r={5}
+                fill="#ef4444"
+                stroke="var(--card)"
+                strokeWidth={2}
+              />
+            ) : null}
           </g>
-        ) : (
-          <g
-            ref={dotRef}
-            transform={`translate(${lastCoord.x.toFixed(2)} ${lastCoord.y.toFixed(2)})`}
-          >
-            <circle cx={0} cy={0} r={6} fill="#ef4444" opacity={0.22} />
-            <circle cx={0} cy={0} r={3.5} fill="#ef4444" />
-          </g>
-        )}
+        ) : null}
 
         {labelIndices.map((index) => (
           <text
@@ -1224,17 +1643,25 @@ function TempChart({
         </text>
       </svg>
 
-      {activePoint && activeCoord ? (
+      {activePoint && primaryHoverCoord ? (
         <div
           style={{
-            left: `${Math.min(Math.max(activeCoord.x, 76), width - 86)}px`,
-            top: `${Math.max(4, activeCoord.y - 34)}px`,
+            left: `${Math.min(Math.max(primaryHoverCoord.x, 96), width - 108)}px`,
+            top: tooltipBelow
+              ? `${Math.min(baseline - 28, primaryHoverCoord.y + 14)}px`
+              : `${Math.max(4, primaryHoverCoord.y - 38)}px`,
           }}
           className="glass-popover pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold text-foreground tabular"
         >
-          {activePoint.time} · <span className="text-critical">{formatVn(activePoint.temp)}°C</span>
-          {activePoint.humidity !== null ? (
+          <span>{activePoint.time}</span>
+          {showTemp ? (
+            <span className="text-critical"> · {formatVn(activePoint.temp)}°C</span>
+          ) : null}
+          {showHum && activePoint.humidity !== null ? (
             <span className="text-cold"> · {Math.round(activePoint.humidity)}%</span>
+          ) : null}
+          {showNh3 && activePoint.nh3 !== null && activePoint.nh3 !== undefined ? (
+            <span className="text-normal"> · {Math.round(activePoint.nh3)} ppm</span>
           ) : null}
         </div>
       ) : null}

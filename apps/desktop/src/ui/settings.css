@@ -1,6 +1,7 @@
 /* Synchronized with apps/web/src/index.css (Warm Brooder Amber + Windows 11 Acrylic Glass) */
 :root {
   color-scheme: light;
+  --ripple-backdrop: #f5f4f0;
   --background: rgb(245 244 240 / 0.54);
   --foreground: #0f172a;
   --muted-foreground: #475569;
@@ -29,6 +30,7 @@
 
 html.dark {
   color-scheme: dark;
+  --ripple-backdrop: #080f1a;
   --background: rgb(8 14 25 / 0.56);
   --foreground: #f1f5f9;
   --muted-foreground: #94a3b8;
@@ -421,6 +423,7 @@ button {
 
 ::view-transition-new(root) {
   z-index: 9999;
+  background-color: var(--ripple-backdrop);
 }
 
 html[data-theme-rippling="1"] *,
