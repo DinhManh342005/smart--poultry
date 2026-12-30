@@ -1,18 +1,24 @@
 package vn.edu.smartpoultry.android.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -31,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,6 +60,7 @@ import vn.edu.smartpoultry.android.data.model.HouseDto
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
 import vn.edu.smartpoultry.android.ui.components.GlassCard
+import vn.edu.smartpoultry.android.ui.components.GlassNoticeBanner
 import vn.edu.smartpoultry.android.ui.components.GlassSpotlightCard
 import vn.edu.smartpoultry.android.ui.components.GlassSubtile
 import vn.edu.smartpoultry.android.ui.components.HousePillSelector
@@ -172,6 +180,16 @@ fun ControlScreen(
                 feedback = null
                 onSelectHouse(it)
             })
+        }
+
+        item {
+            GlassNoticeBanner(
+                title = "Rào chắn an toàn đang bật · Safe-State",
+                body = "Tự chặn lệnh nếu cảm biến lỗi hoặc trễ tín hiệu; thiết bị tự đưa về trạng thái an toàn khi mất kết nối. AI không bao giờ điều khiển trực tiếp.",
+                icon = Icons.Rounded.VerifiedUser,
+                accentColor = glass.normal,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (!canControl) {
@@ -387,7 +405,7 @@ fun ControlScreen(
                             Button(
                                 enabled = !busyAction,
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                                 onClick = {
                                     scope.launch {
                                         busyAction = true
@@ -521,7 +539,8 @@ private fun ActuatorControlCard(
                 tone = when (device.status.uppercase()) {
                     "ONLINE" -> BadgeTone.NORMAL
                     "ERROR" -> BadgeTone.CRITICAL
-                    else -> BadgeTone.ATTENTION
+                    "STALE" -> BadgeTone.WARNING
+                    else -> BadgeTone.NEUTRAL
                 },
             )
         }
@@ -547,36 +566,67 @@ private fun ActuatorControlCard(
         }
 
         if (canControl) {
+            // 2-state segmented ON/OFF pill matching Web/Desktop ControlPage
+            val pillShape = RoundedCornerShape(999.dp)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(pillShape)
+                    .background(glass.glassSubtile)
+                    .border(1.dp, glass.borderBottom, pillShape)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Button(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
-                    onClick = {
-                        onSendCommand(
-                            "TURN_ON",
-                            buildJsonObject { put("power", "ON") },
-                            "Bật thiết bị",
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(pillShape)
+                        .background(if (isOn) glass.primaryAccent else Color.Transparent)
+                        .clickable(enabled = !busy) {
+                            onSendCommand(
+                                "TURN_ON",
+                                buildJsonObject { put("power", "ON") },
+                                "Bật thiết bị",
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (isOn) "Đang bật" else "Bật thiết bị",
+                        color = if (isOn) glass.primaryOnAccent else glass.textMuted,
+                        fontSize = 13.sp,
+                        fontWeight = if (isOn) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(pillShape)
+                        .background(
+                            if (!isOn && power != null) {
+                                if (glass.isDark) Color(0x3894A3B8) else Color(0x240F172A)
+                            } else {
+                                Color.Transparent
+                            },
                         )
-                    },
-                ) { Text("Bật") }
-
-                OutlinedButton(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(999.dp),
-                    onClick = {
-                        onSendCommand(
-                            "TURN_OFF",
-                            buildJsonObject { put("power", "OFF") },
-                            "Tắt thiết bị",
-                        )
-                    },
-                ) { Text("Tắt") }
+                        .clickable(enabled = !busy) {
+                            onSendCommand(
+                                "TURN_OFF",
+                                buildJsonObject { put("power", "OFF") },
+                                "Tắt thiết bị",
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (!isOn && power != null) "Đang tắt" else "Tắt",
+                        color = if (!isOn && power != null) glass.textPrimary else glass.textMuted,
+                        fontSize = 13.sp,
+                        fontWeight = if (!isOn && power != null) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
             }
 
             if (device.isFan()) {
@@ -624,7 +674,7 @@ private fun ActuatorControlCard(
                             enabled = !busy,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                             onClick = {
                                 val pct = fanSpeed.roundToInt().coerceIn(0, 100)
                                 onSendCommand(

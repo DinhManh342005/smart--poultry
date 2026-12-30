@@ -41,6 +41,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
@@ -55,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +67,6 @@ import vn.edu.smartpoultry.android.data.local.SessionStore
 import vn.edu.smartpoultry.android.data.model.HouseDto
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.AmbientGlassBackdrop
-import vn.edu.smartpoultry.android.ui.components.KpiGradientStyle
 import vn.edu.smartpoultry.android.ui.screens.AiInsightsScreen
 import vn.edu.smartpoultry.android.ui.screens.CameraVisionScreen
 import vn.edu.smartpoultry.android.ui.screens.CareKnowledgeScreen
@@ -212,23 +211,22 @@ private fun AuthenticatedShell(
                         Text(
                             text = sectionTitle.uppercase(),
                             color = glass.textMuted,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp,
+                            letterSpacing = 0.8.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                         routes.forEach { route ->
                             val active = currentRoute == route
+                            val itemShape = RoundedCornerShape(12.dp)
                             val itemModifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(itemShape)
                                 .then(
                                     if (active) {
-                                        Modifier.background(
-                                            Brush.linearGradient(
-                                                listOf(KpiGradientStyle.PRIMARY.start, KpiGradientStyle.PRIMARY.end),
-                                            ),
-                                        )
+                                        Modifier
+                                            .background(glass.primaryAccent.copy(alpha = if (glass.isDark) 0.16f else 0.12f))
+                                            .border(1.dp, glass.primaryAccent.copy(alpha = 0.45f), itemShape)
                                     } else {
                                         Modifier
                                     },
@@ -242,18 +240,27 @@ private fun AuthenticatedShell(
                             Row(
                                 modifier = itemModifier,
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                if (active) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.dp)
+                                            .height(18.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(glass.primaryAccent),
+                                    )
+                                }
                                 Icon(
                                     imageVector = route.icon,
                                     contentDescription = route.label,
-                                    tint = if (active) Color.White else glass.textMuted,
+                                    tint = if (active) glass.primaryText else glass.textMuted,
                                 )
                                 Text(
                                     text = route.label,
-                                    color = if (active) Color.White else glass.textPrimary,
+                                    color = if (active) glass.primaryText else glass.textPrimary,
                                     fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 )
                             }
                         }
@@ -302,7 +309,7 @@ private fun AuthenticatedShell(
                                 Icon(
                                     imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                                     contentDescription = "Đổi Sáng/Tối",
-                                    tint = glass.warmHighlight,
+                                    tint = if (darkTheme) glass.warmHighlight else glass.cold,
                                 )
                             }
                             IconButton(onClick = onLogout) {
@@ -325,6 +332,13 @@ private fun AuthenticatedShell(
                             .background(glass.glassChrome)
                             .border(1.dp, glass.borderTop, RoundedCornerShape(999.dp)),
                     ) {
+                        val navColors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = glass.primaryText,
+                            selectedTextColor = glass.primaryText,
+                            indicatorColor = glass.primaryAccent.copy(alpha = if (glass.isDark) 0.18f else 0.14f),
+                            unselectedIconColor = glass.textMuted,
+                            unselectedTextColor = glass.textMuted,
+                        )
                         NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                             listOf(
                                 AppRoute.DASHBOARD,
@@ -335,8 +349,9 @@ private fun AuthenticatedShell(
                                 NavigationBarItem(
                                     selected = currentRoute == route,
                                     onClick = { currentRoute = route },
+                                    colors = navColors,
                                     icon = { Icon(route.icon, contentDescription = route.shortLabel) },
-                                    label = { Text(route.shortLabel, fontSize = 10.sp, maxLines = 1) },
+                                    label = { Text(route.shortLabel, fontSize = 11.sp, maxLines = 1) },
                                 )
                             }
                             NavigationBarItem(
@@ -347,8 +362,9 @@ private fun AuthenticatedShell(
                                     AppRoute.CAMERA,
                                 ),
                                 onClick = { scope.launch { drawerState.open() } },
+                                colors = navColors,
                                 icon = { Icon(Icons.Rounded.Menu, contentDescription = "Thêm") },
-                                label = { Text("Thêm", fontSize = 10.sp) },
+                                label = { Text("Thêm", fontSize = 11.sp) },
                             )
                         }
                     }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -23,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +41,7 @@ import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
 import vn.edu.smartpoultry.android.ui.components.EnvironmentLineChart
 import vn.edu.smartpoultry.android.ui.components.GlassCard
+import vn.edu.smartpoultry.android.ui.components.GlassNoticeBanner
 import vn.edu.smartpoultry.android.ui.components.GlassSpotlightCard
 import vn.edu.smartpoultry.android.ui.components.GlassSubtile
 import vn.edu.smartpoultry.android.ui.components.HousePillSelector
@@ -82,6 +84,18 @@ fun AiInsightsScreen(
         }
 
         item {
+            GlassNoticeBanner(
+                title = "Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y",
+                body = "AI chỉ tạo cảnh báo và đề xuất tham khảo; mọi lệnh điều khiển đều cần quản lý duyệt ở trang Điều khiển.",
+                icon = Icons.Rounded.Shield,
+                accentColor = glass.cold,
+                badgeText = "Tham khảo",
+                badgeTone = BadgeTone.COLD,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        item {
             HousePillSelector(houses = houses, selectedHouseId = selectedHouseId, onSelect = onSelectHouse)
         }
 
@@ -103,7 +117,7 @@ fun AiInsightsScreen(
                             text = Labels.riskLevel(r.level),
                             tone = when (r.level.uppercase()) {
                                 "LOW" -> BadgeTone.NORMAL
-                                "MEDIUM" -> BadgeTone.ATTENTION
+                                "MEDIUM" -> BadgeTone.WARNING
                                 else -> BadgeTone.CRITICAL
                             },
                         )
@@ -112,7 +126,7 @@ fun AiInsightsScreen(
                 Button(
                     enabled = !busy && !selectedHouseId.isNullOrBlank(),
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                     onClick = {
                         scope.launch {
                             busy = true
@@ -176,7 +190,7 @@ fun AiInsightsScreen(
                         enabled = !busy && !selectedHouseId.isNullOrBlank(),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -235,9 +249,14 @@ fun AiInsightsScreen(
                         )
                     }
                     if (points.size >= 2) {
+                        val fcColor = when (fc.metric.uppercase()) {
+                            "HUMIDITY" -> glass.cold
+                            "NH3", "AIR_QUALITY" -> glass.normal
+                            else -> glass.critical
+                        }
                         EnvironmentLineChart(
                             values = points,
-                            lineColor = glass.primaryAccent,
+                            lineColor = fcColor,
                             unit = Labels.metricUnit(fc.metric),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -253,7 +272,7 @@ fun AiInsightsScreen(
             item {
                 val scoreTone = when {
                     an.anomalyScore >= 0.7 -> BadgeTone.CRITICAL
-                    an.anomalyScore >= 0.4 -> BadgeTone.ATTENTION
+                    an.anomalyScore >= 0.4 -> BadgeTone.WARNING
                     else -> BadgeTone.NORMAL
                 }
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -274,7 +293,7 @@ fun AiInsightsScreen(
                         an.flags.forEach { flag ->
                             val msg = flag["message"]?.jsonPrimitive?.contentOrNull ?: flag.toString()
                             GlassSubtile(modifier = Modifier.fillMaxWidth()) {
-                                Text("⚠ $msg", color = glass.attention, fontSize = 12.sp)
+                                Text("⚠ $msg", color = glass.warning, fontSize = 12.sp)
                             }
                         }
                     }

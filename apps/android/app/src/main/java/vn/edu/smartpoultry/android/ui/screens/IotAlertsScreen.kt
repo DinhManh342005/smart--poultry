@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -190,13 +189,13 @@ fun IotAlertsScreen(
                             val level = threshold?.classify(reading.value) ?: "UNKNOWN"
                             val levelTone = when (level) {
                                 "NORMAL" -> BadgeTone.NORMAL
-                                "ATTENTION" -> BadgeTone.ATTENTION
+                                "ATTENTION" -> BadgeTone.WARNING
                                 "CRITICAL" -> BadgeTone.CRITICAL
                                 else -> BadgeTone.NEUTRAL
                             }
                             val valueColor = when (level) {
                                 "CRITICAL" -> glass.critical
-                                "ATTENTION" -> glass.attention
+                                "ATTENTION" -> glass.warning
                                 "NORMAL" -> glass.normal
                                 else -> glass.textPrimary
                             }
@@ -252,7 +251,7 @@ fun IotAlertsScreen(
                                                 tone = when (reading.qualityStatus.uppercase()) {
                                                     "GOOD" -> BadgeTone.NORMAL
                                                     "BAD" -> BadgeTone.CRITICAL
-                                                    else -> BadgeTone.ATTENTION
+                                                    else -> BadgeTone.WARNING
                                                 },
                                             )
                                         }
@@ -298,8 +297,14 @@ fun IotAlertsScreen(
             items(alerts, key = { it.id }) { alert ->
                 val tone = when (alert.severity.uppercase()) {
                     "CRITICAL" -> BadgeTone.CRITICAL
-                    "WARNING" -> BadgeTone.ATTENTION
+                    "WARNING" -> BadgeTone.WARNING
                     else -> BadgeTone.COLD
+                }
+                val statusTone = when (alert.status.uppercase()) {
+                    "OPEN" -> BadgeTone.WARNING
+                    "ACKNOWLEDGED", "IN_PROGRESS" -> BadgeTone.COLD
+                    "RESOLVED" -> BadgeTone.NORMAL
+                    else -> BadgeTone.NEUTRAL
                 }
                 val isTerminal = alert.status.uppercase() in setOf("RESOLVED", "DISMISSED")
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -309,7 +314,7 @@ fun IotAlertsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StatusBadge(text = Labels.alertSeverity(alert.severity), tone = tone)
-                        StatusBadge(text = Labels.alertStatus(alert.status), tone = BadgeTone.NEUTRAL)
+                        StatusBadge(text = Labels.alertStatus(alert.status), tone = statusTone)
                     }
                     Text(alert.title, color = glass.textPrimary, fontWeight = FontWeight.SemiBold)
                     if (!alert.description.isNullOrBlank()) {
@@ -345,7 +350,7 @@ fun IotAlertsScreen(
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = glass.primaryAccent,
-                                    contentColor = Color.White,
+                                    contentColor = glass.primaryOnAccent,
                                 ),
                                 onClick = {
                                     scope.launch {

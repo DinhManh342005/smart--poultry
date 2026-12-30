@@ -28,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -149,7 +148,7 @@ fun SettingsAdminScreen(
                     Button(
                         enabled = !busy,
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -235,13 +234,13 @@ fun SettingsAdminScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${log.action} · ${log.resourceType}", color = glass.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text("${log.actorId ?: log.actorType} · ${log.createdAt}", color = glass.textMuted, fontSize = 10.sp)
+                            Text("${log.actorId ?: log.actorType} · ${log.createdAt}", color = glass.textMuted, fontSize = 11.sp)
                         }
                         StatusBadge(
                             text = Labels.auditOutcome(log.outcome),
                             tone = when (log.outcome.uppercase()) {
                                 "SUCCESS" -> BadgeTone.NORMAL
-                                "DENIED" -> BadgeTone.ATTENTION
+                                "DENIED" -> BadgeTone.WARNING
                                 else -> BadgeTone.CRITICAL
                             },
                         )
