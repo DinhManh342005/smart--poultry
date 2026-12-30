@@ -61,6 +61,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { commandStatusTone, controlModeTone, deviceStatusTone } from "../components/badges";
+import { AnimatedProgressBar, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
@@ -901,8 +902,15 @@ export function ControlPage() {
                             >
                               <DeviceIcon
                                 className={cn(
-                                  "size-5",
-                                  isFan && isOn && "motion-safe:animate-[spin_3s_linear_infinite]",
+                                  "actuator-live-motion size-5 transition-transform duration-300",
+                                  isFan &&
+                                    isOn &&
+                                    (typeof speed === "number" && speed >= 90
+                                      ? "motion-safe:animate-[spin_0.95s_linear_infinite]"
+                                      : typeof speed === "number" && speed >= 60
+                                        ? "motion-safe:animate-[spin_1.75s_linear_infinite]"
+                                        : "motion-safe:animate-[spin_2.9s_linear_infinite]"),
+                                  isHeater && isOn && "motion-safe:animate-pulse",
                                 )}
                                 aria-hidden
                               />
@@ -928,12 +936,27 @@ export function ControlPage() {
                             </StatusBadge>
                           ) : null}
                           {typeof speed === "number" ? (
-                            <StatusBadge tone="default">Tốc độ {speed}%</StatusBadge>
+                            <StatusBadge tone="default">
+                              Tốc độ <SmoothNumber value={isOn ? speed : 0} suffix="%" />
+                            </StatusBadge>
                           ) : null}
                           {typeof targetC === "number" ? (
-                            <StatusBadge tone="attention">Mục tiêu {targetC}°C</StatusBadge>
+                            <StatusBadge tone="attention">
+                              Mục tiêu <SmoothNumber value={targetC} suffix="°C" />
+                            </StatusBadge>
                           ) : null}
                         </div>
+                        {isFan ? (
+                          <div className="mt-3">
+                            <AnimatedProgressBar
+                              percent={isOn ? (typeof speed === "number" ? speed : 70) : 0}
+                              barClassName={isOn ? "bg-primary" : "bg-muted-foreground/35"}
+                              trackClassName="h-1.5 w-full"
+                              durationMs={680}
+                              reactiveDurationMs={520}
+                            />
+                          </div>
+                        ) : null}
                       </div>
 
                       <div className="space-y-2.5 border-t border-border/50 pt-3.5">
@@ -977,7 +1000,7 @@ export function ControlPage() {
                                     })
                                   }
                                   className={cn(
-                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,transform] duration-150 motion-safe:active:scale-[0.95] disabled:opacity-50",
                                     speed === pct && isOn
                                       ? "bg-primary text-primary-foreground shadow-sm"
                                       : "text-foreground hover:bg-secondary/80",

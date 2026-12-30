@@ -326,11 +326,11 @@ html.desktop-acrylic-host body {
   position: absolute;
 }
 
-/* Chuyển pha 2 bước Phóng to ↔ Khôi phục chuẩn đường cong Windows 11 Fluent Decelerate (không nhảy cắt, không ảnh hưởng kéo cạnh tay) */
+/* Chuyển pha 2 bước Phóng to ↔ Khôi phục chậm rãi, êm chuẩn Expo-Out / Fluent (không nhảy cắt, không ảnh hưởng kéo cạnh tay) */
 @keyframes desktop-fluent-os-expand {
   from {
-    opacity: 0.84;
-    transform: scale(0.986);
+    opacity: 0.64;
+    transform: scale(0.945);
   }
   to {
     opacity: 1;
@@ -340,8 +340,8 @@ html.desktop-acrylic-host body {
 
 @keyframes desktop-fluent-os-restore {
   from {
-    opacity: 0.86;
-    transform: scale(1.012);
+    opacity: 0.66;
+    transform: scale(1.036);
   }
   to {
     opacity: 1;
@@ -354,20 +354,20 @@ html.desktop-acrylic-host body {
     will-change: transform, opacity;
     transform-origin: center center;
     transition:
-      transform 68ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 68ms ease-out;
-    transform: scale(0.986);
-    opacity: 0.8;
+      transform 110ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 110ms ease-out;
+    transform: scale(0.955);
+    opacity: 0.62;
   }
 
   html[data-desktop-transition="tuck-restore"] .desktop-shell-surface {
     will-change: transform, opacity;
     transform-origin: center center;
     transition:
-      transform 68ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 68ms ease-out;
-    transform: scale(1.012);
-    opacity: 0.82;
+      transform 110ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 110ms ease-out;
+    transform: scale(1.032);
+    opacity: 0.64;
   }
 
   html[data-desktop-transition="glide-expand"] .desktop-shell-surface,
@@ -375,8 +375,8 @@ html.desktop-acrylic-host body {
     will-change: transform, opacity;
     transform-origin: center center;
     transition:
-      transform 230ms cubic-bezier(0.1, 0.9, 0.2, 1),
-      opacity 190ms cubic-bezier(0.1, 0.9, 0.2, 1);
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 360ms cubic-bezier(0.16, 1, 0.3, 1);
     transform: scale(1);
     opacity: 1;
   }
@@ -384,14 +384,60 @@ html.desktop-acrylic-host body {
   html[data-desktop-transition="os-expand"] .desktop-shell-surface {
     will-change: transform, opacity;
     transform-origin: center center;
-    animation: desktop-fluent-os-expand 220ms cubic-bezier(0.1, 0.9, 0.2, 1);
+    animation: desktop-fluent-os-expand 400ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   html[data-desktop-transition="os-restore"] .desktop-shell-surface {
     will-change: transform, opacity;
     transform-origin: center center;
-    animation: desktop-fluent-os-restore 220ms cubic-bezier(0.1, 0.9, 0.2, 1);
+    animation: desktop-fluent-os-restore 400ms cubic-bezier(0.16, 1, 0.3, 1);
   }
+}
+
+/* Hiệu ứng vết màu loang tròn (Circular Ink-Spread View Transition) khi chuyển chế độ Sáng ↔ Tối (Web + Desktop) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html[data-theme-rippling="1"] *,
+html[data-theme-rippling="1"] *::before,
+html[data-theme-rippling="1"] *::after {
+  transition: none !important;
+}
+
+@keyframes theme-icon-swap {
+  from {
+    opacity: 0.4;
+    transform: rotate(-38deg) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle-icon {
+    animation: theme-icon-swap 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+:root[data-motion="reduce"] .theme-toggle-icon {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .actuator-live-motion {
+  animation-play-state: paused !important;
 }
 
 :root[data-motion="reduce"][data-desktop-transition] .desktop-shell-surface {

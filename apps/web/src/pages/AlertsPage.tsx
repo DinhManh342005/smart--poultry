@@ -20,6 +20,7 @@ import { ALERT_SEVERITY_LABELS, ALERT_STATUS_LABELS, ALERT_TYPE_LABELS } from ".
 import type { Alert, AlertSeverity, AlertStatus, House, PageResponse } from "../api/types";
 import { api } from "../api/client";
 import { alertSeverityTone, alertStatusTone } from "../components/badges";
+import { SmoothNumber } from "../components/MotionPrimitives";
 import { StatusBadge } from "../components/StatusBadge";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
@@ -217,8 +218,16 @@ export function AlertsPage() {
             Cảnh báo
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {stats.open} mới mở · {stats.inProgress} đang xử lý
-            {stats.critical > 0 ? ` · ${stats.critical} mức nguy hiểm` : ""}
+            <SmoothNumber value={stats.open} className="font-semibold text-foreground" /> mới mở ·{" "}
+            <SmoothNumber value={stats.inProgress} className="font-semibold text-foreground" /> đang
+            xử lý
+            {stats.critical > 0 ? (
+              <>
+                {" · "}
+                <SmoothNumber value={stats.critical} className="font-semibold text-critical" /> mức
+                nguy hiểm
+              </>
+            ) : null}
             {isDemo ? " (dữ liệu mẫu tương tác trực tiếp)" : ""}
           </p>
         </div>

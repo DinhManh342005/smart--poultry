@@ -35,7 +35,7 @@ import type {
   HouseEnvironmentReport,
 } from "../api/types";
 import { Sparkline } from "../components/Sparkline";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -451,19 +451,38 @@ export function ReportsPage() {
                           {METRIC_LABELS[metric.metric] ?? metric.metric}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-sm tabular">
-                          {formatNumber(metric.latestValue, unit)}
+                          <SmoothNumber
+                            value={
+                              metric.latestValue !== null && metric.latestValue !== undefined
+                                ? Number(metric.latestValue)
+                                : null
+                            }
+                            decimals={metric.metric === "TEMPERATURE" ? 1 : 0}
+                            suffix={unit ? ` ${unit}` : ""}
+                          />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-sm tabular">
-                          {formatNumber(metric.avgValue, unit)}
+                          <SmoothNumber
+                            value={
+                              metric.avgValue !== null && metric.avgValue !== undefined
+                                ? Number(metric.avgValue)
+                                : null
+                            }
+                            decimals={metric.metric === "TEMPERATURE" ? 1 : 0}
+                            suffix={unit ? ` ${unit}` : ""}
+                          />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-sm text-muted-foreground tabular">
                           {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
                         </td>
                         <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground tabular sm:table-cell">
-                          {metric.sampleCount}
+                          <SmoothNumber value={metric.sampleCount} />
                         </td>
                         <td className="hidden px-4 py-3 sm:table-cell">
-                          <Sparkline series={metric.series} />
+                          <Sparkline
+                            key={`rep-spark-${houseId}-${hours}-${metric.metric}`}
+                            series={metric.series}
+                          />
                         </td>
                       </tr>
                     );
@@ -755,8 +774,8 @@ export function ReportsPage() {
                 <div className="cine-interactive glass-surface rounded-2xl border p-4">
                   <p className="text-xs font-medium text-muted-foreground">Chết / loại</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                    {flockReport.summary.totalMortalityCount} /{" "}
-                    {flockReport.summary.totalCulledCount}
+                    <SmoothNumber value={flockReport.summary.totalMortalityCount} /> /{" "}
+                    <SmoothNumber value={flockReport.summary.totalCulledCount} />
                   </p>
                 </div>
               </div>

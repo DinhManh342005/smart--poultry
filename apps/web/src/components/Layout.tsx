@@ -871,20 +871,38 @@ function NotificationBell({
   );
 }
 
-/** Nút sáng/tối: icon tô mềm để dễ đọc trên cả hai theme. */
-function ThemeButton({ theme, onClick }: { theme: string; onClick: () => void }) {
+/** Nút sáng/tối: truyền đúng tâm nút để kích hoạt vết màu loang tròn (Circular Ink-Spread) + xoay đổi icon. */
+function ThemeButton({
+  theme,
+  onClick,
+}: {
+  theme: string;
+  onClick: (origin?: { x: number; y: number }) => void;
+}) {
   return (
     <Button
       variant="ghost"
       size="icon"
+      data-theme-toggle="true"
       className="theme-toggle"
-      onClick={onClick}
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        onClick({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+      }}
       aria-label={theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
     >
       {theme === "dark" ? (
-        <Moon className="h-4 w-4 text-[color:var(--icon-moon)]" aria-hidden />
+        <Moon
+          key="moon"
+          className="theme-toggle-icon h-4 w-4 text-[color:var(--icon-moon)]"
+          aria-hidden
+        />
       ) : (
-        <Sun className="h-4 w-4 text-[color:var(--icon-sun)]" aria-hidden />
+        <Sun
+          key="sun"
+          className="theme-toggle-icon h-4 w-4 text-[color:var(--icon-sun)]"
+          aria-hidden
+        />
       )}
     </Button>
   );
@@ -1015,7 +1033,12 @@ function SettingsSheet({
               <button
                 type="button"
                 aria-pressed={theme === "light"}
-                onClick={() => theme !== "light" && toggle()}
+                onClick={(event) => {
+                  if (theme !== "light") {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    toggle({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+                  }
+                }}
                 className={cn(
                   "rounded px-3 py-1 text-sm font-medium",
                   theme === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
@@ -1026,7 +1049,12 @@ function SettingsSheet({
               <button
                 type="button"
                 aria-pressed={theme === "dark"}
-                onClick={() => theme !== "dark" && toggle()}
+                onClick={(event) => {
+                  if (theme !== "dark") {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    toggle({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+                  }
+                }}
                 className={cn(
                   "rounded px-3 py-1 text-sm font-medium",
                   theme === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",

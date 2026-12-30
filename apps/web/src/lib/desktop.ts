@@ -62,9 +62,9 @@ function nextFrame(): Promise<void> {
 }
 
 /**
- * Phóng to ↔ Khôi phục êm theo 2 pha chuẩn đường cong Fluent Windows 11:
- * 1) Thu nhẹ các khối kính (68ms) trước khi Electron đổi cỡ cửa sổ (loại bỏ frame nhảy cắt)
- * 2) Lướt mở mượt 230ms theo cubic-bezier(0.1, 0.9, 0.2, 1) sau khi cửa sổ đã an tọa kích thước mới.
+ * Phóng to ↔ Khôi phục êm theo 2 pha chuẩn đường cong Expo-Out / Fluent Windows 11:
+ * 1) Thu nhẹ các khối kính (110ms) trước khi Electron đổi cỡ cửa sổ (loại bỏ frame nhảy cắt)
+ * 2) Lướt mở mượt 420ms theo cubic-bezier(0.16, 1, 0.3, 1) sau khi cửa sổ đã an tọa kích thước mới.
  */
 export async function toggleDesktopMaximizeSmooth(currentlyMaximized: boolean): Promise<void> {
   const bridge = getDesktopBridge();
@@ -87,12 +87,12 @@ export async function toggleDesktopMaximizeSmooth(currentlyMaximized: boolean): 
 
   try {
     root.dataset.desktopTransition = expanding ? "tuck-expand" : "tuck-restore";
-    await waitMs(70);
+    await waitMs(115);
     await bridge.toggleMaximizeWindow();
     await nextFrame();
     await nextFrame();
     root.dataset.desktopTransition = expanding ? "glide-expand" : "glide-restore";
-    await waitMs(245);
+    await waitMs(440);
   } finally {
     delete root.dataset.desktopTransition;
     activeWindowTransition = false;
@@ -147,7 +147,7 @@ export function useDesktopWindowState(): DesktopWindowState & { isDesktop: boole
           if (!activeWindowTransition) {
             delete root.dataset.desktopTransition;
           }
-        }, 240);
+        }, 420);
       }
     });
 

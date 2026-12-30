@@ -30,14 +30,14 @@ import type {
   SensorReading,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { CountUpValue } from "../components/MotionPrimitives";
+import { CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { Sparkline } from "../components/Sparkline";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate } from "../lib/format";
 
 type AiTab = "risk" | "forecast" | "anomaly";
 
@@ -538,9 +538,18 @@ export function AiInsightsPage() {
                     Khoảng bất định (±)
                   </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                    {shownForecast.uncertainty !== undefined
-                      ? `± ${formatNumber(shownForecast.uncertainty, METRIC_UNITS[shownForecast.metric], 1)}`
-                      : "—"}
+                    {shownForecast.uncertainty !== undefined ? (
+                      <>
+                        ±{" "}
+                        <SmoothNumber
+                          value={shownForecast.uncertainty}
+                          decimals={1}
+                          suffix={` ${METRIC_UNITS[shownForecast.metric]}`}
+                        />
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     Mô hình:{" "}
@@ -556,6 +565,7 @@ export function AiInsightsPage() {
                   </div>
                   <div className="mt-2">
                     <Sparkline
+                      key={`fc-spark-${houseId}-${metric}-${horizonMinutes}`}
                       series={forecastSeries}
                       width={220}
                       height={44}
@@ -626,7 +636,7 @@ export function AiInsightsPage() {
                     Số cờ bất thường
                   </div>
                   <div className="mt-1 text-2xl font-bold text-foreground tabular">
-                    {shownAnomaly.flags.length}
+                    <SmoothNumber value={shownAnomaly.flags.length} />
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     Phương pháp:{" "}

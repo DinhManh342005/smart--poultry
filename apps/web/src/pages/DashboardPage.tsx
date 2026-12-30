@@ -518,13 +518,16 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
                     <div className="glass-inset rounded-xl px-2 py-2">
                       <div className="text-[11px] text-muted-foreground">Nhiệt độ</div>
                       <div className={cn("mt-0.5 font-mono text-sm font-bold tabular", tempTone)}>
-                        {house.temp !== null ? `${formatVn(house.temp)}°C` : "—"}
+                        <SmoothNumber value={house.temp} decimals={1} suffix="°C" />
                       </div>
                     </div>
                     <div className="glass-inset rounded-xl px-2 py-2">
                       <div className="text-[11px] text-muted-foreground">Độ ẩm</div>
                       <div className="mt-0.5 font-mono text-sm font-bold text-foreground tabular">
-                        {house.humidity !== null ? `${Math.round(house.humidity)}%` : "—"}
+                        <SmoothNumber
+                          value={house.humidity !== null ? Math.round(house.humidity) : null}
+                          suffix="%"
+                        />
                       </div>
                     </div>
                     <div className="glass-inset rounded-xl px-2 py-2">
@@ -535,7 +538,10 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
                           nh3High ? "text-attention" : "text-foreground",
                         )}
                       >
-                        {house.nh3 !== null ? `${Math.round(house.nh3)} ppm` : "—"}
+                        <SmoothNumber
+                          value={house.nh3 !== null ? Math.round(house.nh3) : null}
+                          suffix=" ppm"
+                        />
                       </div>
                     </div>
                   </div>

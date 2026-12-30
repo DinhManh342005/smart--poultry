@@ -19,13 +19,16 @@ import type { EnvironmentMetricSummary, House, HouseThreshold, SensorReading } f
 import { useAuth } from "../auth/AuthContext";
 import { qualityTone } from "../components/badges";
 import { Sparkline } from "../components/Sparkline";
+import { SmoothNumber } from "../components/MotionPrimitives";
 import { SlidingTabs } from "../components/SlidingTabs";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatNumber, formatRelative } from "../lib/format";
+import { useMotionPreference } from "../lib/motion";
 import { useAutoRefresh } from "../lib/useAutoRefresh";
+import { useInViewOnce } from "../lib/useInViewOnce";
 import { cn } from "../lib/utils";
 import { DevicesPage } from "./DevicesPage";
 
@@ -64,7 +67,7 @@ function classifyReading(value: number, threshold?: HouseThreshold): Level {
   return "critical";
 }
 
-/** Thước đo ngang: vùng nguy hiểm / chú ý / bình thường + vạch giá trị hiện tại. */
+/** Thước đo ngang: vùng nguy hiểm / chú ý / bình thường + kim chỉ thị trượt mượt theo giá trị đo. */
 function ThresholdBar({
   value,
   threshold,
@@ -72,6 +75,8 @@ function ThresholdBar({
   value: number;
   threshold: HouseThreshold | undefined;
 }) {
+  const [barRef, inView] = useInViewOnce<HTMLDivElement>(0.2);
+  const { reduced } = useMotionPreference();
   if (!threshold) return null;
   const lo = num(threshold.minCritical) ?? num(threshold.minAttention) ?? num(threshold.minNormal);
   const hi = num(threshold.maxCritical) ?? num(threshold.maxAttention) ?? num(threshold.maxNormal);
@@ -84,9 +89,10 @@ function ThresholdBar({
   const nStart = pct(num(threshold.minNormal), aStart);
   const nEnd = pct(num(threshold.maxNormal), aEnd);
   const marker = pct(value, 50);
+  const displayMarker = reduced || inView ? marker : 0;
 
   return (
-    <div className="mt-3">
+    <div ref={barRef} className="mt-3">
       <div className="relative h-2 w-full overflow-hidden rounded-full bg-critical/25">
         <div
           className="absolute inset-y-0 bg-attention/45"
@@ -100,8 +106,11 @@ function ThresholdBar({
       <div className="relative h-0">
         <span
           aria-hidden
-          className="absolute -top-3 h-4 w-1 -translate-x-1/2 rounded-full bg-foreground shadow"
-          style={{ left: `${marker}%` }}
+          className={cn(
+            "absolute -top-3 h-4 w-1 -translate-x-1/2 rounded-full bg-foreground shadow",
+            !reduced && "transition-[left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          )}
+          style={{ left: `${displayMarker}%` }}
         />
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular">
@@ -417,13 +426,17 @@ export function IotMonitoringPage() {
                                         : "text-foreground",
                                 )}
                               >
-                                {Number.isFinite(value) ? formatNumber(value) : "—"}
+                                <SmoothNumber
+                                  value={Number.isFinite(value) ? value : null}
+                                  decimals={sensor.metric === "TEMPERATURE" ? 1 : 0}
+                                />
                                 <span className="ml-1 text-sm font-medium text-muted-foreground">
                                   {sensor.unit ?? METRIC_UNITS[sensor.metric]}
                                 </span>
                               </div>
                               {trend ? (
                                 <Sparkline
+                                  key={`iot-spark-${houseId}-${sensor.metric}`}
                                   series={trend.series}
                                   label={`Xu hướng 24 giờ ${METRIC_LABELS[sensor.metric]}`}
                                 />

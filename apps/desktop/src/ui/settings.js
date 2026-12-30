@@ -17,15 +17,63 @@ const runtimeFooter = document.getElementById("runtimeFooter");
 
 let currentTheme = "dark";
 
-function applyTheme(mode, notifyDesktop = false) {
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
   const effectiveDark =
     mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  currentTheme = effectiveDark ? "dark" : "light";
-  document.documentElement.classList.toggle("dark", effectiveDark);
-  themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+  const nextTheme = effectiveDark ? "dark" : "light";
+  const changed = nextTheme !== currentTheme;
+
+  const commit = () => {
+    currentTheme = nextTheme;
+    document.documentElement.classList.toggle("dark", effectiveDark);
+    themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+  };
+
   if (notifyDesktop && desktopApi && typeof desktopApi.setTheme === "function") {
-    void desktopApi.setTheme(currentTheme, { persist: true, broadcast: true });
+    void desktopApi.setTheme(nextTheme, { persist: true, broadcast: true });
   }
+
+  if (!animateRipple || !changed || prefersReducedMotion() || typeof document.startViewTransition !== "function") {
+    commit();
+    return;
+  }
+
+  const rect = themeToggleBtn.getBoundingClientRect();
+  const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth - 110;
+  const y = rect.height > 0 ? rect.top + rect.height / 2 : 34;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  document.documentElement.dataset.themeRippling = "1";
+  const transition = document.startViewTransition(commit);
+  transition.ready
+    .then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${Math.ceil(endRadius)}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 540,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        },
+      );
+    })
+    .catch(() => undefined);
+  transition.finished
+    .catch(() => undefined)
+    .finally(() => {
+      delete document.documentElement.dataset.themeRippling;
+    });
 }
 
 function showBanner(kind, message) {
@@ -42,7 +90,7 @@ async function init() {
   if (typeof desktopApi.onThemeChange === "function") {
     desktopApi.onThemeChange((nextTheme) => {
       if (nextTheme === "light" || nextTheme === "dark") {
-        applyTheme(nextTheme, false);
+        applyTheme(nextTheme, false, true);
       }
     });
   }
@@ -71,7 +119,7 @@ document.querySelectorAll(".preset-pill").forEach((btn) => {
 });
 
 themeToggleBtn.addEventListener("click", () => {
-  applyTheme(currentTheme === "dark" ? "light" : "dark", true);
+  applyTheme(currentTheme === "dark" ? "light" : "dark", true, true);
 });
 
 testConnBtn.addEventListener("click", async () => {
