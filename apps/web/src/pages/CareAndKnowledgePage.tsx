@@ -98,7 +98,7 @@ const STANDARD_VACCINE_TIMELINE: Array<{
 ];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground placeholder:text-muted-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 function slugifyVi(text: string): string {
   return text
@@ -468,12 +468,12 @@ export function CareAndKnowledgePage() {
                   <li
                     key={slot.dayRange}
                     className={cn(
-                      "relative px-2.5 pb-2 pt-2.5 text-xs transition-colors duration-300",
+                      "relative overflow-hidden rounded-xl border px-2.5 pb-2.5 pt-2.5 text-xs transition-colors duration-300",
                       dueNow
-                        ? "bg-primary/10 text-foreground"
+                        ? "border-primary/35 bg-primary/12 text-foreground"
                         : passed
-                          ? "bg-normal/8 text-foreground"
-                          : "bg-secondary/35 text-muted-foreground",
+                          ? "border-normal/30 bg-normal/10 text-foreground"
+                          : "border-border/80 bg-secondary/75 text-muted-foreground",
                     )}
                   >
                     <TimelineAccentBar
@@ -522,16 +522,15 @@ export function CareAndKnowledgePage() {
               <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                    <span>Đàn theo dõi:</span>
+                    <span className="shrink-0 whitespace-nowrap">Đàn theo dõi:</span>
                     <select
-                      className={cn(inputClass, "font-mono font-semibold")}
+                      className={cn(inputClass, "font-semibold")}
                       value={selectedFlock.id}
                       onChange={(e) => setSelectedFlockId(e.target.value)}
                     >
                       {flocks.map((flock) => (
                         <option key={flock.id} value={flock.id}>
-                          {flock.code} ({flock.ageInDays} ngày — {FLOCK_STATUS_LABELS[flock.status]}
-                          )
+                          {`${flock.code} (${flock.ageInDays} ngày — ${FLOCK_STATUS_LABELS[flock.status]})`}
                         </option>
                       ))}
                     </select>
@@ -570,12 +569,12 @@ export function CareAndKnowledgePage() {
       ) : (
         <div key="kb-pane" className="cine-panel space-y-4">
           {/* Domain Safety Rule disclaimer */}
-          <div className="flex items-start gap-2.5 rounded-md border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
+          <div className="flex items-start gap-2.5 rounded-xl border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             <div>
-              <span className="font-semibold">Tài liệu tham khảo kỹ thuật (referenceOnly):</span>{" "}
-              Các quy trình trong thư viện dùng để hỗ trợ vận hành chuồng trại, không phải chẩn đoán
-              thú y tự động và không thay thế chỉ định điều trị của bác sĩ thú y.
+              <span className="font-semibold">Tài liệu tham khảo kỹ thuật:</span> Các quy trình
+              trong thư viện dùng để hỗ trợ vận hành chuồng trại, không phải chẩn đoán thú y tự động
+              và không thay thế chỉ định điều trị của bác sĩ thú y.
             </div>
           </div>
 
@@ -763,7 +762,7 @@ export function CareAndKnowledgePage() {
                   <textarea
                     required
                     rows={5}
-                    className="w-full rounded-md border border-input bg-background/80 p-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                    className="w-full rounded-xl border border-input bg-card/70 p-3 text-sm text-foreground placeholder:text-muted-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                     placeholder="Trình bày các bước kiểm tra, ngưỡng tham khảo và lưu ý an toàn…"
                     value={articleForm.content}
                     onChange={(e) => setArticleForm((c) => ({ ...c, content: e.target.value }))}
@@ -807,7 +806,7 @@ export function CareAndKnowledgePage() {
                         type="button"
                         onClick={() => setSelectedArticleId(article.id)}
                         className={cn(
-                          "glass-surface w-full rounded-md border p-3.5 text-left transition-colors duration-150",
+                          "glass-surface w-full rounded-2xl border p-4 text-left transition-colors duration-150",
                           selected
                             ? "border-primary/60 ring-1 ring-primary/40"
                             : "hover:bg-secondary/50",
@@ -886,7 +885,7 @@ export function CareAndKnowledgePage() {
                       </p>
                     </div>
 
-                    <div className="whitespace-pre-line rounded-md border border-border/60 bg-secondary/35 p-4 text-sm leading-relaxed text-foreground">
+                    <div className="whitespace-pre-line border-t border-border/60 pt-4 text-sm leading-relaxed text-foreground">
                       {activeArticle.content}
                     </div>
 

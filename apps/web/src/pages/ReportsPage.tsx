@@ -57,13 +57,33 @@ const STAGE_LABELS = {
   FINISHING: "Vỗ béo",
 } as const;
 
+const selectClass =
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-xs text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+
+const STATE_KEY_LABELS: Record<string, string> = {
+  power: "Nguồn",
+  speed: "Tốc độ",
+  speedPercent: "Tốc độ",
+  targetC: "Mục tiêu",
+};
+
+function formatStateValue(key: string, value: unknown): string {
+  if (value === "ON") return "Bật";
+  if (value === "OFF") return "Tắt";
+  if (typeof value === "number") {
+    if (key === "speed" || key === "speedPercent") return `${value}%`;
+    if (key === "targetC") return `${value}°C`;
+  }
+  return String(value);
+}
+
 function stateSummary(state?: Record<string, unknown>): string {
   if (!state || Object.keys(state).length === 0) {
     return "—";
   }
   return Object.entries(state)
     .slice(0, 2)
-    .map(([key, value]) => `${key}: ${String(value)}`)
+    .map(([key, value]) => `${STATE_KEY_LABELS[key] ?? key}: ${formatStateValue(key, value)}`)
     .join(" · ");
 }
 
@@ -356,31 +376,39 @@ export function ReportsPage() {
 
       {tab === "environment" ? (
         <div key={`env-${houseId}-${hours}`} className="space-y-4">
-          <div className="cine-panel flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Chuồng
-              <select
-                value={houseId}
-                onChange={(event) => setHouseId(event.target.value)}
-                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
-              >
-                {houseOptions.map((house) => (
-                  <option key={house.id} value={house.id}>
-                    Chuồng {house.code}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <SlidingTabs
-              role="group"
-              ariaLabel="Khoảng thời gian"
-              value={String(hours)}
-              onChange={(next) => setHours(Number(next))}
-              items={RANGES.map((range) => ({
-                value: String(range.hours),
-                label: range.label,
-              }))}
-            />
+          <div className="cine-panel glass-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                <span>Chuồng</span>
+                <select
+                  value={houseId}
+                  onChange={(event) => setHouseId(event.target.value)}
+                  className={selectClass}
+                >
+                  {houseOptions.map((house) => (
+                    <option key={house.id} value={house.id}>
+                      Chuồng {house.code}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <SlidingTabs
+                role="group"
+                ariaLabel="Khoảng thời gian"
+                value={String(hours)}
+                onChange={(next) => setHours(Number(next))}
+                items={RANGES.map((range) => ({
+                  value: String(range.hours),
+                  label: range.label,
+                }))}
+              />
+            </div>
+            {shownEnvironment ? (
+              <span className="text-xs text-muted-foreground tabular">
+                {shownEnvironment.metrics.reduce((sum, metric) => sum + metric.sampleCount, 0)} mẫu
+                đo tổng hợp
+              </span>
+            ) : null}
           </div>
 
           {loading ? (
@@ -389,7 +417,7 @@ export function ReportsPage() {
               Đang tổng hợp số liệu…
             </div>
           ) : !shownEnvironment || shownEnvironment.metrics.length === 0 ? (
-            <div className="rounded-md border border-border bg-card p-8 text-center">
+            <div className="glass-surface rounded-2xl border p-8 text-center">
               <BarChart3 className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
               <p className="mt-3 text-sm font-semibold text-foreground">
                 Chưa có mẫu đo trong khoảng này
@@ -399,16 +427,16 @@ export function ReportsPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border bg-card">
+            <div className="glass-surface overflow-x-auto rounded-2xl border">
               <table className="w-full text-sm">
                 <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Chỉ số</th>
-                    <th className="px-4 py-3">Mới nhất</th>
-                    <th className="px-4 py-3">Trung bình</th>
-                    <th className="px-4 py-3">Thấp – cao</th>
-                    <th className="hidden px-4 py-3 sm:table-cell">Số mẫu</th>
-                    <th className="hidden px-4 py-3 sm:table-cell">Xu hướng</th>
+                    <th className="whitespace-nowrap px-4 py-3">Chỉ số</th>
+                    <th className="whitespace-nowrap px-4 py-3">Mới nhất</th>
+                    <th className="whitespace-nowrap px-4 py-3">Trung bình</th>
+                    <th className="whitespace-nowrap px-4 py-3">Thấp – cao</th>
+                    <th className="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Số mẫu</th>
+                    <th className="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Xu hướng</th>
                   </tr>
                 </thead>
                 <tbody className="cine-rows divide-y divide-border">
@@ -419,19 +447,19 @@ export function ReportsPage() {
                         key={metric.metric}
                         className="transition-colors duration-150 hover:bg-secondary/40"
                       >
-                        <td className="px-4 py-3 font-semibold text-foreground">
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-foreground">
                           {METRIC_LABELS[metric.metric] ?? metric.metric}
                         </td>
-                        <td className="px-4 py-3 font-mono text-sm">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-sm tabular">
                           {formatNumber(metric.latestValue, unit)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-sm">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-sm tabular">
                           {formatNumber(metric.avgValue, unit)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-sm text-muted-foreground">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-sm text-muted-foreground tabular">
                           {formatNumber(metric.minValue)} – {formatNumber(metric.maxValue)}
                         </td>
-                        <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
+                        <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground tabular sm:table-cell">
                           {metric.sampleCount}
                         </td>
                         <td className="hidden px-4 py-3 sm:table-cell">
@@ -446,8 +474,8 @@ export function ReportsPage() {
           )}
 
           {shownEnvironment ? (
-            <p className="text-xs text-muted-foreground">
-              Nguồn: /reports/houses/…/environment ·{" "}
+            <p className="text-xs text-muted-foreground tabular">
+              Tổng hợp dữ liệu cảm biến chuồng {shownEnvironment.house.code} ·{" "}
               {shownEnvironment.metrics.reduce((sum, metric) => sum + metric.sampleCount, 0)} mẫu
               đo.
             </p>
@@ -455,13 +483,13 @@ export function ReportsPage() {
         </div>
       ) : tab === "control" ? (
         <div key={`ctrl-${controlHouseId}`} className="space-y-4">
-          <div className="cine-panel flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Chuồng
+          <div className="cine-panel glass-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5">
+            <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <span>Chuồng</span>
               <select
                 value={controlHouseId}
                 onChange={(event) => setControlHouseId(event.target.value)}
-                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+                className={selectClass}
               >
                 <option value="">Tất cả</option>
                 {controlHouseOptions.map((house) => (
@@ -472,7 +500,7 @@ export function ReportsPage() {
               </select>
             </label>
             {controlHistory ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground tabular">
                 {controlHistory.commands.totalElements} lệnh · {controlHistory.decisions.length}{" "}
                 quyết định tự động
               </span>
@@ -485,7 +513,7 @@ export function ReportsPage() {
               Đang tải lịch sử điều khiển…
             </div>
           ) : !controlHistory || controlHistory.commands.content.length === 0 ? (
-            <div className="rounded-md border border-border bg-card p-8 text-center">
+            <div className="glass-surface rounded-2xl border p-8 text-center">
               <SlidersHorizontal className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
               <p className="mt-3 text-sm font-semibold text-foreground">
                 Chưa có lệnh điều khiển nào
@@ -497,16 +525,16 @@ export function ReportsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="hidden overflow-x-auto rounded-md border border-border bg-card sm:block">
+              <div className="glass-surface hidden overflow-x-auto rounded-2xl border sm:block">
                 <table className="w-full text-sm">
                   <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3">Thời điểm</th>
-                      <th className="px-4 py-3">Thiết bị</th>
-                      <th className="px-4 py-3">Lệnh</th>
-                      <th className="hidden px-4 py-3 sm:table-cell">Chế độ</th>
-                      <th className="px-4 py-3">Trạng thái</th>
-                      <th className="hidden px-4 py-3 md:table-cell">Ghi chú</th>
+                      <th className="whitespace-nowrap px-4 py-3">Thời điểm</th>
+                      <th className="whitespace-nowrap px-4 py-3">Thiết bị</th>
+                      <th className="whitespace-nowrap px-4 py-3">Lệnh</th>
+                      <th className="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Chế độ</th>
+                      <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                      <th className="hidden whitespace-nowrap px-4 py-3 md:table-cell">Ghi chú</th>
                     </tr>
                   </thead>
                   <tbody className="cine-rows divide-y divide-border">
@@ -515,10 +543,10 @@ export function ReportsPage() {
                         key={command.commandId}
                         className="transition-colors duration-150 hover:bg-secondary/40"
                       >
-                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular">
                           {formatDate(command.issuedAt)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                           {deviceNames[command.deviceId] ?? `${command.deviceId.slice(0, 8)}…`}
                         </td>
                         <td className="px-4 py-3">
@@ -529,10 +557,10 @@ export function ReportsPage() {
                             {stateSummary(command.desiredState)}
                           </span>
                         </td>
-                        <td className="hidden px-4 py-3 text-xs sm:table-cell">
+                        <td className="hidden whitespace-nowrap px-4 py-3 text-xs sm:table-cell">
                           {COMMAND_SOURCE_LABELS[command.sourceMode]}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <StatusBadge tone={commandStatusTone(command.status)}>
                             {COMMAND_STATUS_LABELS[command.status]}
                           </StatusBadge>
@@ -552,7 +580,7 @@ export function ReportsPage() {
                 {controlHistory.commands.content.map((command) => (
                   <div
                     key={command.commandId}
-                    className="cine-interactive rounded-md border border-border bg-card p-3"
+                    className="cine-interactive glass-surface rounded-2xl border p-3.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -581,7 +609,7 @@ export function ReportsPage() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Nguồn: /reports/control-history · lệnh và quyết định điều khiển gần nhất.
+                Tổng hợp lịch sử lệnh chấp hành và quyết định điều khiển gần nhất.
               </p>
 
               <section aria-labelledby="control-decisions-title" className="space-y-2">
@@ -598,7 +626,7 @@ export function ReportsPage() {
                     {controlHistory.decisions.map((decision) => (
                       <div
                         key={decision.id}
-                        className="cine-interactive rounded-md border border-border bg-card p-4"
+                        className="cine-interactive glass-surface rounded-2xl border p-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">
@@ -628,13 +656,13 @@ export function ReportsPage() {
         </div>
       ) : (
         <div key={`flock-${flockId}`} className="cine-panel space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Đàn
+          <div className="glass-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5">
+            <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <span>Đàn</span>
               <select
                 value={flockId}
                 onChange={(event) => setFlockId(event.target.value)}
-                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+                className={selectClass}
               >
                 {flockOptions.map((flock) => (
                   <option key={flock.id} value={flock.id}>
@@ -643,6 +671,9 @@ export function ReportsPage() {
                 ))}
               </select>
             </label>
+            <span className="text-xs text-muted-foreground tabular">
+              {flockOptions.length} đàn đang theo dõi
+            </span>
           </div>
 
           {loading ? (
@@ -651,7 +682,7 @@ export function ReportsPage() {
               Đang tổng hợp hiệu suất…
             </div>
           ) : !flockReport ? (
-            <div className="rounded-md border border-border bg-card p-8 text-center">
+            <div className="glass-surface rounded-2xl border p-8 text-center">
               <Bird className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
               <p className="mt-3 text-sm font-semibold text-foreground">Chưa có đàn đang nuôi</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -660,7 +691,7 @@ export function ReportsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="cine-sheen rounded-md border border-border bg-card p-4">
+              <div className="cine-sheen glass-surface rounded-2xl border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-foreground">{flockReport.flock.code}</p>
@@ -670,13 +701,13 @@ export function ReportsPage() {
                       {STAGE_LABELS[flockReport.flock.developmentStage]}
                     </p>
                   </div>
-                  <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-text">
+                  <span className="whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-text tabular">
                     {flockReport.flock.currentCount.toLocaleString("vi-VN")} con
                   </span>
                 </div>
               </div>
               <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                <div className="cine-interactive glass-surface rounded-2xl border p-4">
                   <p className="text-xs font-medium text-muted-foreground">Tỷ lệ sống</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     <CountUpValue
@@ -691,7 +722,7 @@ export function ReportsPage() {
                     />
                   </p>
                 </div>
-                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                <div className="cine-interactive glass-surface rounded-2xl border p-4">
                   <p className="text-xs font-medium text-muted-foreground">Tổng thức ăn</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     <CountUpValue
@@ -706,7 +737,7 @@ export function ReportsPage() {
                     />
                   </p>
                 </div>
-                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                <div className="cine-interactive glass-surface rounded-2xl border p-4">
                   <p className="text-xs font-medium text-muted-foreground">Tổng nước uống</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     <CountUpValue
@@ -721,7 +752,7 @@ export function ReportsPage() {
                     />
                   </p>
                 </div>
-                <div className="cine-interactive rounded-md border border-border bg-card p-4">
+                <div className="cine-interactive glass-surface rounded-2xl border p-4">
                   <p className="text-xs font-medium text-muted-foreground">Chết / loại</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     {flockReport.summary.totalMortalityCount} /{" "}
@@ -730,22 +761,22 @@ export function ReportsPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Nguồn: /reports/flocks · tổng hợp từ nhật ký đàn, thức ăn, nước uống và sự kiện.
+                Tổng hợp từ nhật ký đàn, lượng thức ăn, nước uống và các sự kiện ghi nhận.
               </p>
 
               {flockOptions.length > 1 ? (
-                <div className="overflow-x-auto rounded-md border border-border bg-card">
+                <div className="glass-surface overflow-x-auto rounded-2xl border">
                   <div className="border-b border-border px-4 py-2.5 text-xs font-semibold text-foreground">
                     So sánh nhanh giữa các đàn ({flockOptions.length} đàn)
                   </div>
                   <table className="w-full text-sm">
                     <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-2.5">Mã đàn</th>
-                        <th className="px-4 py-2.5">Giống</th>
-                        <th className="px-4 py-2.5">Tuổi & Giai đoạn</th>
-                        <th className="px-4 py-2.5">Số con hiện tại</th>
-                        <th className="px-4 py-2.5">Tỷ lệ sống</th>
+                        <th className="whitespace-nowrap px-4 py-2.5">Mã đàn</th>
+                        <th className="whitespace-nowrap px-4 py-2.5">Giống</th>
+                        <th className="whitespace-nowrap px-4 py-2.5">Tuổi & Giai đoạn</th>
+                        <th className="whitespace-nowrap px-4 py-2.5">Số con hiện tại</th>
+                        <th className="whitespace-nowrap px-4 py-2.5">Tỷ lệ sống</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -759,7 +790,7 @@ export function ReportsPage() {
                               item.id === flockId && "bg-primary/8",
                             )}
                           >
-                            <td className="px-4 py-2.5 font-mono text-xs font-semibold text-primary-text">
+                            <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs font-semibold text-primary-text">
                               <button
                                 type="button"
                                 onClick={() => setFlockId(item.id)}
@@ -768,17 +799,17 @@ export function ReportsPage() {
                                 {item.code}
                               </button>
                             </td>
-                            <td className="px-4 py-2.5 text-muted-foreground">
+                            <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
                               {item.breedType ?? "—"}
                             </td>
-                            <td className="px-4 py-2.5 tabular">
+                            <td className="whitespace-nowrap px-4 py-2.5 tabular">
                               {item.ageInDays} ngày · {STAGE_LABELS[item.developmentStage]}
                             </td>
-                            <td className="px-4 py-2.5 tabular">
+                            <td className="whitespace-nowrap px-4 py-2.5 tabular">
                               {formatNumber(item.currentCount, undefined, 0)} /{" "}
                               {formatNumber(item.initialCount, undefined, 0)}
                             </td>
-                            <td className="px-4 py-2.5 font-semibold tabular">
+                            <td className="whitespace-nowrap px-4 py-2.5 font-semibold tabular">
                               {surv !== null ? formatNumber(surv, "%", 1) : "—"}
                             </td>
                           </tr>

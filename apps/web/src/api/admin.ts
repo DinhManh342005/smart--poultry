@@ -98,7 +98,7 @@ export const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
     resourceId: "h-b",
     correlationId: "req-3e01aa72",
     outcome: "DENIED",
-    errorMessage: "DEC-015: AUTOMATIC mode is locked",
+    errorMessage: "Chế độ Tự động bị chặn do chưa đạt đủ điều kiện an toàn.",
     createdAt: minutesAgoIso(145),
   },
 ];

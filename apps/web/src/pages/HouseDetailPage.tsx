@@ -25,6 +25,14 @@ function formatRange(min?: string | number, max?: string | number): string {
   return `${min ?? "∞"} – ${max ?? "∞"}`;
 }
 
+function formatHouseHeading(name: string, code: string): string {
+  const escaped = code.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!escaped) return name;
+  return new RegExp(`(^|[\\s—–\\-(])${escaped}($|[\\s—–\\-)])`, "i").test(name)
+    ? name
+    : `${name} (${code})`;
+}
+
 export function HouseDetailPage({ houseId }: { houseId: string }) {
   const { isDemo, isStaffOnly, canAccessHouse } = useAuth();
   const allowedHouse = canAccessHouse(houseId);
@@ -145,7 +153,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
-            {house ? `${house.name} (${house.code})` : "Chuồng trại"}
+            {house ? formatHouseHeading(house.name, house.code) : "Chuồng trại"}
           </h1>
           {isDemo ? (
             <p className="mt-1 text-sm text-muted-foreground">
@@ -214,13 +222,16 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
                         </span>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="truncate font-mono text-xs text-muted-foreground">
                           {sensor.deviceCode ?? "—"}
                         </span>
                         {sensor.qualityStatus ? (
-                          <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
-                            {QUALITY_LABELS[sensor.qualityStatus]}
-                          </StatusBadge>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span>Tín hiệu:</span>
+                            <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                              {QUALITY_LABELS[sensor.qualityStatus]}
+                            </StatusBadge>
+                          </span>
                         ) : null}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">
@@ -320,7 +331,7 @@ export function HouseDetailPage({ houseId }: { houseId: string }) {
           ))}
         </div>
       ) : (
-        <div className="rounded-md border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="glass-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
           Chưa có dữ liệu 24 giờ cho chuồng này.
         </div>
       )}

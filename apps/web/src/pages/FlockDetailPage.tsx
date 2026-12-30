@@ -71,7 +71,7 @@ const EVENT_TYPES: FlockEventType[] = [
 ];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 function todayDateString(): string {
   const now = new Date();
@@ -649,7 +649,7 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           <div className="mt-1 text-2xl font-bold text-foreground tabular">
             {formatDateOnly(shownFlock.startDate)}
           </div>
-          <div className="mt-1 truncate text-xs text-muted-foreground">
+          <div className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">
             {shownFlock.completedAt
               ? `Xuất chuồng: ${formatDateOnly(shownFlock.completedAt)}`
               : shownFlock.notes || "Đang theo dõi"}
@@ -822,17 +822,17 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
           ) : (
             <>
               <FlockGrowthCharts records={shownRecords} />
-              <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
+              <div className="glass-surface hidden overflow-x-auto rounded-2xl border md:block">
                 <table className="w-full text-sm">
                   <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3">Ngày</th>
-                      <th className="px-4 py-3">Tuổi</th>
-                      <th className="px-4 py-3">Số con</th>
-                      <th className="px-4 py-3">KL TB</th>
-                      <th className="px-4 py-3">Thức ăn</th>
-                      <th className="px-4 py-3">Nước</th>
-                      <th className="px-4 py-3">Chết / Loại</th>
+                      <th className="whitespace-nowrap px-4 py-3">Ngày</th>
+                      <th className="whitespace-nowrap px-4 py-3">Tuổi</th>
+                      <th className="whitespace-nowrap px-4 py-3">Số con</th>
+                      <th className="whitespace-nowrap px-4 py-3">KL TB</th>
+                      <th className="whitespace-nowrap px-4 py-3">Thức ăn</th>
+                      <th className="whitespace-nowrap px-4 py-3">Nước</th>
+                      <th className="whitespace-nowrap px-4 py-3">Chết / Loại</th>
                       <th className="px-4 py-3">Ghi chú</th>
                     </tr>
                   </thead>
@@ -842,23 +842,25 @@ export function FlockDetailPage({ flockId }: { flockId: string }) {
                         key={record.id}
                         className="transition-colors duration-150 hover:bg-secondary/40"
                       >
-                        <td className="px-4 py-3 font-medium tabular">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium tabular">
                           {formatDateOnly(record.recordDate)}
                         </td>
-                        <td className="px-4 py-3 tabular">{record.ageInDays} ngày</td>
-                        <td className="px-4 py-3 tabular">
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
+                          {record.ageInDays} ngày
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
                           {formatNumber(record.currentCount, undefined, 0)}
                         </td>
-                        <td className="px-4 py-3 tabular">
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
                           {formatNumber(record.averageWeight, "g", 0)}
                         </td>
-                        <td className="px-4 py-3 tabular">
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
                           {formatNumber(record.feedAmount, "kg", 1)}
                         </td>
-                        <td className="px-4 py-3 tabular">
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
                           {formatNumber(record.waterAmount, "L", 1)}
                         </td>
-                        <td className="px-4 py-3 tabular">
+                        <td className="whitespace-nowrap px-4 py-3 tabular">
                           {record.mortalityCount} / {record.cullCount}
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">{record.notes || "—"}</td>
@@ -1071,12 +1073,12 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
             <li
               key={step.label}
               className={cn(
-                "relative px-2.5 py-2 text-xs transition-colors duration-300",
+                "relative overflow-hidden rounded-xl border px-2.5 py-2 text-xs transition-colors duration-300",
                 current
-                  ? "bg-primary/10 text-foreground"
+                  ? "border-primary/35 bg-primary/12 text-foreground"
                   : done
-                    ? "bg-normal/8 text-foreground"
-                    : "bg-secondary/35 text-muted-foreground",
+                    ? "border-normal/30 bg-normal/10 text-foreground"
+                    : "border-border/80 bg-secondary/75 text-muted-foreground",
               )}
             >
               <TimelineAccentBar

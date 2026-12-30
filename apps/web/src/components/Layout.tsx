@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Bell,
@@ -389,7 +390,7 @@ export function Layout({
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                <span className="gradient-blue flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary/15 text-xs font-bold text-primary-text">
                   {user.username.slice(0, 2).toUpperCase()}
                 </span>
                 {!collapsed ? (
@@ -432,7 +433,7 @@ export function Layout({
         <div
           role="tooltip"
           style={{ top: tip.top, left: tip.left }}
-          className="glass-chrome pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
+          className="glass-popover pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
         >
           {tip.label}
         </div>
@@ -492,12 +493,6 @@ export function Layout({
               <Search className="h-4 w-4" aria-hidden />
             </Button>
 
-            <NotificationBell
-              route={route}
-              alerts={activeAlerts}
-              onAcknowledge={handleQuickAcknowledge}
-            />
-
             <div className="hidden items-center gap-1 md:flex">
               <MotionToggle variant="header" />
               <ThemeButton theme={theme} onClick={toggle} />
@@ -514,6 +509,12 @@ export function Layout({
             >
               <Settings className="h-4 w-4" aria-hidden />
             </Button>
+
+            <NotificationBell
+              route={route}
+              alerts={activeAlerts}
+              onAcknowledge={handleQuickAcknowledge}
+            />
           </div>
         </header>
 
@@ -579,14 +580,38 @@ function NotificationBell({
 }) {
   const [openedOnRoute, setOpenedOnRoute] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [anchorPos, setAnchorPos] = useState<{ top: number; right: number }>({
+    top: 64,
+    right: 24,
+  });
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const open = openedOnRoute === route;
   const count = alerts.length;
 
+  const updateAnchorPos = useCallback(() => {
+    const trigger = containerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const headerRect = trigger.closest("header")?.getBoundingClientRect();
+    // Dùng clientWidth (không tính thanh cuộn dọc) để khớp hệ quy chiếu của position: fixed; right
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const anchorTop = headerRect ? Math.max(headerRect.bottom, rect.bottom) + 10 : rect.bottom + 18;
+    setAnchorPos({
+      top: Math.round(anchorTop),
+      right: Math.max(12, Math.round(viewportWidth - rect.right)),
+    });
+  }, []);
+
   useEffect(() => {
     if (!open) return;
+    updateAnchorPos();
     const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
         setOpenedOnRoute(null);
       }
     };
@@ -595,13 +620,28 @@ function NotificationBell({
         setOpenedOnRoute(null);
       }
     };
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateAnchorPos) : null;
+    resizeObserver?.observe(document.documentElement);
+    window.addEventListener("resize", updateAnchorPos);
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", updateAnchorPos);
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, updateAnchorPos]);
+
+  const handleToggle = () => {
+    if (!open) {
+      updateAnchorPos();
+      setOpenedOnRoute(route);
+    } else {
+      setOpenedOnRoute(null);
+    }
+  };
 
   const handleAck = async (alertId: string) => {
     setBusyId(alertId);
@@ -612,12 +652,96 @@ function NotificationBell({
     }
   };
 
+  // Tách popover ra document.body (không lồng trong <header> có backdrop-filter) và không che nền xung quanh:
+  // người dùng vẫn cuộn trang tự do, phần nội dung đi qua ĐÚNG khung popover sẽ bị làm mờ kính thật.
+  const popoverOverlay =
+    open && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="Cảnh báo cần chú ý"
+            style={{ top: anchorPos.top, right: anchorPos.right }}
+            className="glass-popover motion-safe-fade fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border sm:w-96"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">Cảnh báo cần chú ý</span>
+                {count > 0 ? (
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#dc2626] px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular">
+                    {count}
+                  </span>
+                ) : null}
+              </div>
+              <a
+                href="#/alerts"
+                onClick={() => setOpenedOnRoute(null)}
+                className="text-xs font-semibold text-primary-text hover:underline"
+              >
+                Xem tất cả
+              </a>
+            </div>
+
+            {alerts.length === 0 ? (
+              <div className="p-5 text-center text-xs text-muted-foreground">
+                Không có cảnh báo đang mở. Hệ thống đang vận hành ổn định.
+              </div>
+            ) : (
+              <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto">
+                {alerts.slice(0, 5).map((alert) => (
+                  <li key={alert.id} className="flex items-start gap-2.5 px-3.5 py-2.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
+                        alert.severity === "CRITICAL"
+                          ? "border-critical/35 bg-critical/15 text-critical"
+                          : alert.severity === "WARNING"
+                            ? "border-attention/35 bg-attention/15 text-attention"
+                            : "border-cold/35 bg-cold/15 text-cold",
+                      )}
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-semibold text-foreground">
+                          {alert.title}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                        {alert.description ?? ALERT_SEVERITY_LABELS[alert.severity]}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {ALERT_SEVERITY_LABELS[alert.severity]} · {formatRelative(alert.createdAt)}
+                      </p>
+                    </div>
+                    {alert.status === "OPEN" ? (
+                      <button
+                        type="button"
+                        disabled={busyId === alert.id}
+                        onClick={() => void handleAck(alert.id)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                      >
+                        <Check className="h-3 w-3" aria-hidden />
+                        Xác nhận
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <div ref={containerRef} className="relative">
       <Button
         variant="ghost"
         size="icon"
-        onClick={() => setOpenedOnRoute((prev) => (prev === route ? null : route))}
+        onClick={handleToggle}
         aria-label={count > 0 ? `Thông báo cảnh báo (${count} chưa xử lý)` : "Thông báo cảnh báo"}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -627,88 +751,14 @@ function NotificationBell({
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[11px] font-bold leading-none text-critical-foreground tabular"
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dc2626] px-1 text-[11px] font-bold leading-none text-white tabular"
           >
             {count > 9 ? "9+" : count}
           </span>
         ) : null}
       </Button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label="Cảnh báo cần chú ý"
-          className="glass-chrome absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border shadow-2xl sm:w-96"
-        >
-          <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-foreground">Cảnh báo cần chú ý</span>
-              {count > 0 ? (
-                <span className="rounded-full bg-critical/15 px-2 py-0.5 text-xs font-bold text-critical tabular">
-                  {count}
-                </span>
-              ) : null}
-            </div>
-            <a
-              href="#/alerts"
-              onClick={() => setOpenedOnRoute(null)}
-              className="text-xs font-semibold text-primary-text hover:underline"
-            >
-              Xem tất cả
-            </a>
-          </div>
-
-          {alerts.length === 0 ? (
-            <div className="p-5 text-center text-xs text-muted-foreground">
-              Không có cảnh báo đang mở. Hệ thống đang vận hành ổn định.
-            </div>
-          ) : (
-            <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto">
-              {alerts.slice(0, 5).map((alert) => (
-                <li key={alert.id} className="flex items-start gap-2.5 px-3.5 py-2.5">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
-                      alert.severity === "CRITICAL"
-                        ? "bg-critical/15 text-critical"
-                        : alert.severity === "WARNING"
-                          ? "bg-attention/15 text-attention"
-                          : "bg-secondary text-muted-foreground",
-                    )}
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold text-foreground">
-                        {alert.title}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                      {alert.description ?? ALERT_SEVERITY_LABELS[alert.severity]}
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {ALERT_SEVERITY_LABELS[alert.severity]} · {formatRelative(alert.createdAt)}
-                    </p>
-                  </div>
-                  {alert.status === "OPEN" ? (
-                    <button
-                      type="button"
-                      disabled={busyId === alert.id}
-                      onClick={() => void handleAck(alert.id)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
-                    >
-                      <Check className="h-3 w-3" aria-hidden />
-                      Xác nhận
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      {popoverOverlay}
     </div>
   );
 }
@@ -824,10 +874,10 @@ function SettingsSheet({
       />
       <div
         ref={panelRef}
-        className="glass-chrome absolute inset-x-0 bottom-0 rounded-t-2xl border-t p-4 pb-6 shadow-2xl"
+        className="glass-popover absolute inset-x-0 bottom-0 rounded-t-2xl border-t p-4 pb-6 shadow-2xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden />
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-foreground">Cài đặt giao diện</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Đóng cài đặt">
             <X className="h-4 w-4" aria-hidden />

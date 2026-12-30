@@ -82,8 +82,8 @@ export function DashboardPage() {
       {/* Header row — matching demoUI.html */}
       <DashboardHeader model={model} refreshing={refreshing} onRefresh={refresh} />
 
-      {/* Row 1: 4 Vibrant Gradient Stat Cards */}
-      <GradientStatGrid model={model} />
+      {/* Row 1: 4 Unified Frosted Glass KPI Cards */}
+      <StatGrid model={model} />
 
       {/* Row 2: Environment Chart (2/3) + AI Risk Gauge (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -93,12 +93,12 @@ export function DashboardPage() {
         <RiskGaugeCard model={model} />
       </div>
 
-      {/* Row 3: Farm Map 2x2 (1/3) + Recent Alerts (2/3) */}
+      {/* Row 3: Farm Map 2x2 (2/3) + Recent Alerts (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <FarmMapCard houses={model.houses} />
         <div className="lg:col-span-2">
-          <RecentAlertsCard alerts={model.alerts} houses={model.houses} />
+          <FarmMapCard houses={model.houses} />
         </div>
+        <RecentAlertsCard alerts={model.alerts} houses={model.houses} />
       </div>
 
       {/* Row 4: Flock Progress (2/3) + AI Recommendations (1/3) */}
@@ -155,7 +155,7 @@ function DashboardHeader({
       <div className="flex items-center gap-2">
         <a
           href="#/reports"
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-secondary"
+          className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-border bg-card/80 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-secondary"
         >
           <Download className="h-4 w-4" aria-hidden />
           Xuất báo cáo
@@ -169,13 +169,53 @@ function DashboardHeader({
   );
 }
 
-function GradientStatGrid({ model }: { model: DashboardModel }) {
+type KpiTone = "primary" | "cold" | "attention" | "critical" | "normal";
+
+const KPI_TONE_STYLES: Record<
+  KpiTone,
+  { medallion: string; aura: string; accentBar: string; value: string }
+> = {
+  primary: {
+    medallion: "border-primary/25 bg-primary/14 text-primary-text",
+    aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(245_158_11_/_0.14),transparent_70%)]",
+    accentBar: "bg-primary",
+    value: "text-foreground",
+  },
+  cold: {
+    medallion: "border-cold/25 bg-cold/14 text-cold",
+    aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(59_130_246_/_0.14),transparent_70%)]",
+    accentBar: "bg-cold",
+    value: "text-foreground",
+  },
+  attention: {
+    medallion: "border-attention/30 bg-attention/14 text-attention",
+    aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(245_158_11_/_0.16),transparent_70%)]",
+    accentBar: "bg-attention",
+    value: "text-attention",
+  },
+  critical: {
+    medallion: "border-critical/30 bg-critical/14 text-critical",
+    aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(239_68_68_/_0.16),transparent_70%)]",
+    accentBar: "bg-critical",
+    value: "text-critical",
+  },
+  normal: {
+    medallion: "border-normal/25 bg-normal/14 text-normal",
+    aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(16_185_129_/_0.14),transparent_70%)]",
+    accentBar: "bg-normal",
+    value: "text-foreground",
+  },
+};
+
+function StatGrid({ model }: { model: DashboardModel }) {
+  const alertTone: KpiTone = model.counts.openAlerts > 0 ? "critical" : "normal";
+
   const cards: Array<{
     href: string;
     label: string;
-    value: string | number;
+    value: number;
     sub: string;
-    gradient: string;
+    tone: KpiTone;
     icon: LucideIcon;
   }> = [
     {
@@ -183,7 +223,7 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
       label: "Khu vực chuồng",
       value: model.counts.totalHouses,
       sub: `${model.houses.filter((h) => h.dataState !== "no-data").length} đang gửi dữ liệu`,
-      gradient: "gradient-primary",
+      tone: "primary",
       icon: Warehouse,
     },
     {
@@ -191,7 +231,7 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
       label: "Lứa nuôi hoạt động",
       value: model.counts.activeFlocks,
       sub: `Tổng ${model.flockSummary.birds.toLocaleString("vi-VN")} con đang nuôi`,
-      gradient: "gradient-blue",
+      tone: "cold",
       icon: Bird,
     },
     {
@@ -199,7 +239,7 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
       label: "Cảnh báo đang mở",
       value: model.counts.openAlerts,
       sub: model.counts.openAlerts > 0 ? "Cần kiểm tra & tiếp nhận" : "Tất cả trong ngưỡng an toàn",
-      gradient: "gradient-orange",
+      tone: alertTone,
       icon: AlertTriangle,
     },
     {
@@ -207,7 +247,7 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
       label: "Thiết bị trực tuyến",
       value: model.counts.onlineDevices,
       sub: "Cảm biến & thiết bị chấp hành",
-      gradient: "gradient-purple",
+      tone: "normal",
       icon: ShieldCheck,
     },
   ];
@@ -216,25 +256,37 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((item) => {
         const Icon = item.icon;
+        const tone = KPI_TONE_STYLES[item.tone];
         return (
           <a
             key={item.href}
             href={item.href}
-            className={cn(
-              item.gradient,
-              "relative block overflow-hidden rounded-2xl border border-white/25 p-5 text-white backdrop-blur-md transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            )}
+            className="glass-surface cine-interactive group relative block overflow-hidden rounded-2xl border p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="pointer-events-none absolute -right-4 -top-4 opacity-20">
-              <Icon className="h-24 w-24" aria-hidden />
-            </div>
-            <div className="relative">
-              <div className="mb-2 flex items-center gap-2 text-sm text-white/85">
-                <Icon className="h-4 w-4" aria-hidden />
-                <span>{item.label}</span>
+            <div aria-hidden className={cn("pointer-events-none absolute inset-0", tone.aura)} />
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-x-5 top-0 h-[2px] rounded-b-full opacity-75",
+                tone.accentBar,
+              )}
+            />
+            <div className="relative flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-muted-foreground">{item.label}</div>
+                <div className={cn("mt-2 font-mono text-3xl font-bold leading-none tabular", tone.value)}>
+                  {item.value}
+                </div>
+                <div className="mt-2 truncate text-xs text-muted-foreground">{item.sub}</div>
               </div>
-              <div className="mb-1 font-mono text-3xl font-bold tabular">{item.value}</div>
-              <div className="text-xs text-white/80">{item.sub}</div>
+              <div
+                className={cn(
+                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105",
+                  tone.medallion,
+                )}
+              >
+                <Icon className="h-5 w-5" aria-hidden />
+              </div>
             </div>
           </a>
         );
@@ -246,7 +298,8 @@ function GradientStatGrid({ model }: { model: DashboardModel }) {
 function RiskGaugeCard({ model }: { model: DashboardModel }) {
   const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.35);
   const { score, label } = model.risk;
-  const strokeColor = score >= 70 ? "#ef4444" : score >= 40 ? "#f59e0b" : "#10b981";
+  const strokeColor =
+    score >= 70 ? "var(--critical)" : score >= 40 ? "var(--attention)" : "var(--normal)";
   const toneClass = score >= 70 ? "text-critical" : score >= 40 ? "text-attention" : "text-normal";
   const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "attention" : "normal";
 
@@ -329,7 +382,7 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
         </div>
 
         <div className="space-y-1.5 border-t border-border pt-3 text-xs">
-          <div className="flex justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Nhiệt độ ({primaryHouse?.code ?? "—"}):</span>
             <span
               className={cn(
@@ -338,7 +391,9 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                   ? "text-critical"
                   : primaryHouse?.level === "attention"
                     ? "text-attention"
-                    : "text-normal",
+                    : primaryHouse?.level === "cold"
+                      ? "text-cold"
+                      : "text-normal",
               )}
             >
               {primaryHouse?.temp !== null && primaryHouse?.temp !== undefined
@@ -346,7 +401,7 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                 : "—"}
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Độ ẩm:</span>
             <span className="font-mono font-semibold text-foreground tabular">
               {primaryHouse?.humidity !== null && primaryHouse?.humidity !== undefined
@@ -354,7 +409,7 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
                 : "—"}
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Không khí (NH₃):</span>
             <span
               className={cn(
@@ -377,12 +432,31 @@ function RiskGaugeCard({ model }: { model: DashboardModel }) {
   );
 }
 
+function houseSubtitle(house: HouseStatus): string {
+  const sameAsCode = house.name.trim().toLowerCase() === house.code.trim().toLowerCase();
+  if (!sameAsCode && house.name.trim().length > 0) {
+    return house.name.trim();
+  }
+  if (house.flock) {
+    return `${STAGE_LABELS[house.flock.stage]} · Ngày ${house.flock.ageInDays}/42`;
+  }
+  return "Chuồng đang trống";
+}
+
 function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader className="flex-row items-center justify-between pb-3">
-        <CardTitle className="font-bold">Sơ đồ trang trại</CardTitle>
-        <a href="#/farms" className="text-xs font-semibold text-primary-text hover:underline">
+      <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
+        <div>
+          <CardTitle className="font-bold">Sơ đồ trang trại</CardTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Trạng thái môi trường và quy mô đàn theo từng chuồng
+          </p>
+        </div>
+        <a
+          href="#/farms"
+          className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-text hover:underline"
+        >
           Quản lý →
         </a>
       </CardHeader>
@@ -392,82 +466,91 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
             const level = house.level;
             const cardTone =
               level === "critical"
-                ? "border-critical/50 bg-critical/10"
+                ? "border-critical/40 bg-critical/8 hover:border-critical/65"
                 : level === "attention"
-                  ? "border-attention/50 bg-attention/10"
+                  ? "border-attention/40 bg-attention/8 hover:border-attention/65"
                   : level === "cold"
-                    ? "border-cold/40 bg-cold/10"
+                    ? "border-cold/35 bg-cold/8 hover:border-cold/60"
                     : level === "normal"
-                      ? "border-normal/40 bg-normal/10"
-                      : "border-border bg-secondary/50";
+                      ? "border-normal/35 bg-normal/8 hover:border-normal/60"
+                      : "border-border bg-secondary/40 hover:border-foreground/25";
+            const tempTone =
+              level === "critical"
+                ? "text-critical"
+                : level === "attention"
+                  ? "text-attention"
+                  : level === "cold"
+                    ? "text-cold"
+                    : level === "normal"
+                      ? "text-normal"
+                      : "text-foreground";
+            const nh3High = house.nh3 !== null && house.nh3 >= 20;
+
             return (
               <a
                 key={house.id}
                 href={`#/houses/${house.id}`}
                 className={cn(
-                  "block rounded-xl border-2 p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-md",
+                  "flex flex-col justify-between rounded-xl border p-4 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   cardTone,
                 )}
               >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-bold text-foreground">{house.code}</span>
-                  {level === "critical" || level === "attention" ? (
-                    <AlertTriangle
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        level === "critical" ? "text-critical" : "text-attention",
-                      )}
-                      aria-hidden
-                    />
-                  ) : null}
-                </div>
-                <div className="mb-2.5 truncate text-xs text-muted-foreground">{house.name}</div>
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-foreground">{house.code}</div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {houseSubtitle(house)}
+                      </div>
+                    </div>
+                    {level ? (
+                      <Badge variant={LEVEL_VARIANT[level]} className="px-2.5 py-0.5 text-[11px]">
+                        {TEMP_LEVEL_LABELS[level]}
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="px-2.5 py-0.5 text-[11px]">
+                        Chờ dữ liệu
+                      </Badge>
+                    )}
+                  </div>
 
-                <div className="grid grid-cols-3 gap-1 text-center">
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">Nhiệt</div>
-                    <div
-                      className={cn(
-                        "font-mono text-sm font-bold tabular",
-                        level === "critical"
-                          ? "text-critical"
-                          : level === "attention"
-                            ? "text-attention"
-                            : "text-foreground",
-                      )}
-                    >
-                      {house.temp !== null ? `${formatVn(house.temp)}°` : "—"}
+                  <div className="mt-3.5 grid grid-cols-3 gap-2 text-center">
+                    <div className="glass-inset rounded-xl px-2 py-2">
+                      <div className="text-[11px] text-muted-foreground">Nhiệt độ</div>
+                      <div className={cn("mt-0.5 font-mono text-sm font-bold tabular", tempTone)}>
+                        {house.temp !== null ? `${formatVn(house.temp)}°C` : "—"}
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">Ẩm</div>
-                    <div className="font-mono text-sm font-bold text-foreground tabular">
-                      {house.humidity !== null ? `${Math.round(house.humidity)}%` : "—"}
+                    <div className="glass-inset rounded-xl px-2 py-2">
+                      <div className="text-[11px] text-muted-foreground">Độ ẩm</div>
+                      <div className="mt-0.5 font-mono text-sm font-bold text-foreground tabular">
+                        {house.humidity !== null ? `${Math.round(house.humidity)}%` : "—"}
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">Khí</div>
-                    <div className="font-mono text-sm font-bold text-foreground tabular">
-                      {house.nh3 !== null ? Math.round(house.nh3) : "—"}
+                    <div className="glass-inset rounded-xl px-2 py-2">
+                      <div className="text-[11px] text-muted-foreground">Khí NH₃</div>
+                      <div
+                        className={cn(
+                          "mt-0.5 font-mono text-sm font-bold tabular",
+                          nh3High ? "text-attention" : "text-foreground",
+                        )}
+                      >
+                        {house.nh3 !== null ? `${Math.round(house.nh3)} ppm` : "—"}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px]">
-                  <span className="text-muted-foreground tabular">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+                  <span className="whitespace-nowrap font-medium text-muted-foreground tabular">
                     {house.flock
                       ? `${house.flock.currentCount.toLocaleString("vi-VN")} con`
-                      : "Trống"}
+                      : "Chưa nhập đàn"}
                   </span>
-                  {level ? (
-                    <Badge variant={LEVEL_VARIANT[level]} className="px-2 py-0 text-[10px]">
-                      {TEMP_LEVEL_LABELS[level]}
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary" className="px-2 py-0 text-[10px]">
-                      Chờ dữ liệu
-                    </Badge>
-                  )}
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary-text">
+                    Chi tiết
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                  </span>
                 </div>
               </a>
             );
@@ -485,9 +568,17 @@ function RecentAlertsCard({ alerts, houses }: { alerts: AlertItem[]; houses: Hou
 
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader className="flex-row items-center justify-between pb-3">
-        <CardTitle className="font-bold">Cảnh báo gần đây</CardTitle>
-        <a href="#/alerts" className="text-xs font-semibold text-primary-text hover:underline">
+      <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
+        <div>
+          <CardTitle className="font-bold">Cảnh báo gần đây</CardTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {alerts.length > 0 ? `${alerts.length} cảnh báo cần theo dõi` : "Trạng thái an toàn"}
+          </p>
+        </div>
+        <a
+          href="#/alerts"
+          className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-text hover:underline"
+        >
           Xem tất cả →
         </a>
       </CardHeader>
@@ -503,7 +594,7 @@ function RecentAlertsCard({ alerts, houses }: { alerts: AlertItem[]; houses: Hou
             </p>
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-border/60">
             {alerts.slice(0, 5).map((alert) => {
               const isCritical = alert.severity === "critical";
               const isAttention = alert.severity === "attention";
@@ -511,39 +602,38 @@ function RecentAlertsCard({ alerts, houses }: { alerts: AlertItem[]; houses: Hou
                 <a
                   key={alert.id}
                   href="#/alerts"
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl border p-3 transition-colors hover:shadow-sm",
-                    isCritical
-                      ? "border-critical/30 bg-critical/10"
-                      : isAttention
-                        ? "border-attention/30 bg-attention/10"
-                        : "border-border bg-secondary/40",
-                  )}
+                  className="-mx-2 flex items-start gap-3 rounded-xl px-2 py-3 transition-colors first:pt-1 last:pb-1 hover:bg-secondary/50"
                 >
                   <div
                     className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white",
-                      isCritical ? "bg-critical" : isAttention ? "bg-attention" : "bg-cold",
+                      "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+                      isCritical
+                        ? "border-critical/30 bg-critical/14 text-critical"
+                        : isAttention
+                          ? "border-attention/30 bg-attention/14 text-attention"
+                          : "border-cold/30 bg-cold/14 text-cold",
                     )}
                   >
-                    <AlertTriangle className="h-5 w-5" aria-hidden />
+                    <AlertTriangle className="h-4 w-4" aria-hidden />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">{alert.title}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-semibold leading-snug text-foreground">
+                        {alert.title}
+                      </span>
                       <Badge variant={isCritical ? "critical" : isAttention ? "attention" : "cold"}>
-                        {isCritical ? "NGUY HIỂM" : isAttention ? "CẢNH BÁO" : "THÔNG TIN"}
+                        {isCritical ? "Nguy hiểm" : isAttention ? "Cảnh báo" : "Thông tin"}
                       </Badge>
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {alert.description}
                     </p>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    <div className="mt-1 text-[11px] text-muted-foreground">
                       {alert.minutesAgo <= 1 ? "Vừa xảy ra" : `${alert.minutesAgo} phút trước`} ·{" "}
                       {alert.houseCode}
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 </a>
               );
             })}
@@ -562,14 +652,17 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
 
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader className="flex-row items-center justify-between pb-3">
+      <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
         <div>
           <CardTitle className="font-bold">Tiến độ lứa nuôi (Chu kỳ 42 ngày)</CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Theo dõi ngày tuổi, giai đoạn sinh trưởng và tỷ lệ sống
           </p>
         </div>
-        <a href="#/flocks" className="text-xs font-semibold text-primary-text hover:underline">
+        <a
+          href="#/flocks"
+          className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-text hover:underline"
+        >
           Quản lý đàn →
         </a>
       </CardHeader>
@@ -579,7 +672,7 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
             Hiện chưa có đàn gà nào ở trạng thái đang nuôi.
           </div>
         ) : (
-          <div ref={listRef} className="space-y-3">
+          <div ref={listRef} className="divide-y divide-border/60">
             {activeFlocks.map(({ houseCode, flock }, index) => {
               const pct = Math.min(100, Math.max(4, Math.round((flock.ageInDays / 42) * 100)));
               const survivalNum =
@@ -589,13 +682,13 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                 <a
                   key={flock.id}
                   href={`#/flocks/${flock.id}`}
-                  className="block rounded-xl border border-border bg-secondary/40 p-3.5 transition-colors hover:border-primary/40 hover:bg-secondary/70"
+                  className="-mx-2 block rounded-xl px-2.5 py-3.5 transition-colors first:pt-1.5 last:pb-1.5 hover:bg-secondary/50"
                 >
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold text-foreground">
+                    <span className="min-w-0 truncate font-semibold text-foreground">
                       {houseCode} · <span className="font-mono">{flock.code}</span>
                     </span>
-                    <span className="text-xs font-semibold text-primary-text tabular">
+                    <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-text tabular">
                       {STAGE_LABELS[flock.stage]} · Ngày{" "}
                       <SmoothNumber
                         value={flock.ageInDays}
@@ -616,18 +709,18 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                     barClassName={cn(
                       "rounded-full",
                       flock.stage === "BROODING"
-                        ? "bg-attention"
+                        ? "gradient-primary"
                         : flock.stage === "GROWING"
                           ? "bg-cold"
-                          : "gradient-primary",
+                          : "bg-normal",
                     )}
                   />
-                  <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground tabular">
-                    <span>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground tabular">
+                    <span className="whitespace-nowrap">
                       {flock.currentCount.toLocaleString("vi-VN")} /{" "}
                       {flock.initialCount.toLocaleString("vi-VN")} con
                     </span>
-                    <span className="font-semibold text-normal">
+                    <span className="whitespace-nowrap font-semibold text-normal">
                       Tỷ lệ sống{" "}
                       {survivalNum !== null ? (
                         <SmoothNumber
@@ -687,55 +780,54 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
     : liveItems;
 
   return (
-    <Card className="glass-spotlight flex h-full flex-col border-2 border-primary/25 p-5">
+    <Card className="glass-spotlight flex h-full flex-col p-5">
       <div className="mb-3 flex items-center gap-3">
-        <div className="gradient-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm">
+        <div className="gradient-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-sm">
           <Sparkles className="h-5 w-5" aria-hidden />
         </div>
-        <div>
+        <div className="min-w-0">
           <h2 className="text-sm font-bold text-foreground">Đề xuất từ AI</h2>
           <p className="text-xs text-muted-foreground">Phân tích đa nguồn IoT & Vision</p>
         </div>
       </div>
 
-      <div className="flex-1 space-y-2.5">
+      <div className="flex-1 divide-y divide-border/60">
         {recs.length === 0 ? (
-          <div className="rounded-xl border border-primary/20 bg-card/80 p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="py-3 text-xs leading-relaxed text-muted-foreground">
             <p className="font-semibold text-foreground">Chưa có đề xuất điều khiển mới</p>
             <p className="mt-1">
-              Mọi đề xuất bật quạt / đèn sưởi đều chờ con người phê duyệt trước khi thực thi
-              (DEC-015).
+              Mọi đề xuất bật quạt hoặc đèn sưởi đều chờ người vận hành phê duyệt trước khi thực
+              thi.
             </p>
           </div>
         ) : (
           recs.map(({ houseCode, rec }) => {
             const st = recommendationStatus(rec.decision);
             return (
-              <div
-                key={rec.id}
-                className="rounded-xl border border-primary/20 bg-card/90 p-3 text-xs"
-              >
+              <div key={rec.id} className="py-3 first:pt-1 text-xs">
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span className="font-bold text-foreground">{houseCode}</span>
                   <Badge variant={st === "PENDING_APPROVAL" ? "attention" : "normal"}>
                     {st === "PENDING_APPROVAL" ? "Chờ duyệt" : "Đã ghi nhận"}
                   </Badge>
                 </div>
-                <p className="text-muted-foreground">{recommendationSummary(rec.decision)}</p>
+                <p className="leading-relaxed text-muted-foreground">
+                  {recommendationSummary(rec.decision)}
+                </p>
               </div>
             );
           })
         )}
 
-        <div className="rounded-xl border border-border/70 bg-card/70 p-3 text-xs text-muted-foreground">
-          <div className="flex items-center justify-between">
+        <div className="pt-3 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <Camera className="h-3.5 w-3.5 text-primary-text" aria-hidden />
               Camera AI Vision
             </span>
-            <span className="font-mono text-[11px]">YOLO11s</span>
+            <span className="font-mono text-[11px] text-muted-foreground">YOLO11s</span>
           </div>
-          <p className="mt-1">
+          <p className="mt-1 leading-relaxed">
             {model.aiJobs.length > 0
               ? `${model.aiJobs.length} lượt phân tích đã ghi nhận gần đây.`
               : "Sẵn sàng nhận diện & đếm gà từ ảnh/video."}
@@ -743,17 +835,17 @@ function AiRecommendationCard({ model, isDemo }: { model: DashboardModel; isDemo
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex gap-2 border-t border-border/60 pt-4">
         <a
           href="#/control"
-          className="gradient-primary flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95"
+          className="gradient-primary flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold text-primary-foreground shadow-sm transition-all hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Cpu className="h-3.5 w-3.5" aria-hidden />
           Điều khiển
         </a>
         <a
           href="#/camera"
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
+          className="flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-card/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Camera className="h-3.5 w-3.5" aria-hidden />
           Camera AI
@@ -1098,7 +1190,7 @@ function TempChart({
             left: `${Math.min(Math.max(activeCoord.x, 76), width - 86)}px`,
             top: `${Math.max(4, activeCoord.y - 34)}px`,
           }}
-          className="pointer-events-none absolute -translate-x-1/2 rounded-lg border border-border bg-card px-2.5 py-1 font-mono text-xs font-semibold text-foreground shadow-md tabular"
+          className="glass-popover pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold text-foreground tabular"
         >
           {activePoint.time} · <span className="text-critical">{formatVn(activePoint.temp)}°C</span>
           {activePoint.humidity !== null ? (
@@ -1125,8 +1217,8 @@ function DashboardSkeleton() {
         <Skeleton className="h-80 rounded-2xl" />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Skeleton className="h-72 rounded-2xl" />
         <Skeleton className="h-72 rounded-2xl lg:col-span-2" />
+        <Skeleton className="h-72 rounded-2xl" />
       </div>
     </div>
   );

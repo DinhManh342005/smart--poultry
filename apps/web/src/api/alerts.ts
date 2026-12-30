@@ -37,7 +37,7 @@ export const DEMO_ALERTS: Alert[] = [
     severity: "INFO",
     houseId: "h-c",
     title: "Dữ liệu độ ẩm không ổn định",
-    description: "3/12 điểm đo bị đánh dấu UNCERTAIN trong 6 giờ gần nhất.",
+    description: "3/12 điểm đo bị đánh dấu chưa chắc chắn (cần kiểm tra) trong 6 giờ gần nhất.",
     status: "ACKNOWLEDGED",
     acknowledgedAt: new Date(Date.now() - 30 * 60_000).toISOString(),
     createdAt: new Date(Date.now() - 90 * 60_000).toISOString(),

@@ -21,6 +21,7 @@ import {
   updateAdminUserStatus,
   updateMyProfile,
 } from "../api/admin";
+import { DEMO_HOUSE_NAMES } from "../api/devices";
 import { AUDIT_ACTOR_LABELS, AUDIT_OUTCOME_LABELS, ROLE_LABELS } from "../api/labels";
 import type { AuditLogEntry, AuditOutcome, RoleCode, UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -37,7 +38,34 @@ type SettingsTab = "profile" | "users" | "audit";
 const ALL_ROLES: RoleCode[] = ["ADMIN", "FARM_MANAGER", "STAFF"];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground placeholder:text-muted-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  UPSERT_THRESHOLDS: "Cập nhật ngưỡng cảnh báo",
+  CREATE_DEVICE_COMMAND: "Gửi lệnh điều khiển thiết bị",
+  COMPLETE_VISION_JOB: "Hoàn tất phân tích AI Vision",
+  UPDATE_CONTROL_MODE_AUTOMATIC: "Đổi chế độ sang Tự động",
+  UPDATE_CONTROL_MODE: "Cập nhật chế độ điều khiển",
+};
+
+const AUDIT_RESOURCE_LABELS: Record<string, string> = {
+  HOUSE_THRESHOLD: "Ngưỡng chuồng",
+  DEVICE_COMMAND: "Lệnh thiết bị",
+  ANALYSIS_JOB: "Lượt phân tích AI",
+  CONTROL_MODE: "Chế độ điều khiển",
+};
+
+function labelHouseId(houseId: string): string {
+  return DEMO_HOUSE_NAMES[houseId] ?? houseId;
+}
+
+function labelAuditAction(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+function labelAuditResource(resourceType: string): string {
+  return AUDIT_RESOURCE_LABELS[resourceType] ?? resourceType;
+}
 
 let settingsUidSeq = 0;
 function makeSettingsUid(prefix: string): string {
@@ -329,17 +357,15 @@ export function SettingsPage() {
 
   const visibleAudits = isDemo
     ? auditLogs.filter((entry) => {
-        if (
-          auditResourceFilter.trim() &&
-          !entry.resourceType.toLowerCase().includes(auditResourceFilter.trim().toLowerCase())
-        ) {
-          return false;
+        const resQ = auditResourceFilter.trim().toLowerCase();
+        if (resQ) {
+          const hay = `${entry.resourceType} ${labelAuditResource(entry.resourceType)}`.toLowerCase();
+          if (!hay.includes(resQ)) return false;
         }
-        if (
-          auditActionFilter.trim() &&
-          !entry.action.toLowerCase().includes(auditActionFilter.trim().toLowerCase())
-        ) {
-          return false;
+        const actQ = auditActionFilter.trim().toLowerCase();
+        if (actQ) {
+          const hay = `${entry.action} ${labelAuditAction(entry.action)}`.toLowerCase();
+          if (!hay.includes(actQ)) return false;
         }
         return true;
       })
@@ -396,91 +422,119 @@ export function SettingsPage() {
       ) : null}
 
       {tab === "profile" ? (
-        <Card className="cine-panel max-w-2xl p-5">
-          {loadingProfile ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner />
-              Đang tải thông tin hồ sơ…
+        <div className="cine-panel grid gap-4 lg:grid-cols-[1.45fr_1fr]">
+          <Card className="p-5">
+            {loadingProfile ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner />
+                Đang tải thông tin hồ sơ…
+              </div>
+            ) : (
+              <form className="space-y-4" onSubmit={(e) => void handleSaveProfile(e)}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+                  <div>
+                    <div className="text-base font-bold text-foreground">
+                      {profile?.fullName || profile?.username || user?.username || "—"}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      Tài khoản:{" "}
+                      <span className="font-mono text-foreground">
+                        {isDemo && user?.username
+                          ? user.username
+                          : (profile?.username ?? user?.username ?? "—")}
+                      </span>
+                      {" · "}Đăng nhập gần nhất:{" "}
+                      {profile?.lastLoginAt ? formatDate(profile.lastLoginAt) : "Phiên hiện tại"}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(profile?.roles ?? user?.roles ?? []).map((role) => (
+                      <StatusBadge key={role} tone="default">
+                        <Shield className="size-3" aria-hidden />
+                        {ROLE_LABELS[role]}
+                      </StatusBadge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
+                    <span className="mb-1 block">Họ và tên</span>
+                    <input
+                      maxLength={255}
+                      className={cn(inputClass, "w-full")}
+                      value={profileForm.fullName}
+                      onChange={(e) => setProfileForm((c) => ({ ...c, fullName: e.target.value }))}
+                      placeholder="Nguyễn Văn A"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    <span className="mb-1 block">Email liên hệ</span>
+                    <input
+                      type="email"
+                      maxLength={255}
+                      className={cn(inputClass, "w-full")}
+                      value={profileForm.email}
+                      onChange={(e) => setProfileForm((c) => ({ ...c, email: e.target.value }))}
+                      placeholder="user@smartpoultry.vn"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    <span className="mb-1 block">Số điện thoại</span>
+                    <input
+                      maxLength={50}
+                      className={cn(inputClass, "w-full")}
+                      value={profileForm.phone}
+                      onChange={(e) => setProfileForm((c) => ({ ...c, phone: e.target.value }))}
+                      placeholder="0908 xxx xxx"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex justify-end border-t border-border/60 pt-3">
+                  <Button type="submit" size="sm" disabled={savingProfile}>
+                    {savingProfile ? "Đang lưu…" : "Lưu hồ sơ cá nhân"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Card>
+
+          <Card className="flex flex-col justify-between gap-4 p-5">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Shield className="size-4 text-primary-text" aria-hidden />
+                <h2 className="text-sm font-semibold text-foreground">Phạm vi quyền & Chuồng phụ trách</h2>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {isAdmin
+                  ? "Tài khoản có quyền quản trị toàn bộ trang trại, cấu hình ngưỡng, điều khiển thiết bị và quản lý nhân sự."
+                  : "Quyền thao tác và giám sát được áp dụng theo vai trò và danh sách chuồng được phân công."}
+              </p>
+              <div className="space-y-2 border-t border-border/60 pt-3">
+                <div className="text-xs font-semibold text-muted-foreground">
+                  Chuồng được gán
+                </div>
+                {profile?.houseAssignments && profile.houseAssignments.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.houseAssignments.map((hid) => (
+                      <StatusBadge key={hid} tone="secondary">
+                        {labelHouseId(hid)}
+                      </StatusBadge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {isAdmin ? "Toàn trang trại" : "Chưa gán chuồng cụ thể"}
+                  </p>
+                )}
+              </div>
             </div>
-          ) : (
-            <form className="space-y-4" onSubmit={(e) => void handleSaveProfile(e)}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                <div>
-                  <div className="font-mono text-base font-bold text-foreground">
-                    {profile?.username ?? user?.username ?? "—"}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    Đăng nhập gần nhất:{" "}
-                    {profile?.lastLoginAt ? formatDate(profile.lastLoginAt) : "Phiên hiện tại"}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(profile?.roles ?? user?.roles ?? []).map((role) => (
-                    <StatusBadge key={role} tone="default">
-                      <Shield className="size-3" aria-hidden />
-                      {ROLE_LABELS[role]}
-                    </StatusBadge>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
-                  <span className="mb-1 block">Họ và tên</span>
-                  <input
-                    maxLength={255}
-                    className={cn(inputClass, "w-full")}
-                    value={profileForm.fullName}
-                    onChange={(e) => setProfileForm((c) => ({ ...c, fullName: e.target.value }))}
-                    placeholder="Nguyễn Văn A"
-                  />
-                </label>
-                <label className="text-xs font-semibold text-muted-foreground">
-                  <span className="mb-1 block">Email liên hệ</span>
-                  <input
-                    type="email"
-                    maxLength={255}
-                    className={cn(inputClass, "w-full")}
-                    value={profileForm.email}
-                    onChange={(e) => setProfileForm((c) => ({ ...c, email: e.target.value }))}
-                    placeholder="user@smartpoultry.vn"
-                  />
-                </label>
-                <label className="text-xs font-semibold text-muted-foreground">
-                  <span className="mb-1 block">Số điện thoại</span>
-                  <input
-                    maxLength={50}
-                    className={cn(inputClass, "w-full")}
-                    value={profileForm.phone}
-                    onChange={(e) => setProfileForm((c) => ({ ...c, phone: e.target.value }))}
-                    placeholder="0908 xxx xxx"
-                  />
-                </label>
-              </div>
-
-              {profile?.houseAssignments ? (
-                <div className="rounded-md border border-border/60 bg-secondary/35 px-3 py-2 text-xs">
-                  <span className="font-semibold text-foreground">Phạm vi chuồng được gán: </span>
-                  {profile.houseAssignments.length > 0 ? (
-                    <span className="font-mono text-muted-foreground">
-                      {profile.houseAssignments.join(", ")}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {isAdmin ? "Toàn trang trại" : "Chưa gán chuồng cụ thể"}
-                    </span>
-                  )}
-                </div>
-              ) : null}
-
-              <div className="flex justify-end border-t border-border/60 pt-3">
-                <Button type="submit" size="sm" disabled={savingProfile}>
-                  {savingProfile ? "Đang lưu…" : "Lưu hồ sơ cá nhân"}
-                </Button>
-              </div>
-            </form>
-          )}
-        </Card>
+            <div className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
+              Phiên làm việc: <span className="font-medium text-foreground">{isDemo ? "Chế độ Demo mô phỏng" : "Kết nối máy chủ trực tiếp"}</span>
+            </div>
+          </Card>
+        </div>
       ) : tab === "users" && isAdmin ? (
         <div key="admin-users" className="cine-panel space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,11 +672,11 @@ export function SettingsPage() {
               <table className="w-full text-sm">
                 <thead className="border-b border-border/70 bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Tài khoản</th>
-                    <th className="px-4 py-3">Họ tên & Liên hệ</th>
-                    <th className="px-4 py-3">Vai trò</th>
-                    <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
+                    <th className="whitespace-nowrap px-4 py-3">Tài khoản</th>
+                    <th className="whitespace-nowrap px-4 py-3">Họ tên & Liên hệ</th>
+                    <th className="whitespace-nowrap px-4 py-3">Vai trò</th>
+                    <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -631,7 +685,7 @@ export function SettingsPage() {
                     const primaryRole = item.roles[0] ?? "STAFF";
                     return (
                       <tr key={item.id} className="hover:bg-secondary/35">
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="font-mono text-xs font-bold text-foreground">
                             {item.username}
                           </div>
@@ -645,13 +699,13 @@ export function SettingsPage() {
                           <div className="font-medium text-foreground">{item.fullName ?? "—"}</div>
                           <div className="text-xs text-muted-foreground">{item.email ?? "—"}</div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <select
                             aria-label={`Vai trò của ${item.username}`}
                             disabled={busy}
                             value={primaryRole}
                             onChange={(e) => void handleCycleRole(item, e.target.value as RoleCode)}
-                            className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground"
+                            className="h-8 rounded-xl border border-input bg-card/70 px-2.5 text-xs text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                           >
                             {ALL_ROLES.map((r) => (
                               <option key={r} value={r}>
@@ -660,7 +714,7 @@ export function SettingsPage() {
                             ))}
                           </select>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="flex flex-wrap gap-1.5">
                             <StatusBadge tone={item.isActive ? "normal" : "secondary"}>
                               {item.isActive ? "Đang hoạt động" : "Ngưng kích hoạt"}
@@ -670,8 +724,8 @@ export function SettingsPage() {
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
                             <Button
                               variant="outline"
                               size="sm"
@@ -693,8 +747,11 @@ export function SettingsPage() {
                               )}
                             </Button>
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
+                              className={cn(
+                                item.isActive && "hover:border-critical/50 hover:text-critical",
+                              )}
                               disabled={busy}
                               onClick={() =>
                                 void handleToggleStatus(item, { isActive: !item.isActive })
@@ -714,34 +771,39 @@ export function SettingsPage() {
         </div>
       ) : (
         <div key="admin-audit" className="cine-panel space-y-4">
-          <Card className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <Card className="flex flex-wrap items-center justify-between gap-2 p-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 aria-label="Lọc theo loại tài nguyên"
-                placeholder="Loại tài nguyên (vd DEVICE_COMMAND)…"
-                className={cn(inputClass, "w-60 font-mono text-xs")}
+                placeholder="Lọc loại tài nguyên (vd. Lệnh thiết bị)…"
+                className={cn(inputClass, "w-72 text-xs")}
                 value={auditResourceFilter}
                 onChange={(e) => setAuditResourceFilter(e.target.value)}
               />
               <input
                 aria-label="Lọc theo hành động"
-                placeholder="Hành động (vd UPSERT)…"
-                className={cn(inputClass, "w-52 font-mono text-xs")}
+                placeholder="Lọc hành động (vd. Cập nhật)…"
+                className={cn(inputClass, "w-60 text-xs")}
                 value={auditActionFilter}
                 onChange={(e) => setAuditActionFilter(e.target.value)}
               />
             </div>
-            {!isDemo ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={loadingAudit}
-                onClick={() => setAuditReloadKey((k) => k + 1)}
-              >
-                <RefreshCw className={cn("size-4", loadingAudit && "animate-spin")} aria-hidden />
-                Làm mới
-              </Button>
-            ) : null}
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground tabular">
+                {visibleAudits.length} bản ghi
+              </span>
+              {!isDemo ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loadingAudit}
+                  onClick={() => setAuditReloadKey((k) => k + 1)}
+                >
+                  <RefreshCw className={cn("size-4", loadingAudit && "animate-spin")} aria-hidden />
+                  Làm mới
+                </Button>
+              ) : null}
+            </div>
           </Card>
 
           {loadingAudit ? (
@@ -758,20 +820,20 @@ export function SettingsPage() {
               <table className="w-full text-sm">
                 <thead className="border-b border-border/70 bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Thời điểm</th>
-                    <th className="px-4 py-3">Tác nhân</th>
-                    <th className="px-4 py-3">Hành động</th>
-                    <th className="px-4 py-3">Tài nguyên</th>
-                    <th className="px-4 py-3">Kết quả</th>
+                    <th className="whitespace-nowrap px-4 py-3">Thời điểm</th>
+                    <th className="whitespace-nowrap px-4 py-3">Tác nhân</th>
+                    <th className="whitespace-nowrap px-4 py-3">Hành động</th>
+                    <th className="whitespace-nowrap px-4 py-3">Tài nguyên</th>
+                    <th className="whitespace-nowrap px-4 py-3">Kết quả</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
                   {visibleAudits.map((entry) => (
                     <tr key={entry.id} className="hover:bg-secondary/35">
-                      <td className="px-4 py-3 text-xs text-muted-foreground tabular">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular">
                         {formatDate(entry.createdAt)}
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">
                         <span className="font-semibold text-foreground">
                           {AUDIT_ACTOR_LABELS[entry.actorType]}
                         </span>
@@ -781,19 +843,21 @@ export function SettingsPage() {
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">
-                        {entry.action}
+                      <td className="px-4 py-3 text-xs">
+                        <span className="font-semibold text-foreground">
+                          {labelAuditAction(entry.action)}
+                        </span>
                         {entry.errorMessage ? (
-                          <span className="block font-sans text-critical">
-                            {entry.errorMessage}
-                          </span>
+                          <span className="mt-0.5 block text-critical">{entry.errorMessage}</span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {entry.resourceType}
-                        {entry.resourceId ? ` · ${entry.resourceId}` : ""}
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {labelAuditResource(entry.resourceType)}
+                        </span>
+                        {entry.resourceId ? ` · ${labelHouseId(entry.resourceId)}` : ""}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge tone={outcomeTone(entry.outcome)}>
                           {AUDIT_OUTCOME_LABELS[entry.outcome]}
                         </StatusBadge>

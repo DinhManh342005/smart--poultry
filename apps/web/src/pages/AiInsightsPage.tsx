@@ -49,7 +49,7 @@ const HORIZON_OPTIONS = [
 ] as const;
 
 const selectClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 const RISK_LEVEL_LABELS: Record<string, string> = {
   LOW: "Rủi ro thấp",
@@ -58,6 +58,55 @@ const RISK_LEVEL_LABELS: Record<string, string> = {
   HIGH: "Rủi ro cao",
   CRITICAL: "Nguy hiểm",
 };
+
+const FACTOR_LABELS: Record<string, string> = {
+  temperatureRisk: "Rủi ro nhiệt độ",
+  humidityRisk: "Rủi ro độ ẩm",
+  nh3Risk: "Rủi ro khí NH₃",
+  airQualityRisk: "Rủi ro chất lượng không khí",
+  dataFreshness: "Độ mới dữ liệu",
+  flockPresence: "Trạng thái đàn",
+  sensorHealth: "Tình trạng cảm biến",
+  latestObserved: "Giá trị quan sát mới nhất",
+  delta: "Chênh lệch dự báo",
+  trend: "Xu hướng",
+  zScorePeak: "Đỉnh lệch chuẩn (Z-score)",
+  samplesEvaluated: "Số mẫu đánh giá",
+  staleSamples: "Số mẫu trễ tín hiệu",
+};
+
+const ACTION_CODE_LABELS: Record<string, string> = {
+  MAINTAIN_VENTILATION: "Duy trì thông gió",
+  INCREASE_VENTILATION: "Tăng thông gió",
+  CHECK_WATER_SYSTEM: "Kiểm tra hệ thống nước",
+  MONITOR_AFTERNOON_PEAK: "Theo dõi đỉnh nhiệt chiều",
+  PREHEAT_BEFORE_PLACEMENT: "Sưởi ấm trước khi nhập đàn",
+  TURN_ON_FAN: "Bật quạt thông gió",
+  TURN_ON_HEATER: "Bật đèn sưởi",
+};
+
+const ANOMALY_FLAG_LABELS: Record<string, string> = {
+  SUSTAINED_DRIFT: "Trôi chỉ số kéo dài",
+  SPIKE: "Tăng đột biến",
+  DROP: "Giảm đột biến",
+  STALE_DATA: "Dữ liệu bị trễ",
+};
+
+const AI_MODEL_LABELS: Record<string, string> = {
+  rule_baseline: "Luật ngưỡng cơ sở",
+  timeseries_regression: "Hồi quy chuỗi thời gian",
+  anomaly_baseline: "Phát hiện bất thường cơ sở",
+  rolling_zscore_iqr: "Rolling Z-score & IQR",
+};
+
+function labelAiKey(key: string): string {
+  return FACTOR_LABELS[key] ?? key;
+}
+
+function labelAiModel(name?: string): string {
+  if (!name) return "—";
+  return AI_MODEL_LABELS[name] ?? name;
+}
 
 function riskTone(level?: string): BadgeTone {
   const upper = (level ?? "").toUpperCase();
@@ -198,14 +247,14 @@ export function AiInsightsPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isDemo
-              ? "Đang xem kết quả mô phỏng (SIMULATED) — không gọi AI Service thật."
+              ? "Đang xem kết quả mô phỏng — không gọi dịch vụ AI trực tiếp."
               : "Đánh giá rủi ro tổng hợp, dự báo môi trường ngắn hạn và phát hiện bất thường theo từng chuồng."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="#/control"
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary-text transition-colors hover:bg-secondary"
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-border bg-card/70 px-3 text-xs font-semibold text-primary-text backdrop-blur-md transition-colors hover:bg-secondary"
           >
             Duyệt đề xuất ở Điều khiển
             <ArrowRight className="size-3.5" aria-hidden />
@@ -221,7 +270,7 @@ export function AiInsightsPage() {
 
       <div
         role="note"
-        className="cine-sheen flex items-start gap-3 rounded-md border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
+        className="cine-sheen flex items-start gap-3 rounded-xl border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
       >
         <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
         <div className="space-y-0.5">
@@ -229,7 +278,7 @@ export function AiInsightsPage() {
             <span className="font-semibold">
               Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y
             </span>
-            <StatusBadge tone="attention">NOT_A_DIAGNOSIS</StatusBadge>
+            <StatusBadge tone="attention">Chỉ mang tính tham khảo</StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
             AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết
@@ -329,12 +378,11 @@ export function AiInsightsPage() {
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground tabular">
                       Mô hình:{" "}
-                      <span className="font-mono text-foreground">
-                        {shownRisk.modelName ?? "—"}
+                      <span className="font-medium text-foreground">
+                        {labelAiModel(shownRisk.modelName)}
                       </span>{" "}
                       (<span className="font-mono">{shownRisk.modelVersion ?? "—"}</span>)
-                      {shownRisk.ruleVersion ? ` · Luật ${shownRisk.ruleVersion}` : ""} · Tạo lúc{" "}
-                      {formatDate(shownRisk.generatedAt)}
+                      {" · "}Tạo lúc {formatDate(shownRisk.generatedAt)}
                     </p>
                   </div>
                 </div>
@@ -377,7 +425,7 @@ export function AiInsightsPage() {
                             key={key}
                             className="flex items-baseline justify-between gap-4 py-1.5"
                           >
-                            <dt className="font-mono text-muted-foreground">{key}</dt>
+                            <dt className="font-medium text-muted-foreground">{labelAiKey(key)}</dt>
                             <dd className="text-right font-semibold text-foreground">
                               {formatEntryValue(value)}
                             </dd>
@@ -415,8 +463,8 @@ export function AiInsightsPage() {
                       <Card key={idx} className="cine-interactive p-4">
                         <div className="flex flex-wrap items-center gap-2">
                           {typeof rec.actionCode === "string" ? (
-                            <span className="font-mono text-xs font-semibold text-primary-text">
-                              {rec.actionCode}
+                            <span className="text-xs font-semibold text-primary-text">
+                              {ACTION_CODE_LABELS[rec.actionCode] ?? rec.actionCode}
                             </span>
                           ) : null}
                           {typeof rec.targetType === "string" ? (
@@ -446,7 +494,7 @@ export function AiInsightsPage() {
           className="cine-panel space-y-4"
           aria-label="Dự báo môi trường"
         >
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+          <Card className="flex flex-wrap items-center gap-3 p-3.5">
             <span className="text-xs font-semibold text-muted-foreground">Chân trời dự báo</span>
             <SlidingTabs
               role="group"
@@ -457,7 +505,7 @@ export function AiInsightsPage() {
               onChange={(next) => setHorizonMinutes(Number(next))}
               items={HORIZON_OPTIONS}
             />
-          </div>
+          </Card>
 
           {!shownForecast ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
@@ -495,7 +543,10 @@ export function AiInsightsPage() {
                       : "—"}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Mô hình: <span className="font-mono">{shownForecast.modelName ?? "—"}</span>
+                    Mô hình:{" "}
+                    <span className="font-medium text-foreground">
+                      {labelAiModel(shownForecast.modelName)}
+                    </span>
                   </div>
                 </Card>
 
@@ -524,7 +575,7 @@ export function AiInsightsPage() {
                   <dl className="mt-2 divide-y divide-border/50 text-xs">
                     {Object.entries(shownForecast.baselineComparison).map(([key, value]) => (
                       <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
-                        <dt className="font-mono text-muted-foreground">{key}</dt>
+                        <dt className="font-medium text-muted-foreground">{labelAiKey(key)}</dt>
                         <dd className="text-right font-mono font-semibold text-foreground tabular">
                           {formatEntryValue(value)}
                         </dd>
@@ -579,15 +630,17 @@ export function AiInsightsPage() {
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     Phương pháp:{" "}
-                    <span className="font-mono">{shownAnomaly.baselineMethod ?? "—"}</span>
+                    <span className="font-medium text-foreground">
+                      {labelAiModel(shownAnomaly.baselineMethod)}
+                    </span>
                   </div>
                 </Card>
                 <Card className="cine-interactive p-4">
                   <div className="text-xs font-semibold text-muted-foreground">
                     Thông tin mô hình
                   </div>
-                  <div className="mt-1 truncate font-mono text-sm font-semibold text-foreground">
-                    {shownAnomaly.modelName ?? "—"}
+                  <div className="mt-1 truncate text-sm font-semibold text-foreground">
+                    {labelAiModel(shownAnomaly.modelName)}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground tabular">
                     v{shownAnomaly.modelVersion ?? "—"} · {formatDate(shownAnomaly.generatedAt)}
@@ -608,7 +661,9 @@ export function AiInsightsPage() {
                     {shownAnomaly.flags.map((flag, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <StatusBadge tone="attention">
-                          {typeof flag.type === "string" ? flag.type : "Bất thường"}
+                          {typeof flag.type === "string"
+                            ? (ANOMALY_FLAG_LABELS[flag.type] ?? flag.type)
+                            : "Bất thường"}
                         </StatusBadge>
                         <span>{readText(flag, ["message", "summary", "description"])}</span>
                       </li>
@@ -619,7 +674,7 @@ export function AiInsightsPage() {
                   <dl className="mt-4 divide-y divide-border/50 border-t border-border pt-3 text-xs">
                     {Object.entries(shownAnomaly.evidence).map(([key, value]) => (
                       <div key={key} className="flex items-baseline justify-between gap-4 py-1.5">
-                        <dt className="font-mono text-muted-foreground">{key}</dt>
+                        <dt className="font-medium text-muted-foreground">{labelAiKey(key)}</dt>
                         <dd className="text-right font-mono font-semibold text-foreground tabular">
                           {formatEntryValue(value)}
                         </dd>
@@ -648,7 +703,7 @@ export function AiInsightsPage() {
         </div>
         <a
           href="#/camera"
-          className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold text-primary-text transition-colors hover:bg-secondary"
+          className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-border bg-secondary/60 px-3 text-xs font-semibold text-primary-text transition-colors hover:bg-secondary"
         >
           Mở Camera & AI Vision
           <ArrowRight className="size-3.5" aria-hidden />

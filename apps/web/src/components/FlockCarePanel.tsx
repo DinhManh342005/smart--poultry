@@ -68,7 +68,7 @@ const VACCINE_TYPES: VaccineType[] = ["LIVE", "INACTIVATED", "RECOMBINANT"];
 const VACCINATION_ROUTES: VaccinationRoute[] = ["DRINKING_WATER", "SPRAY", "INJECTION", "EYE_DROP"];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 function todayDateString(): string {
   const now = new Date();
@@ -670,7 +670,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
               hệ số FCR.
             </Card>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border bg-card">
+            <div className="glass-surface overflow-x-auto rounded-2xl border">
               <table className="w-full text-sm">
                 <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
@@ -778,7 +778,7 @@ export function FlockCarePanel({ flockId, isDemo, canRecord, flockActive }: Floc
               bất thường sức khoẻ.
             </Card>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border bg-card">
+            <div className="glass-surface overflow-x-auto rounded-2xl border">
               <table className="w-full text-sm">
                 <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
