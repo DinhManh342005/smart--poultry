@@ -440,6 +440,71 @@ html[data-theme-rippling="1"] *::after {
   animation-play-state: paused !important;
 }
 
+/* 4 thẻ KPI Bảng điều khiển: đường kẻ nối hết khung vẽ trượt trái → phải + ánh glow dịu đồng bộ lúc số chạy */
+@keyframes kpi-accent-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.45;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes kpi-accent-glow {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scaleX(0.35);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  100% {
+    opacity: 0.34;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+@keyframes kpi-value-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kpi-accent-bar {
+    transform-origin: left center;
+    animation: kpi-accent-draw 780ms cubic-bezier(0.16, 1, 0.3, 1) var(--kpi-delay, 0ms) both;
+  }
+
+  .kpi-accent-glow {
+    transform-origin: left top;
+    animation: kpi-accent-glow 1150ms cubic-bezier(0.22, 1, 0.36, 1) var(--kpi-delay, 0ms) both;
+  }
+
+  .kpi-value-enter {
+    animation: kpi-value-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) var(--kpi-delay, 0ms) both;
+  }
+}
+
+:root[data-motion="reduce"] .kpi-accent-bar,
+:root[data-motion="reduce"] .kpi-accent-glow,
+:root[data-motion="reduce"] .kpi-value-enter {
+  animation: none !important;
+  transform: none !important;
+}
+
+:root[data-motion="reduce"] .kpi-accent-glow {
+  opacity: 0.34;
+}
+
 :root[data-motion="reduce"][data-desktop-transition] .desktop-shell-surface {
   transition: none !important;
   animation: none !important;

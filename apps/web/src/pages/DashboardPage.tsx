@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   AlertTriangle,
   Bird,
@@ -173,48 +173,54 @@ type KpiTone = "primary" | "cold" | "attention" | "critical" | "normal";
 
 const KPI_TONE_STYLES: Record<
   KpiTone,
-  { medallion: string; aura: string; accentBar: string; value: string }
+  { medallion: string; aura: string; accentBar: string; accentGlow: string; value: string }
 > = {
   primary: {
     medallion: "border-primary/25 bg-primary/14 text-primary-text",
     aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(245_158_11_/_0.14),transparent_70%)]",
     accentBar: "bg-primary",
+    accentGlow: "bg-[radial-gradient(72%_100%_at_50%_0%,rgb(245_158_11_/_0.32),transparent_72%)]",
     value: "text-foreground",
   },
   cold: {
     medallion: "border-cold/25 bg-cold/14 text-cold",
     aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(59_130_246_/_0.14),transparent_70%)]",
     accentBar: "bg-cold",
+    accentGlow: "bg-[radial-gradient(72%_100%_at_50%_0%,rgb(59_130_246_/_0.32),transparent_72%)]",
     value: "text-foreground",
   },
   attention: {
     medallion: "border-attention/30 bg-attention/14 text-attention",
     aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(245_158_11_/_0.16),transparent_70%)]",
     accentBar: "bg-attention",
+    accentGlow: "bg-[radial-gradient(72%_100%_at_50%_0%,rgb(245_158_11_/_0.34),transparent_72%)]",
     value: "text-attention",
   },
   critical: {
     medallion: "border-critical/30 bg-critical/14 text-critical",
     aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(239_68_68_/_0.16),transparent_70%)]",
     accentBar: "bg-critical",
+    accentGlow: "bg-[radial-gradient(72%_100%_at_50%_0%,rgb(239_68_68_/_0.34),transparent_72%)]",
     value: "text-critical",
   },
   normal: {
     medallion: "border-normal/25 bg-normal/14 text-normal",
     aura: "bg-[radial-gradient(80%_80%_at_100%_0%,rgb(16_185_129_/_0.14),transparent_70%)]",
     accentBar: "bg-normal",
+    accentGlow: "bg-[radial-gradient(72%_100%_at_50%_0%,rgb(16_185_129_/_0.32),transparent_72%)]",
     value: "text-foreground",
   },
 };
 
 function StatGrid({ model }: { model: DashboardModel }) {
   const alertTone: KpiTone = model.counts.openAlerts > 0 ? "critical" : "normal";
+  const activeDataHouses = model.houses.filter((h) => h.dataState !== "no-data").length;
 
   const cards: Array<{
     href: string;
     label: string;
     value: number;
-    sub: string;
+    sub: ReactNode;
     tone: KpiTone;
     icon: LucideIcon;
   }> = [
@@ -222,7 +228,11 @@ function StatGrid({ model }: { model: DashboardModel }) {
       href: "#/farms",
       label: "Khu vực chuồng",
       value: model.counts.totalHouses,
-      sub: `${model.houses.filter((h) => h.dataState !== "no-data").length} đang gửi dữ liệu`,
+      sub: (
+        <>
+          <SmoothNumber value={activeDataHouses} duration={780} delay={60} /> đang gửi dữ liệu
+        </>
+      ),
       tone: "primary",
       icon: Warehouse,
     },
@@ -230,7 +240,12 @@ function StatGrid({ model }: { model: DashboardModel }) {
       href: "#/flocks",
       label: "Lứa nuôi hoạt động",
       value: model.counts.activeFlocks,
-      sub: `Tổng ${model.flockSummary.birds.toLocaleString("vi-VN")} con đang nuôi`,
+      sub: (
+        <>
+          Tổng <SmoothNumber value={model.flockSummary.birds} duration={960} delay={130} /> con đang
+          nuôi
+        </>
+      ),
       tone: "cold",
       icon: Bird,
     },
@@ -254,9 +269,11 @@ function StatGrid({ model }: { model: DashboardModel }) {
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((item) => {
+      {cards.map((item, index) => {
         const Icon = item.icon;
         const tone = KPI_TONE_STYLES[item.tone];
+        const delayMs = index * 85;
+        const delayStyle = { "--kpi-delay": `${delayMs}ms` } as CSSProperties;
         return (
           <a
             key={item.href}
@@ -264,18 +281,35 @@ function StatGrid({ model }: { model: DashboardModel }) {
             className="glass-surface cine-interactive group relative block overflow-hidden rounded-2xl border p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div aria-hidden className={cn("pointer-events-none absolute inset-0", tone.aura)} />
+            {/* Quầng sáng glow dịu phía dưới đường kẻ đỉnh, nở sáng đồng bộ khi đường kẻ & số chạy */}
             <span
               aria-hidden
+              style={delayStyle}
               className={cn(
-                "pointer-events-none absolute inset-x-5 top-0 h-[2px] rounded-b-full opacity-75",
+                "kpi-accent-glow pointer-events-none absolute inset-x-0 top-0 h-10 transition-opacity duration-300 group-hover:opacity-80",
+                tone.accentGlow,
+              )}
+            />
+            {/* Đường kẻ màu kéo dài sát 2 mép để bo góc rounded-2xl của thẻ cắt vát tự nhiên */}
+            <span
+              aria-hidden
+              style={delayStyle}
+              className={cn(
+                "kpi-accent-bar pointer-events-none absolute inset-x-0 top-0 h-[2px]",
                 tone.accentBar,
               )}
             />
             <div className="relative flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-muted-foreground">{item.label}</div>
-                <div className={cn("mt-2 font-mono text-3xl font-bold leading-none tabular", tone.value)}>
-                  {item.value}
+                <div
+                  style={delayStyle}
+                  className={cn(
+                    "kpi-value-enter mt-2 font-mono text-3xl font-bold leading-none tabular",
+                    tone.value,
+                  )}
+                >
+                  <SmoothNumber value={item.value} duration={860} delay={delayMs} />
                 </div>
                 <div className="mt-2 truncate text-xs text-muted-foreground">{item.sub}</div>
               </div>
