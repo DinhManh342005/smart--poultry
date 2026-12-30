@@ -10,6 +10,7 @@ import { DesktopWindowControls } from "../components/DesktopWindowControls";
 import { FarmScene } from "../components/FarmScene";
 import { useDesktopWindowState } from "../lib/desktop";
 import { captureBrandLogoRect, type LogoMorphSnapshot } from "../lib/logoMorph";
+import { useMotionPreference } from "../lib/motion";
 import { cn } from "../lib/utils";
 
 export function LoginPage({
@@ -18,8 +19,14 @@ export function LoginPage({
   onBeforeEnterApp?: (snapshot: LogoMorphSnapshot | null) => void;
 }) {
   const { login, demoLogin, sessionNotice, clearSessionNotice } = useAuth();
-  const { isDesktop, maximized, fullscreen } = useDesktopWindowState();
-  const desktopFloating = isDesktop && !maximized && !fullscreen;
+  const { isDesktop, maximized, morph } = useDesktopWindowState();
+  const { reduced } = useMotionPreference();
+  const desktopMorphClass =
+    isDesktop && !reduced && morph !== "idle"
+      ? morph === "expand"
+        ? "desktop-window-morph--expand"
+        : "desktop-window-morph--restore"
+      : undefined;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -139,16 +146,16 @@ export function LoginPage({
     <main
       className={cn(
         "dark login-enter relative overflow-hidden bg-background text-foreground",
-        isDesktop ? "h-full w-full" : "min-h-[100dvh]",
-        desktopFloating &&
-          "rounded-[22px] border border-white/16 shadow-[0_24px_60px_-16px_rgb(0_0_0_/_0.78)]",
+        isDesktop
+          ? "h-full w-full rounded-xl border border-white/16 shadow-[0_20px_50px_-16px_rgb(0_0_0_/_0.72)]"
+          : "min-h-[100dvh]",
+        desktopMorphClass,
       )}
     >
-      {/* Dải kéo cửa sổ vô hình trên bầu trời (chỉ bật trên Desktop) */}
+      {/* Dải kéo cửa sổ vô hình trên bầu trời (chỉ bật trên Desktop, không double-click phóng to) */}
       {isDesktop ? (
         <div
           aria-hidden="true"
-          onDoubleClick={() => void window.smartPoultryDesktop?.toggleMaximizeWindow?.()}
           className="desktop-drag-region absolute inset-x-0 top-0 z-[15] h-16"
         />
       ) : null}
@@ -475,12 +482,7 @@ export function LoginPage({
 
   if (isDesktop) {
     return (
-      <div
-        className={cn(
-          "h-screen w-screen overflow-hidden",
-          desktopFloating ? "bg-[rgb(8_14_25_/_0.42)] p-2.5" : "bg-[#080f1a] p-0",
-        )}
-      >
+      <div className="h-screen w-screen overflow-hidden bg-[rgb(8_14_25_/_0.08)] p-2">
         {sceneMain}
       </div>
     );

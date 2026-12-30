@@ -258,8 +258,6 @@ function buildApplicationMenu() {
         { role: "resetZoom", label: "Kích thước mặc định" },
         { role: "zoomIn", label: "Phóng to" },
         { role: "zoomOut", label: "Thu nhỏ" },
-        { type: "separator" },
-        { role: "togglefullscreen", label: "Toàn màn hình" },
         ...(!app.isPackaged ? [{ type: "separator" }, { role: "toggleDevTools", label: "Công cụ lập trình (DevTools)" }] : []),
       ],
     },

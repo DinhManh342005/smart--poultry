@@ -290,13 +290,81 @@ html.desktop-acrylic-host body {
   -webkit-app-region: no-drag;
 }
 
+/* Sân khấu nội dung trên Desktop: nền kính bán trong suốt (~74–76%) để ánh sáng Windows 11 Acrylic
+   thấm dịu qua vùng thoáng mà vẫn đảm bảo chữ & biểu đồ đạt chuẩn tương phản WCAG AA. */
 .desktop-stage.app-ambient-bg {
+  background-color: transparent;
+  background-image:
+    radial-gradient(50% 44% at 6% 4%, rgb(245 158 11 / 0.14), transparent 62%),
+    radial-gradient(46% 40% at 94% 8%, rgb(59 130 246 / 0.11), transparent 62%),
+    radial-gradient(52% 44% at 62% 96%, rgb(16 185 129 / 0.09), transparent 64%),
+    linear-gradient(
+      155deg,
+      rgb(248 246 242 / 0.78) 0%,
+      rgb(241 239 233 / 0.72) 50%,
+      rgb(239 242 247 / 0.76) 100%
+    );
   background-attachment: local;
+}
+
+.dark .desktop-stage.app-ambient-bg {
+  background-color: transparent;
+  background-image:
+    radial-gradient(48% 44% at 10% 6%, rgb(245 158 11 / 0.16), transparent 62%),
+    radial-gradient(46% 42% at 90% 12%, rgb(59 130 246 / 0.16), transparent 62%),
+    radial-gradient(50% 44% at 55% 94%, rgb(16 185 129 / 0.1), transparent 64%),
+    linear-gradient(
+      155deg,
+      rgb(7 13 22 / 0.78) 0%,
+      rgb(13 22 38 / 0.72) 50%,
+      rgb(10 18 32 / 0.76) 100%
+    );
 }
 
 .desktop-stage.app-ambient-bg::before,
 .desktop-stage.app-ambient-bg::after {
   position: absolute;
+}
+
+/* Hoạt ảnh chuyển trạng thái Phóng to ↔ Khôi phục trên Desktop (không chạy khi kéo cạnh cửa sổ) */
+@keyframes desktop-window-expand {
+  from {
+    opacity: 0.88;
+    transform: scale(0.986);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes desktop-window-restore {
+  from {
+    opacity: 0.9;
+    transform: scale(1.014);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-window-morph--expand {
+    will-change: transform, opacity;
+    animation: desktop-window-expand 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .desktop-window-morph--restore {
+    will-change: transform, opacity;
+    animation: desktop-window-restore 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+:root[data-motion="reduce"] .desktop-window-morph--expand,
+:root[data-motion="reduce"] .desktop-window-morph--restore {
+  animation: none !important;
+  will-change: auto;
 }
 
 /* ===== Frosted Glassmorphism + demoUI Gradients ===== */

@@ -186,8 +186,13 @@ export function Layout({
   const { theme, toggle } = useTheme();
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
-  const { isDesktop, maximized, fullscreen } = useDesktopWindowState();
-  const desktopFloating = isDesktop && !maximized && !fullscreen;
+  const { isDesktop, maximized, morph } = useDesktopWindowState();
+  const desktopMorphClass =
+    isDesktop && !reduced && morph !== "idle"
+      ? morph === "expand"
+        ? "desktop-window-morph--expand"
+        : "desktop-window-morph--restore"
+      : undefined;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
@@ -294,14 +299,10 @@ export function Layout({
 
   const mainHeader = (
     <header
-      onDoubleClick={
-        isDesktop
-          ? () => void window.smartPoultryDesktop?.toggleMaximizeWindow?.()
-          : undefined
-      }
       className={cn(
-        "app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6",
-        isDesktop && "desktop-drag-region",
+        "app-shell-topbar glass-chrome sticky top-0 z-30 flex shrink-0 items-center gap-3 border-b px-4 md:px-6",
+        // Desktop: sân khấu bên phải có viền trên 1px nên Topbar 55px khớp tuyệt đối với khối Logo 56px (h-14)
+        isDesktop ? "desktop-drag-region h-[55px]" : "h-14",
       )}
     >
       {/* brand (mobile only) */}
@@ -373,6 +374,8 @@ export function Layout({
         <NotificationBell
           route={route}
           alerts={activeAlerts}
+          isDesktop={isDesktop}
+          maximized={maximized}
           onAcknowledge={handleQuickAcknowledge}
         />
 
@@ -386,172 +389,209 @@ export function Layout({
     </header>
   );
 
+  const sidebarCollapseButton = (
+    <button
+      type="button"
+      onClick={handleToggleSidebar}
+      aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+      aria-expanded={!collapsed}
+      onMouseEnter={
+        collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+      }
+      onMouseLeave={collapsed ? hideTip : undefined}
+      onFocus={
+        collapsed ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget) : undefined
+      }
+      onBlur={collapsed ? hideTip : undefined}
+      className={cn(
+        "desktop-no-drag absolute -right-3 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        isDesktop ? "top-1/2 -translate-y-1/2" : "top-4",
+      )}
+    >
+      <ChevronLeft
+        className={cn(
+          "h-3.5 w-3.5",
+          !reduced && "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          collapsed && "rotate-180",
+        )}
+        aria-hidden
+      />
+    </button>
+  );
+
+  const sidebarBrandContent = (
+    <>
+      <span data-brand-logo="true" className="inline-flex shrink-0">
+        <Logo className="h-9 w-9 shrink-0" />
+      </span>
+      <div
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          "overflow-hidden whitespace-nowrap leading-tight",
+          !reduced &&
+            "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[172px] opacity-100",
+        )}
+      >
+        <div className="truncate text-base font-bold tracking-tight text-foreground">
+          SmartPoultry
+        </div>
+        <div className="truncate text-[11px] text-muted-foreground">IoT &amp; AI · Gia cầm</div>
+      </div>
+    </>
+  );
+
+  const profileLink = user ? (
+    <a
+      href="#/settings"
+      aria-current={settingsActive ? "page" : undefined}
+      aria-label={collapsed ? `Hồ sơ & Quản trị (${user.username})` : undefined}
+      onMouseEnter={
+        collapsed ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget) : undefined
+      }
+      onMouseLeave={collapsed ? hideTip : undefined}
+      onFocus={collapsed ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget) : undefined}
+      onBlur={collapsed ? hideTip : undefined}
+      className={cn(
+        "flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        collapsed
+          ? "mx-auto h-10 w-10 justify-center rounded-full"
+          : "rounded-lg px-2 py-2 text-xs",
+        settingsActive
+          ? "bg-primary/10 text-primary-text"
+          : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+      )}
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary/15 text-xs font-bold text-primary-text">
+        {user.username.slice(0, 2).toUpperCase()}
+      </span>
+      {!collapsed ? (
+        <div className="ml-2.5 min-w-0 flex-1 overflow-hidden whitespace-nowrap leading-tight">
+          <div className="truncate text-sm font-semibold text-foreground">{user.username}</div>
+          <div className="truncate text-[11px] text-muted-foreground">
+            {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+          </div>
+        </div>
+      ) : null}
+    </a>
+  ) : null;
+
+  const logoutButton = (
+    <button
+      type="button"
+      onClick={handleLogout}
+      aria-label={collapsed ? "Đăng xuất" : undefined}
+      onMouseEnter={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+      onMouseLeave={collapsed ? hideTip : undefined}
+      onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
+      onBlur={collapsed ? hideTip : undefined}
+      className={cn(
+        "flex items-center font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        isDesktop
+          ? "hover:bg-critical/12 hover:text-critical"
+          : "hover:bg-secondary hover:text-foreground",
+        collapsed
+          ? "mx-auto h-9 w-9 justify-center rounded-lg"
+          : "h-9 w-full rounded-lg px-2.5 text-xs",
+      )}
+    >
+      <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+      {!collapsed ? <span className="ml-2.5 truncate">Đăng xuất</span> : null}
+    </button>
+  );
+
   return (
     <div
       className={cn(
         "flex",
         isDesktop
-          ? cn(
-              "h-screen w-screen overflow-hidden",
-              desktopFloating
-                ? "gap-2.5 bg-[rgb(245_244_240_/_0.42)] p-2.5 dark:bg-[rgb(8_14_25_/_0.44)]"
-                : "gap-0 bg-background p-0",
-            )
+          ? "h-screen w-screen gap-2 overflow-hidden bg-[rgb(255_255_255_/_0.08)] p-2 dark:bg-[rgb(8_14_25_/_0.08)]"
           : "app-ambient-bg min-h-screen",
       )}
     >
-      {/* Sidebar (desktop) — full height frosted glass (tách rail bo tròn nổi trên Desktop) */}
-      <aside
-        className={cn(
-          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col md:flex",
-          isDesktop
-            ? cn(
-                "h-full",
-                desktopFloating
-                  ? "rounded-[20px] border border-border/90 shadow-[0_14px_34px_-14px_rgb(0_0_0_/_0.35)]"
-                  : "border-r",
-              )
-            : "border-r md:sticky md:top-0 md:h-screen",
-          collapsed ? "w-[72px]" : "w-64",
-          !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        )}
-      >
-        <button
-          type="button"
-          onClick={handleToggleSidebar}
-          aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-          aria-expanded={!collapsed}
-          onMouseEnter={
-            collapsed
-              ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget)
-              : undefined
-          }
-          onMouseLeave={collapsed ? hideTip : undefined}
-          onFocus={
-            collapsed
-              ? (event) => showTip("Mở rộng thanh điều hướng", event.currentTarget)
-              : undefined
-          }
-          onBlur={collapsed ? hideTip : undefined}
-          className="desktop-no-drag absolute -right-3 top-6 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-        >
-          <ChevronLeft
-            className={cn(
-              "h-3.5 w-3.5",
-              !reduced && "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              collapsed && "rotate-180",
-            )}
-            aria-hidden
-          />
-        </button>
-
-        <div
-          onDoubleClick={
-            isDesktop
-              ? () => void window.smartPoultryDesktop?.toggleMaximizeWindow?.()
-              : undefined
-          }
+      {/* Sidebar: trên Desktop tách thành 4 khối kính nổi (Logo · Điều hướng · Hồ sơ · Đăng xuất); trên Web giữ rail dọc chuẩn */}
+      {isDesktop ? (
+        <aside
           className={cn(
-            "flex h-16 shrink-0 items-center overflow-hidden border-b border-border",
-            isDesktop && "desktop-drag-region",
-            collapsed ? "justify-center px-2" : "px-4",
+            "app-shell-sidebar relative z-40 hidden h-full shrink-0 flex-col gap-2 md:flex",
+            collapsed ? "w-[72px]" : "w-64",
+            !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            desktopMorphClass,
           )}
         >
-          <span data-brand-logo="true" className="inline-flex shrink-0">
-            <Logo className="h-9 w-9 shrink-0" />
-          </span>
-          <div
-            aria-hidden={collapsed || undefined}
-            className={cn(
-              "overflow-hidden whitespace-nowrap leading-tight",
-              !reduced &&
-                "transition-[max-width,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              collapsed ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-[172px] opacity-100",
-            )}
-          >
-            <div className="truncate text-base font-bold tracking-tight text-foreground">
-              SmartPoultry
-            </div>
-            <div className="truncate text-[11px] text-muted-foreground">IoT &amp; AI · Gia cầm</div>
-          </div>
-        </div>
-
-        <SidebarNav
-          groups={navGroups}
-          route={route}
-          isActive={isActive}
-          collapsed={collapsed}
-          onShowTip={showTip}
-          onHideTip={hideTip}
-        />
-
-        <div className="overflow-hidden border-t border-border p-3">
-          <div className="space-y-1">
-            {user ? (
-              <a
-                href="#/settings"
-                aria-current={settingsActive ? "page" : undefined}
-                aria-label={collapsed ? `Hồ sơ & Quản trị (${user.username})` : undefined}
-                onMouseEnter={
-                  collapsed
-                    ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget)
-                    : undefined
-                }
-                onMouseLeave={collapsed ? hideTip : undefined}
-                onFocus={
-                  collapsed
-                    ? (event) => showTip("Hồ sơ & Quản trị", event.currentTarget)
-                    : undefined
-                }
-                onBlur={collapsed ? hideTip : undefined}
-                className={cn(
-                  "flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                  collapsed
-                    ? "mx-auto h-10 w-10 justify-center rounded-full"
-                    : "rounded-lg px-2 py-2 text-xs",
-                  settingsActive
-                    ? "bg-primary/10 text-primary-text"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary/15 text-xs font-bold text-primary-text">
-                  {user.username.slice(0, 2).toUpperCase()}
-                </span>
-                {!collapsed ? (
-                  <div className="ml-2.5 min-w-0 flex-1 overflow-hidden whitespace-nowrap leading-tight">
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {user.username}
-                    </div>
-                    <div className="truncate text-[11px] text-muted-foreground">
-                      {user.roles.map((role) => ROLE_LABELS[role]).join(", ")}
-                    </div>
-                  </div>
-                ) : null}
-              </a>
-            ) : null}
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label={collapsed ? "Đăng xuất" : undefined}
-              onMouseEnter={
-                collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined
-              }
-              onMouseLeave={collapsed ? hideTip : undefined}
-              onFocus={collapsed ? (event) => showTip("Đăng xuất", event.currentTarget) : undefined}
-              onBlur={collapsed ? hideTip : undefined}
+          {/* Khối 1: Logo thương hiệu (cao 56px = h-14, thẳng hàng tuyệt đối với Topbar bên phải) */}
+          <div className="glass-chrome desktop-drag-region relative flex h-14 shrink-0 items-center rounded-xl border border-border/85 shadow-[0_10px_28px_-14px_rgb(0_0_0_/_0.32)]">
+            <div
               className={cn(
-                "flex items-center font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                collapsed
-                  ? "mx-auto h-9 w-9 justify-center rounded-lg"
-                  : "h-9 w-full rounded-lg px-2.5 text-xs",
+                "flex min-w-0 flex-1 items-center overflow-hidden",
+                collapsed ? "justify-center px-2" : "px-4",
               )}
             >
-              <LogOut className="h-4 w-4 shrink-0" aria-hidden />
-              {!collapsed ? <span className="ml-2.5 truncate">Đăng xuất</span> : null}
-            </button>
+              {sidebarBrandContent}
+            </div>
+            {sidebarCollapseButton}
           </div>
-        </div>
-      </aside>
+
+          {/* Khối 2: Danh mục điều hướng chính */}
+          <div className="glass-chrome flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_12px_30px_-14px_rgb(0_0_0_/_0.32)]">
+            <SidebarNav
+              groups={navGroups}
+              route={route}
+              isActive={isActive}
+              collapsed={collapsed}
+              onShowTip={showTip}
+              onHideTip={hideTip}
+            />
+          </div>
+
+          {/* Khối 3: Hồ sơ tài khoản */}
+          {profileLink ? (
+            <div className="glass-chrome shrink-0 overflow-hidden rounded-xl border border-border/85 p-1.5 shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.3)]">
+              {profileLink}
+            </div>
+          ) : null}
+
+          {/* Khối 4: Hành động Đăng xuất độc lập */}
+          <div className="glass-chrome shrink-0 overflow-hidden rounded-xl border border-border/85 p-1.5 shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.3)]">
+            {logoutButton}
+          </div>
+        </aside>
+      ) : (
+        <aside
+          className={cn(
+            "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+            collapsed ? "w-[72px]" : "w-64",
+            !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          )}
+        >
+          {sidebarCollapseButton}
+
+          <div
+            className={cn(
+              "flex h-14 shrink-0 items-center overflow-hidden border-b border-border",
+              collapsed ? "justify-center px-2" : "px-4",
+            )}
+          >
+            {sidebarBrandContent}
+          </div>
+
+          <SidebarNav
+            groups={navGroups}
+            route={route}
+            isActive={isActive}
+            collapsed={collapsed}
+            onShowTip={showTip}
+            onHideTip={hideTip}
+          />
+
+          <div className="overflow-hidden border-t border-border p-3">
+            <div className="space-y-1">
+              {profileLink}
+              {logoutButton}
+            </div>
+          </div>
+        </aside>
+      )}
 
       {collapsed && tip ? (
         <div
@@ -563,13 +603,12 @@ export function Layout({
         </div>
       ) : null}
 
-      {/* Main — trên Desktop nằm trong sân khấu kính nổi bo tròn có cuộn nội bộ để giữ Topbar blur mượt */}
+      {/* Main — trên Desktop luôn giữ bố cục khối kính nổi bo tròn rounded-xl ở cả Windowed lẫn Phóng to */}
       {isDesktop ? (
         <div
           className={cn(
-            "desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-            desktopFloating &&
-              "rounded-[20px] border border-border/90 shadow-[0_18px_44px_-16px_rgb(0_0_0_/_0.42)]",
+            "desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.38)]",
+            desktopMorphClass,
           )}
         >
           <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -638,10 +677,14 @@ export function Layout({
 function NotificationBell({
   route,
   alerts,
+  isDesktop = false,
+  maximized = false,
   onAcknowledge,
 }: {
   route: string;
   alerts: Alert[];
+  isDesktop?: boolean;
+  maximized?: boolean;
   onAcknowledge: (alertId: string) => Promise<void>;
 }) {
   const [openedOnRoute, setOpenedOnRoute] = useState<string | null>(null);
@@ -659,19 +702,27 @@ function NotificationBell({
     const trigger = containerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const headerRect = trigger.closest("header")?.getBoundingClientRect();
+    const headerEl = trigger.closest("header");
+    const headerRect = headerEl?.getBoundingClientRect();
     // Dùng clientWidth (không tính thanh cuộn dọc) để khớp hệ quy chiếu của position: fixed; right
     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const anchorTop = headerRect ? Math.max(headerRect.bottom, rect.bottom) + 10 : rect.bottom + 18;
+    // Trên Desktop có cụm nút cửa sổ ở bên phải chuông nên neo cạnh phải Popover thẳng mép phải nội dung Topbar
+    let targetRight = rect.right;
+    if (isDesktop && headerEl && headerRect) {
+      const paddingRight = Number.parseFloat(window.getComputedStyle(headerEl).paddingRight) || 16;
+      targetRight = headerRect.right - paddingRight;
+    }
     setAnchorPos({
       top: Math.round(anchorTop),
-      right: Math.max(12, Math.round(viewportWidth - rect.right)),
+      right: Math.max(12, Math.round(viewportWidth - targetRight)),
     });
-  }, []);
+  }, [isDesktop]);
 
   useEffect(() => {
     if (!open) return;
     updateAnchorPos();
+    const headerEl = containerRef.current?.closest("header") ?? null;
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
@@ -689,6 +740,9 @@ function NotificationBell({
     const resizeObserver =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateAnchorPos) : null;
     resizeObserver?.observe(document.documentElement);
+    if (headerEl) {
+      resizeObserver?.observe(headerEl);
+    }
     window.addEventListener("resize", updateAnchorPos);
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -698,7 +752,7 @@ function NotificationBell({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, updateAnchorPos]);
+  }, [open, maximized, updateAnchorPos]);
 
   const handleToggle = () => {
     if (!open) {

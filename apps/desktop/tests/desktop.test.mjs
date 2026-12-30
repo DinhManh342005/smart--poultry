@@ -81,6 +81,7 @@ describe("window-options security invariants", () => {
     const mainOpts = buildMainWindowOptions({ preloadPath: "/preload.cjs", iconPath: "/icon.png" });
     assert.equal(mainOpts.minWidth, 1200);
     assert.equal(mainOpts.minHeight, 760);
+    assert.equal(mainOpts.fullscreenable, false);
     assert.equal(MIN_WINDOW_WIDTH, 1200);
     assert.equal(MIN_WINDOW_HEIGHT, 760);
     assert.equal(mainOpts.webPreferences.contextIsolation, true);
@@ -89,6 +90,7 @@ describe("window-options security invariants", () => {
     assert.equal(mainOpts.webPreferences.webSecurity, true);
 
     const settingsOpts = buildSettingsWindowOptions({ preloadPath: "/preload.cjs", iconPath: "/icon.png" });
+    assert.equal(settingsOpts.fullscreenable, false);
     assert.equal(settingsOpts.webPreferences.contextIsolation, true);
     assert.equal(settingsOpts.webPreferences.nodeIntegration, false);
     assert.equal(settingsOpts.webPreferences.sandbox, true);
@@ -101,6 +103,7 @@ describe("window-options security invariants", () => {
     assert.equal(winMainOpts.titleBarStyle, "hidden");
     assert.equal(winMainOpts.backgroundMaterial, "acrylic");
     assert.equal(winMainOpts.autoHideMenuBar, true);
+    assert.equal(winMainOpts.fullscreenable, false);
 
     assert.equal(isAllowedExternalUrl("https://github.com/DinhManh342005/smart--poultry"), true);
     assert.equal(isAllowedExternalUrl("http://localhost:8080"), true);
