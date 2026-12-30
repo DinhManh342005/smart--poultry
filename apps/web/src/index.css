@@ -49,8 +49,8 @@
   /* Frosted Glassmorphism (Light) */
   --glass-bg: rgb(255 255 255 / 0.72);
   --glass-bg-hover: rgb(255 255 255 / 0.86);
-  --glass-chrome: rgb(255 255 255 / 0.9);
-  --glass-popover: rgb(255 255 255 / 0.97);
+  --glass-chrome: rgb(255 255 255 / 0.78);
+  --glass-popover: rgb(255 255 255 / 0.84);
   --glass-group: rgb(255 255 255 / 0.54);
   --glass-subtile: rgb(255 255 255 / 0.64);
   --glass-border: rgb(255 255 255 / 0.85);
@@ -119,8 +119,8 @@
   /* Frosted Glassmorphism (Dark) */
   --glass-bg: rgb(19 28 49 / 0.6);
   --glass-bg-hover: rgb(27 39 66 / 0.74);
-  --glass-chrome: rgb(11 18 32 / 0.88);
-  --glass-popover: rgb(11 18 32 / 0.96);
+  --glass-chrome: rgb(11 18 32 / 0.76);
+  --glass-popover: rgb(13 21 37 / 0.8);
   --glass-group: rgb(255 255 255 / 0.045);
   --glass-subtile: rgb(255 255 255 / 0.06);
   --glass-border: rgb(255 255 255 / 0.12);
@@ -307,11 +307,11 @@
   background-color: var(--glass-chrome);
   border-color: var(--border);
   box-shadow: var(--glass-chrome-shadow);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
 }
 
-/* Lớp phủ nổi (popover chuông, CommandPalette, tooltip, sheet): độ đục cao tránh lỗi nested backdrop-filter xuyên chữ */
+/* Lớp phủ nổi (popover chuông, CommandPalette, tooltip, sheet): kết hợp portal + lớp nền mờ giúp giữ độ kính trong mà không bị xuyên chữ */
 .glass-popover {
   background-color: var(--glass-popover);
   border-color: var(--glass-outer-ring);
@@ -319,8 +319,8 @@
     inset 0 1px 0 var(--glass-top-edge),
     0 24px 48px -16px rgb(0 0 0 / 0.45),
     0 6px 16px -6px rgb(0 0 0 / 0.22);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
 }
 
 .glass-surface {
