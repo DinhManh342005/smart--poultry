@@ -488,10 +488,10 @@ export function CameraVisionPage() {
       </div>
 
       {/* Domain Safety Disclaimer — Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
-      <div className="glass-surface flex items-start gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
+      <div className="glass-surface flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
         <span
           aria-hidden
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
         >
           <Info className="size-4" />
         </span>
@@ -1053,7 +1053,7 @@ export function CameraVisionPage() {
               {parsed.clusters.length > 0 ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
+                  className="flex items-center gap-2.5 rounded-md border border-critical/45 bg-critical/10 p-3.5 text-xs text-critical"
                 >
                   <AlertTriangle className="size-4 shrink-0" aria-hidden />
                   <div>

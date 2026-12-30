@@ -569,10 +569,10 @@ export function CareAndKnowledgePage() {
       ) : (
         <div key="kb-pane" className="cine-panel space-y-4">
           {/* Domain Safety Rule disclaimer — đồng bộ Phương án 1: Thẻ kính .glass-surface + Xanh Sky sáng */}
-          <div className="glass-surface flex items-start gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
+          <div className="glass-surface flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
             <span
               aria-hidden
-              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
             >
               <Info className="size-4" />
             </span>

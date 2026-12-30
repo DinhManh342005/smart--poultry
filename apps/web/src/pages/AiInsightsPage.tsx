@@ -271,11 +271,11 @@ export function AiInsightsPage() {
       {/* Lưu ý vận hành AI — đồng bộ Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
       <div
         role="note"
-        className="glass-surface cine-sheen flex items-start gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-sm text-foreground"
+        className="glass-surface cine-sheen flex items-center gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-sm text-foreground"
       >
         <span
           aria-hidden
-          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
         >
           <ShieldAlert className="size-4" />
         </span>
@@ -705,8 +705,13 @@ export function AiInsightsPage() {
       ) : null}
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-        <div className="flex items-start gap-3">
-          <Camera className="mt-0.5 size-5 shrink-0 text-primary-text" aria-hidden />
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="glass-medallion h-9 w-9 shrink-0 text-primary-text"
+          >
+            <Camera className="size-4" />
+          </span>
           <div>
             <p className="font-semibold text-foreground">
               Phân tích hình ảnh chuồng & phát hiện tụ đàn (Camera & AI Vision)

@@ -1174,15 +1174,33 @@ function saveChecklistOverrides(overrides: Record<string, CareSchedule["status"]
   }
 }
 
+const DEMO_SCHEDULE_BASE_STATUS: Record<string, CareSchedule["status"]> = Object.fromEntries(
+  Object.values(DEMO_CARE_SCHEDULES)
+    .flat()
+    .map((schedule) => [schedule.id, schedule.status]),
+);
+
+function uncompletedDemoStatus(scheduleId: string): CareSchedule["status"] {
+  const base = DEMO_SCHEDULE_BASE_STATUS[scheduleId];
+  return base === "OVERDUE" ? "OVERDUE" : "PENDING";
+}
+
 function buildInitialDemoChecklist(): ChecklistEntry[] {
   const overrides = loadChecklistOverrides();
+  const resolveStatus = (schedule: CareSchedule): CareSchedule["status"] => {
+    const saved = overrides[schedule.id];
+    if (!saved) return schedule.status;
+    // Khôi phục đúng trạng thái quá giờ nếu trước đó từng lưu nhầm PENDING cho mục OVERDUE
+    if (saved === "PENDING" && schedule.status === "OVERDUE") return "OVERDUE";
+    return saved;
+  };
   return [
     ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
-      schedule: { ...schedule, status: overrides[schedule.id] ?? schedule.status },
+      schedule: { ...schedule, status: resolveStatus(schedule) },
       houseCode: "CHUỒNG A",
     })),
     ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
-      schedule: { ...schedule, status: overrides[schedule.id] ?? schedule.status },
+      schedule: { ...schedule, status: resolveStatus(schedule) },
       houseCode: "CHUỒNG B",
     })),
   ].slice(0, 4);
@@ -1285,14 +1303,21 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
       ),
     );
     const overrides = loadChecklistOverrides();
-    overrides[scheduleId] = nextStatus;
+    if (DEMO_SCHEDULE_BASE_STATUS[scheduleId] === nextStatus) {
+      delete overrides[scheduleId];
+    } else {
+      overrides[scheduleId] = nextStatus;
+    }
     saveChecklistOverrides(overrides);
   };
 
   const handleCompleteItem = (entry: ChecklistEntry) => {
     const isCompleted = entry.schedule.status === "COMPLETED";
     if (isDemo) {
-      setDemoStatus(entry.schedule.id, isCompleted ? "PENDING" : "COMPLETED");
+      setDemoStatus(
+        entry.schedule.id,
+        isCompleted ? uncompletedDemoStatus(entry.schedule.id) : "COMPLETED",
+      );
       return;
     }
     if (isCompleted) return;
@@ -1314,7 +1339,7 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
 
   const handleUndoItem = (entry: ChecklistEntry) => {
     if (isDemo) {
-      setDemoStatus(entry.schedule.id, "PENDING");
+      setDemoStatus(entry.schedule.id, uncompletedDemoStatus(entry.schedule.id));
       return;
     }
     const timer = liveTimersRef.current.get(entry.schedule.id);
