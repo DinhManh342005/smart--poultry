@@ -28,7 +28,7 @@ export function MotionToggle({
         className={cn(
           "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium backdrop-blur-md transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)]",
           reduced
-            ? "border-primary/65 bg-primary/20 text-[color:var(--scene-ember)] shadow-[0_0_16px_rgb(245_165_36_/_0.18)]"
+            ? "border-primary/65 bg-primary/20 text-[color:var(--scene-ember)] shadow-[0_0_16px_rgb(245_158_11_/_0.22)]"
             : "border-white/15 bg-black/35 text-[color:var(--scene-ink-soft)] hover:border-white/30 hover:bg-black/50 hover:text-[color:var(--scene-ink)]",
           className,
         )}

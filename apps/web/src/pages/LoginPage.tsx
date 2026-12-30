@@ -217,7 +217,7 @@ export function LoginPage({
               ref={ctaRef}
               type="button"
               onClick={() => setRevealed(true)}
-              className="group inline-flex h-11 shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-white/20 bg-[rgb(22_27_36_/_0.88)] px-7 text-sm font-semibold text-[color:var(--scene-ink)] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.12),0_10px_28px_rgb(0_0_0_/_0.42)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/60 hover:bg-[rgb(30_36_48_/_0.94)] hover:shadow-[inset_0_1px_0_rgb(255_255_255_/_0.16),0_0_28px_rgb(245_165_36_/_0.22)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:h-[52px] lg:px-8 lg:text-base"
+              className="group inline-flex h-11 shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-white/20 bg-[rgb(22_27_36_/_0.88)] px-7 text-sm font-semibold text-[color:var(--scene-ink)] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.12),0_10px_28px_rgb(0_0_0_/_0.42)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/65 hover:bg-[rgb(30_36_48_/_0.94)] hover:shadow-[inset_0_1px_0_rgb(255_255_255_/_0.16),0_0_28px_rgb(245_158_11_/_0.26)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:h-[52px] lg:px-8 lg:text-base"
             >
               Đăng nhập
               <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
@@ -225,7 +225,7 @@ export function LoginPage({
             <button
               type="button"
               onClick={enterDemo}
-              className="min-h-10 shrink-0 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium text-[color:var(--scene-ink-soft)] underline-offset-4 transition-colors duration-200 hover:text-[color:var(--scene-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:text-sm"
+              className="min-h-10 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--scene-ink-soft)] underline-offset-4 transition-colors duration-200 hover:bg-white/10 hover:text-[color:var(--scene-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ring)] lg:text-sm"
             >
               Xem bản demo (không cần backend)
             </button>
@@ -259,7 +259,7 @@ export function LoginPage({
         {/* Vầng sáng hổ phách rất dịu phía đỉnh panel kết nối với ánh đèn úm */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(85%_100%_at_50%_0%,rgb(245_165_36_/_0.14),transparent_72%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(85%_100%_at_50%_0%,rgb(245_158_11_/_0.14),transparent_72%)]"
         />
 
         <div className="login-panel-close relative flex justify-end pt-4 lg:absolute lg:right-5 lg:top-6 lg:pt-0">
@@ -275,13 +275,13 @@ export function LoginPage({
 
         <div className="relative mx-auto w-full max-w-sm">
           <div className="login-panel-item mb-6">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary-text">
               Phòng giám sát chuồng trại
             </div>
             <h2 id="login-title" className="text-2xl font-bold tracking-tight text-foreground">
               Đăng nhập
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-pretty text-sm text-muted-foreground">
               Truy cập dữ liệu cảm biến và điều khiển trang trại của bạn.
             </p>
           </div>
@@ -348,7 +348,7 @@ export function LoginPage({
               </label>
               <Button
                 type="submit"
-                className="h-10 w-full shadow-[0_6px_20px_rgb(245_165_36_/_0.2)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgb(245_165_36_/_0.32)]"
+                className="h-10 w-full shadow-[0_6px_20px_rgb(245_158_11_/_0.24)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgb(245_158_11_/_0.36)]"
                 disabled={loading}
               >
                 {loading ? <Spinner /> : null}
