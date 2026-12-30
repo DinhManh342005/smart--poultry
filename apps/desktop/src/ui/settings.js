@@ -17,14 +17,14 @@ const runtimeFooter = document.getElementById("runtimeFooter");
 
 let currentTheme = "dark";
 
-function applyTheme(mode) {
+function applyTheme(mode, notifyDesktop = false) {
   const effectiveDark =
     mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   currentTheme = effectiveDark ? "dark" : "light";
   document.documentElement.classList.toggle("dark", effectiveDark);
   themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
-  if (desktopApi && typeof desktopApi.setTheme === "function") {
-    void desktopApi.setTheme(currentTheme);
+  if (notifyDesktop && desktopApi && typeof desktopApi.setTheme === "function") {
+    void desktopApi.setTheme(currentTheme, { persist: true, broadcast: true });
   }
 }
 
@@ -39,12 +39,20 @@ async function init() {
     return;
   }
 
+  if (typeof desktopApi.onThemeChange === "function") {
+    desktopApi.onThemeChange((nextTheme) => {
+      if (nextTheme === "light" || nextTheme === "dark") {
+        applyTheme(nextTheme, false);
+      }
+    });
+  }
+
   try {
     const [config, runtime] = await Promise.all([desktopApi.getConfig(), desktopApi.getRuntimeInfo()]);
     urlInput.value = config.apiBaseUrl || "http://localhost:8080/api/v1";
     notificationsToggle.checked = Boolean(config.notificationsEnabled);
     trayToggle.checked = Boolean(config.minimizeToTrayOnClose);
-    applyTheme(config.theme || "system");
+    applyTheme(config.theme || "dark", false);
 
     runtimeFooter.textContent = `v${runtime.appVersion} · Electron ${runtime.electronVersion} · Node ${runtime.nodeVersion} · ${runtime.platform}`;
   } catch (err) {
@@ -63,7 +71,7 @@ document.querySelectorAll(".preset-pill").forEach((btn) => {
 });
 
 themeToggleBtn.addEventListener("click", () => {
-  applyTheme(currentTheme === "dark" ? "light" : "dark");
+  applyTheme(currentTheme === "dark" ? "light" : "dark", true);
 });
 
 testConnBtn.addEventListener("click", async () => {

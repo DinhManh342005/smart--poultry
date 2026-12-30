@@ -33,12 +33,12 @@ export function LoginPage({
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
 
-  // Đảm bảo viền kính Acrylic của Windows khớp nền đêm khi ở màn Đăng nhập và trả lại đúng theme khi vào Dashboard
+  // Đảm bảo viền kính Acrylic của Windows khớp nền đêm khi ở màn Đăng nhập (không ghi đè lựa chọn Sáng/Tối của người dùng)
   useEffect(() => {
     if (!isDesktop) return;
-    void window.smartPoultryDesktop?.setTheme?.("dark");
+    void window.smartPoultryDesktop?.setTheme?.("dark", { persist: false, broadcast: false });
     return () => {
-      void window.smartPoultryDesktop?.setTheme?.(theme);
+      void window.smartPoultryDesktop?.setTheme?.(theme, { persist: false, broadcast: false });
     };
   }, [isDesktop, theme]);
 
@@ -144,7 +144,7 @@ export function LoginPage({
       className={cn(
         "dark login-enter relative overflow-hidden bg-background text-foreground",
         isDesktop
-          ? "h-full w-full rounded-xl border border-white/16 shadow-[0_20px_50px_-16px_rgb(0_0_0_/_0.72)]"
+          ? "desktop-shell-surface h-full w-full rounded-xl border border-white/16 shadow-[0_20px_50px_-16px_rgb(0_0_0_/_0.72)]"
           : "min-h-[100dvh]",
       )}
     >

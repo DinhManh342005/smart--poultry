@@ -1,5 +1,5 @@
 import { Copy, Minus, Settings, Square, X } from "lucide-react";
-import { getDesktopBridge } from "../lib/desktop";
+import { getDesktopBridge, toggleDesktopMaximizeSmooth } from "../lib/desktop";
 import { cn } from "../lib/utils";
 
 /**
@@ -53,7 +53,7 @@ export function DesktopWindowControls({
       </button>
       <button
         type="button"
-        onClick={() => void bridge.toggleMaximizeWindow?.()}
+        onClick={() => void toggleDesktopMaximizeSmooth(maximized)}
         title={maximized ? "Khôi phục kích thước cửa sổ" : "Phóng to cửa sổ"}
         aria-label={maximized ? "Khôi phục kích thước cửa sổ" : "Phóng to cửa sổ"}
         className={btnBase}

@@ -192,7 +192,7 @@ export function Layout({
   // Đảm bảo Acrylic Windows luôn đồng bộ với theme hiện tại ngay khi bước từ màn Đăng nhập vào Dashboard
   useEffect(() => {
     if (!isDesktop) return;
-    void window.smartPoultryDesktop?.setTheme?.(theme);
+    void window.smartPoultryDesktop?.setTheme?.(theme, { persist: false, broadcast: false });
   }, [isDesktop, theme]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
@@ -513,7 +513,7 @@ export function Layout({
       {isDesktop ? (
         <aside
           className={cn(
-            "app-shell-sidebar relative z-40 hidden h-full shrink-0 flex-col gap-2 md:flex",
+            "app-shell-sidebar desktop-shell-surface relative z-40 hidden h-full shrink-0 flex-col gap-2 md:flex",
             collapsed ? "w-14" : "w-64",
             !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           )}
@@ -598,7 +598,7 @@ export function Layout({
 
       {/* Main — trên Desktop luôn giữ bố cục khối kính nổi bo tròn rounded-xl ở cả Windowed lẫn Phóng to */}
       {isDesktop ? (
-        <div className="desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.38)]">
+        <div className="desktop-stage desktop-shell-surface app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.38)]">
           <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
             {mainHeader}
             <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">

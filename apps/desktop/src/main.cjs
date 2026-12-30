@@ -470,6 +470,46 @@ async function probeBackendConnection(candidateUrl) {
   }
 }
 
+function applyDesktopTheme(mode, options = {}) {
+  if (mode !== "light" && mode !== "dark" && mode !== "system") {
+    return nativeTheme.themeSource;
+  }
+  const opts = options && typeof options === "object" ? options : {};
+  const shouldPersist = opts.persist !== false;
+  const shouldBroadcast = opts.broadcast !== false;
+  const changed = nativeTheme.themeSource !== mode;
+  nativeTheme.themeSource = mode;
+
+  if (shouldPersist && configStore && (mode === "light" || mode === "dark")) {
+    if (configStore.get().theme !== mode) {
+      configStore.update({ theme: mode });
+    }
+  }
+
+  if (changed && process.platform === "win32") {
+    // Đợi 1 frame sau khi Electron cập nhật thuộc tính DWM Dark/Light rồi làm mới Acrylic
+    setTimeout(() => {
+      for (const win of [mainWindow, settingsWindow]) {
+        if (win && !win.isDestroyed() && typeof win.setBackgroundMaterial === "function") {
+          win.setBackgroundColor("#00000000");
+          win.setBackgroundMaterial("none");
+          win.setBackgroundMaterial("acrylic");
+        }
+      }
+    }, 16);
+  }
+
+  if (shouldBroadcast && (mode === "light" || mode === "dark")) {
+    for (const win of [mainWindow, settingsWindow]) {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send("desktop:theme-changed", mode);
+      }
+    }
+  }
+
+  return mode;
+}
+
 function registerIpcHandlers() {
   ipcMain.handle("desktop:get-config", () => configStore.get());
 
@@ -482,6 +522,10 @@ function registerIpcHandlers() {
       alertWatcher.clearAuthToken();
     } else if (alertWatcher && alertWatcher.hasActiveToken()) {
       alertWatcher.start();
+    }
+
+    if (updated.theme === "light" || updated.theme === "dark") {
+      applyDesktopTheme(updated.theme, { persist: false, broadcast: true });
     }
 
     rebuildTrayMenu();
@@ -543,26 +587,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle("desktop:window-get-state", () => readMainWindowState());
 
-  ipcMain.handle("desktop:set-theme", (_event, mode) => {
-    if (mode === "light" || mode === "dark" || mode === "system") {
-      const changed = nativeTheme.themeSource !== mode;
-      nativeTheme.themeSource = mode;
-      if (changed && process.platform === "win32") {
-        // Đợi 1 frame sau khi Electron cập nhật thuộc tính DWM Dark/Light rồi làm mới Acrylic
-        setTimeout(() => {
-          for (const win of [mainWindow, settingsWindow]) {
-            if (win && !win.isDestroyed() && typeof win.setBackgroundMaterial === "function") {
-              win.setBackgroundColor("#00000000");
-              win.setBackgroundMaterial("none");
-              win.setBackgroundMaterial("acrylic");
-            }
-          }
-        }, 16);
-      }
-      return mode;
-    }
-    return nativeTheme.themeSource;
-  });
+  ipcMain.handle("desktop:set-theme", (_event, mode, options = {}) => applyDesktopTheme(mode, options));
 
   ipcMain.handle("desktop:get-runtime-info", () => ({
     appVersion: app.getVersion(),

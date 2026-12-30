@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isMotionReduced } from "./motion";
 
 export interface DesktopWindowState {
   maximized: boolean;
   fullscreen: boolean;
+}
+
+export interface DesktopThemeOptions {
+  persist?: boolean;
+  broadcast?: boolean;
 }
 
 export interface SmartPoultryDesktopBridge {
@@ -19,7 +25,8 @@ export interface SmartPoultryDesktopBridge {
   toggleMaximizeWindow?: () => Promise<DesktopWindowState>;
   closeWindow?: () => Promise<boolean>;
   getWindowState?: () => Promise<DesktopWindowState>;
-  setTheme?: (theme: "light" | "dark" | "system") => Promise<string>;
+  setTheme?: (theme: "light" | "dark" | "system", options?: DesktopThemeOptions) => Promise<string>;
+  onThemeChange?: (listener: (theme: "light" | "dark") => void) => () => void;
   onWindowStateChange?: (listener: (state: DesktopWindowState) => void) => () => void;
 }
 
@@ -39,12 +46,66 @@ export function isDesktopApp(): boolean {
   return getDesktopBridge() !== null;
 }
 
+let activeWindowTransition = false;
+let osTransitionTimer: number | null = null;
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+/**
+ * Phóng to ↔ Khôi phục êm theo 2 pha chuẩn đường cong Fluent Windows 11:
+ * 1) Thu nhẹ các khối kính (68ms) trước khi Electron đổi cỡ cửa sổ (loại bỏ frame nhảy cắt)
+ * 2) Lướt mở mượt 230ms theo cubic-bezier(0.1, 0.9, 0.2, 1) sau khi cửa sổ đã an tọa kích thước mới.
+ */
+export async function toggleDesktopMaximizeSmooth(currentlyMaximized: boolean): Promise<void> {
+  const bridge = getDesktopBridge();
+  if (!bridge?.toggleMaximizeWindow) return;
+
+  if (isMotionReduced()) {
+    await bridge.toggleMaximizeWindow();
+    return;
+  }
+
+  if (activeWindowTransition) return;
+  activeWindowTransition = true;
+  if (osTransitionTimer !== null) {
+    window.clearTimeout(osTransitionTimer);
+    osTransitionTimer = null;
+  }
+
+  const root = document.documentElement;
+  const expanding = !currentlyMaximized;
+
+  try {
+    root.dataset.desktopTransition = expanding ? "tuck-expand" : "tuck-restore";
+    await waitMs(70);
+    await bridge.toggleMaximizeWindow();
+    await nextFrame();
+    await nextFrame();
+    root.dataset.desktopTransition = expanding ? "glide-expand" : "glide-restore";
+    await waitMs(245);
+  } finally {
+    delete root.dataset.desktopTransition;
+    activeWindowTransition = false;
+  }
+}
+
 export function useDesktopWindowState(): DesktopWindowState & { isDesktop: boolean } {
   const isDesktop = isDesktopApp();
   const [windowState, setWindowState] = useState<DesktopWindowState>({
     maximized: false,
     fullscreen: false,
   });
+  const lastMaximizedRef = useRef<boolean | null>(null);
 
   useEffect(() => {
     const bridge = getDesktopBridge();
@@ -57,19 +118,46 @@ export function useDesktopWindowState(): DesktopWindowState & { isDesktop: boole
       .getWindowState?.()
       .then((initial) => {
         if (!cancelled && initial) {
+          lastMaximizedRef.current = initial.maximized;
           setWindowState(initial);
         }
       })
       .catch(() => undefined);
 
     const unsubscribe = bridge.onWindowStateChange?.((next) => {
-      if (!cancelled && next) {
-        setWindowState(next);
+      if (cancelled || !next) return;
+      const prevMaximized = lastMaximizedRef.current;
+      lastMaximizedRef.current = next.maximized;
+      setWindowState(next);
+
+      // Khi người dùng phóng to/thu nhỏ từ OS (double-click Topbar hoặc Win+Up), vẫn lướt dịu không bị cắt gắt
+      if (
+        !activeWindowTransition &&
+        prevMaximized !== null &&
+        prevMaximized !== next.maximized &&
+        !isMotionReduced()
+      ) {
+        if (osTransitionTimer !== null) {
+          window.clearTimeout(osTransitionTimer);
+        }
+        const root = document.documentElement;
+        root.dataset.desktopTransition = next.maximized ? "os-expand" : "os-restore";
+        osTransitionTimer = window.setTimeout(() => {
+          osTransitionTimer = null;
+          if (!activeWindowTransition) {
+            delete root.dataset.desktopTransition;
+          }
+        }, 240);
       }
     });
 
     return () => {
       cancelled = true;
+      if (osTransitionTimer !== null) {
+        window.clearTimeout(osTransitionTimer);
+        osTransitionTimer = null;
+      }
+      delete document.documentElement.dataset.desktopTransition;
       unsubscribe?.();
       document.documentElement.classList.remove("desktop-acrylic-host");
     };
