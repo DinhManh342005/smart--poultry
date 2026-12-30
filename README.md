@@ -32,32 +32,9 @@ Không cần cài đặt Node.js, Android Studio hay chạy mã nguồn — tả
 
 ## Kiến trúc tổng thể
 
-```text
- ┌─────────────────────────────────────────────────────────────────────────┐
- │  3 Ứng dụng khách đồng bộ giao diện (Clean AgriTech Glassmorphism)      │
- │   • Web App (React 18 + TS)       :5173                                 │
- │   • Desktop App (Electron)        System Tray + OS CRITICAL Alert       │
- │   • Android App (Kotlin/Compose)  API 26–35 · Encrypted JWT             │
- └───────────────────────────────┬─────────────────────────────────────────┘
-                                 │ REST API (/api/v1/*) + JWT RBAC
-                                 ▼
- ┌─────────────────────────────────────────────────────────────────────────┐
- │  Backend Core — Spring Boot 3.4 Modular Monolith (:8080)                │
- │   • Identity/RBAC (ADMIN/MANAGER/STAFF) · Farm/House/Flock/Care         │
- │   • Telemetry Ingestion · Alert Engine · Control Policy & Safe-State    │
- │   • Simulation Clock (DEC-011) · Audit Logs · Media Presigned/Local     │
- └───────────┬───────────────────────────┬────────────────────────┬────────┘
-             │ JDBC (Flyway, 29 bảng)    │ HTTP Internal Token    │ HTTP + X-Device-Token
-             ▼                           ▼                        ▼
-   ┌───────────────────┐     ┌───────────────────────┐   ┌─────────────────────────┐
-   │    MySQL 8.4      │     │  AI Service (:8001)   │   │  IoT ESP32 / Wokwi      │
-   │  (:3306)          │     │  FastAPI (Python/uv)  │   │  • 2 Zone DHT22 + MQ2   │
-   │  + Backblaze B2   │     │  • YOLO11s + DBSCAN   │   │  • FAN (GPIO26)         │
-   │    hoặc Local     │     │  • Chronos-Bolt-Tiny  │   │  • HEATER (GPIO27)      │
-   └───────────────────┘     │  • Anomaly & Risk     │   │  • LCD 20×4 I2C         │
-                             └───────────────────────┘   │  • CLI Simulator        │
-                                                         └─────────────────────────┘
-```
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="Kiến trúc tổng thể hệ thống Smart Poultry" width="100%" />
+</p>
 
 ---
 

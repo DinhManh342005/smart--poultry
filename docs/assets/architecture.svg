@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 704" width="1200" height="704" role="img" aria-label="Kiến trúc tổng thể hệ thống Smart Poultry">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; }
+      .title { font-size: 18px; font-weight: 700; fill: #0F172A; letter-spacing: 0.4px; }
+      .subtitle { font-size: 12.5px; font-weight: 500; fill: #64748B; }
+      .sec-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.7px; }
+      .card-title { font-size: 14px; font-weight: 700; fill: #0F172A; }
+      .card-sub { font-size: 12px; font-weight: 500; fill: #334155; }
+      .card-meta { font-size: 11.5px; font-weight: 500; fill: #64748B; }
+      .edge-text { font-size: 11.5px; font-weight: 600; fill: #334155; }
+      .banner-text { font-size: 12px; font-weight: 600; fill: #9A3412; }
+    </style>
+
+    <filter id="shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="2" y="2" width="1196" height="700" rx="20" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="600" y="38" text-anchor="middle" class="font title">SMART POULTRY — KIẾN TRÚC TỔNG THỂ HỆ THỐNG</text>
+  <text x="600" y="58" text-anchor="middle" class="font subtitle">Modular Monolith · Edge IoT (ESP32 / Wokwi) · AI Vision &amp; Time-Series · 3 Ứng dụng khách đồng bộ</text>
+
+  <!-- ==================== ROW 1: CLIENTS ==================== -->
+  <g filter="url(#shadow-sm)">
+    <rect x="36" y="76" width="1128" height="122" rx="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+  </g>
+  <rect x="52" y="88" width="440" height="22" rx="11" fill="#0284C7"/>
+  <text x="272" y="103" text-anchor="middle" class="font sec-label" fill="#FFFFFF">TẦNG ỨNG DỤNG KHÁCH — SPATIAL GLASSMORPHISM</text>
+
+  <!-- Client Card 1: Web -->
+  <rect x="52" y="118" width="352" height="66" rx="10" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1.2"/>
+  <rect x="52" y="118" width="5" height="66" rx="2.5" fill="#0284C7"/>
+  <text x="70" y="139" class="font card-title">Web App (:5173)</text>
+  <text x="70" y="157" class="font card-sub">React 18 · TypeScript · Vite · Tailwind CSS</text>
+  <text x="70" y="174" class="font card-meta">16 trang vận hành · Light/Dark · Auto-refresh</text>
+
+  <!-- Client Card 2: Desktop -->
+  <rect x="424" y="118" width="352" height="66" rx="10" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1.2"/>
+  <rect x="424" y="118" width="5" height="66" rx="2.5" fill="#0284C7"/>
+  <text x="442" y="139" class="font card-title">Desktop App (Electron)</text>
+  <text x="442" y="157" class="font card-sub">System Tray · Native OS CRITICAL Alert</text>
+  <text x="442" y="174" class="font card-meta">Gói phát hành Windows (.exe) &amp; Ubuntu (.deb)</text>
+
+  <!-- Client Card 3: Android -->
+  <rect x="796" y="118" width="352" height="66" rx="10" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1.2"/>
+  <rect x="796" y="118" width="5" height="66" rx="2.5" fill="#0284C7"/>
+  <text x="814" y="139" class="font card-title">Android App (Kotlin / Compose)</text>
+  <text x="814" y="157" class="font card-sub">Material 3 · 4 tab vận hành · Encrypted JWT</text>
+  <text x="814" y="174" class="font card-meta">API 26–35 · Cài đặt trực tiếp qua tệp .apk</text>
+
+  <!-- ==================== CONNECTOR 1 -> 2 ==================== -->
+  <line x1="600" y1="202" x2="600" y2="255" stroke="#475569" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="462" y="216" width="276" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="600" y="232" text-anchor="middle" class="font edge-text">REST API (/api/v1/*) · JWT RBAC</text>
+
+  <!-- ==================== ROW 2: BACKEND CORE ==================== -->
+  <g filter="url(#shadow-sm)">
+    <rect x="36" y="258" width="1128" height="134" rx="14" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.5"/>
+  </g>
+  <rect x="52" y="270" width="560" height="22" rx="11" fill="#16A34A"/>
+  <text x="332" y="285" text-anchor="middle" class="font sec-label" fill="#FFFFFF">BACKEND CORE — SPRING BOOT 3.4 · JAVA 21 · MODULAR MONOLITH (:8080)</text>
+
+  <!-- Backend Card 1 -->
+  <rect x="52" y="302" width="352" height="74" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.2"/>
+  <rect x="52" y="302" width="5" height="74" rx="2.5" fill="#16A34A"/>
+  <text x="70" y="324" class="font card-title">Nghiệp vụ &amp; Phân quyền</text>
+  <text x="70" y="343" class="font card-sub">Identity/RBAC (ADMIN · MANAGER · STAFF)</text>
+  <text x="70" y="361" class="font card-meta">Farm · House · Flock 42 ngày · Care · Knowledge</text>
+
+  <!-- Backend Card 2 -->
+  <rect x="424" y="302" width="352" height="74" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.2"/>
+  <rect x="424" y="302" width="5" height="74" rx="2.5" fill="#16A34A"/>
+  <text x="442" y="324" class="font card-title">Vận hành &amp; An toàn IoT</text>
+  <text x="442" y="343" class="font card-sub">Telemetry Ingestion · Alert Engine</text>
+  <text x="442" y="361" class="font card-meta">Control 3 chế độ (MANUAL / AI / AUTO) · Safe-State</text>
+
+  <!-- Backend Card 3 -->
+  <rect x="796" y="302" width="352" height="74" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.2"/>
+  <rect x="796" y="302" width="5" height="74" rx="2.5" fill="#16A34A"/>
+  <text x="814" y="324" class="font card-title">Hạ tầng lõi (13 Modules)</text>
+  <text x="814" y="343" class="font card-sub">Simulation Clock · Async AI Worker</text>
+  <text x="814" y="361" class="font card-meta">Audit Logs · Reporting · Media Presigned/Local</text>
+
+  <!-- ==================== CONNECTORS 2 -> 3 ==================== -->
+  <!-- Left: Backend -> Data -->
+  <line x1="216" y1="394" x2="216" y2="463" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="114" y="416" width="204" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="216" y="432" text-anchor="middle" class="font edge-text">JDBC · Flyway · Storage</text>
+
+  <!-- Center: Backend <-> AI -->
+  <line x1="600" y1="396" x2="600" y2="463" stroke="#475569" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="478" y="416" width="244" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="600" y="432" text-anchor="middle" class="font edge-text">HTTP · X-AI-Internal-Token</text>
+
+  <!-- Right: Backend <-> IoT -->
+  <line x1="984" y1="396" x2="984" y2="463" stroke="#475569" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="854" y="416" width="260" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="984" y="432" text-anchor="middle" class="font edge-text">HTTP Polling · X-Device-Token</text>
+
+  <!-- ==================== ROW 3: DATA | AI | IOT ==================== -->
+  <!-- Column 1: DATA STORAGE -->
+  <g filter="url(#shadow-sm)">
+    <rect x="36" y="466" width="360" height="172" rx="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+  </g>
+  <rect x="52" y="478" width="166" height="22" rx="11" fill="#D97706"/>
+  <text x="135" y="493" text-anchor="middle" class="font sec-label" fill="#FFFFFF">TẦNG LƯU TRỮ</text>
+
+  <rect x="52" y="510" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.2"/>
+  <rect x="52" y="510" width="5" height="52" rx="2.5" fill="#D97706"/>
+  <text x="70" y="531" class="font card-title">MySQL 8.4 (:3306)</text>
+  <text x="70" y="550" class="font card-sub">29 bảng khóa UUID v7 · Flyway V1–V2</text>
+
+  <rect x="52" y="572" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.2"/>
+  <rect x="52" y="572" width="5" height="52" rx="2.5" fill="#D97706"/>
+  <text x="70" y="593" class="font card-title">Media Storage</text>
+  <text x="70" y="612" class="font card-sub">Local Volume hoặc Backblaze B2 (S3)</text>
+
+  <!-- Column 2: AI SERVICE -->
+  <g filter="url(#shadow-sm)">
+    <rect x="420" y="466" width="360" height="172" rx="14" fill="#FAF5FF" stroke="#D8B4FE" stroke-width="1.5"/>
+  </g>
+  <rect x="436" y="478" width="232" height="22" rx="11" fill="#7C3AED"/>
+  <text x="552" y="493" text-anchor="middle" class="font sec-label" fill="#FFFFFF">AI SERVICE — FASTAPI (:8001)</text>
+
+  <rect x="436" y="510" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#E9D5FF" stroke-width="1.2"/>
+  <rect x="436" y="510" width="5" height="52" rx="2.5" fill="#7C3AED"/>
+  <text x="454" y="531" class="font card-title">Vision: YOLO11s + DBSCAN</text>
+  <text x="454" y="550" class="font card-sub">Đếm gà 3 vùng · Tụ đàn · mAP@0.5 = 0.9537</text>
+
+  <rect x="436" y="572" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#E9D5FF" stroke-width="1.2"/>
+  <rect x="436" y="572" width="5" height="52" rx="2.5" fill="#7C3AED"/>
+  <text x="454" y="593" class="font card-title">Time-Series &amp; Risk Engine</text>
+  <text x="454" y="612" class="font card-sub">Chronos-Bolt (MAE 0.198°C) · Anomaly 14/14</text>
+
+  <!-- Column 3: IOT & CONTROL -->
+  <g filter="url(#shadow-sm)">
+    <rect x="804" y="466" width="360" height="172" rx="14" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5"/>
+  </g>
+  <rect x="820" y="478" width="248" height="22" rx="11" fill="#DC2626"/>
+  <text x="944" y="493" text-anchor="middle" class="font sec-label" fill="#FFFFFF">TẦNG NHÚNG IOT — ESP32 / WOKWI</text>
+
+  <rect x="820" y="510" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2"/>
+  <rect x="820" y="510" width="5" height="52" rx="2.5" fill="#DC2626"/>
+  <text x="838" y="531" class="font card-title">Cảm biến &amp; Hiển thị</text>
+  <text x="838" y="550" class="font card-sub">2 Zone DHT22 + MQ2 · LCD 20×4 · CLI Sim</text>
+
+  <rect x="820" y="572" width="328" height="52" rx="10" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2"/>
+  <rect x="820" y="572" width="5" height="52" rx="2.5" fill="#DC2626"/>
+  <text x="838" y="593" class="font card-title">Chấp hành &amp; Safe-State</text>
+  <text x="838" y="612" class="font card-sub">FAN (GPIO26) ↔ HEATER (GPIO27) · WD 90s</text>
+
+  <!-- ==================== SAFETY INVARIANT FOOTER ==================== -->
+  <rect x="36" y="652" width="1128" height="34" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.2"/>
+  <text x="600" y="673" text-anchor="middle" class="font banner-text">Nguyên tắc an toàn cứng: AI Service KHÔNG gọi trực tiếp thiết bị IoT — mọi lệnh điều khiển đều đi qua Backend Core kiểm duyệt &amp; ghi Audit Logs.</text>
+</svg>
