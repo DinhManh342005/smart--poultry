@@ -12,4 +12,21 @@ contextBridge.exposeInMainWorld("smartPoultryDesktop", {
   closeSettings: () => ipcRenderer.invoke("desktop:close-settings"),
   sendTestNotification: () => ipcRenderer.invoke("desktop:test-notification"),
   getRuntimeInfo: () => ipcRenderer.invoke("desktop:get-runtime-info"),
+  minimizeWindow: () => ipcRenderer.invoke("desktop:window-minimize"),
+  toggleMaximizeWindow: () => ipcRenderer.invoke("desktop:window-toggle-maximize"),
+  closeWindow: () => ipcRenderer.invoke("desktop:window-close"),
+  getWindowState: () => ipcRenderer.invoke("desktop:window-get-state"),
+  setTheme: (theme) => ipcRenderer.invoke("desktop:set-theme", theme),
+  onWindowStateChange: (listener) => {
+    if (typeof listener !== "function") {
+      return () => {};
+    }
+    const handler = (_event, state) => {
+      listener(state);
+    };
+    ipcRenderer.on("desktop:window-state", handler);
+    return () => {
+      ipcRenderer.removeListener("desktop:window-state", handler);
+    };
+  },
 });

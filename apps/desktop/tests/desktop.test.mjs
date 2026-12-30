@@ -93,6 +93,15 @@ describe("window-options security invariants", () => {
     assert.equal(settingsOpts.webPreferences.nodeIntegration, false);
     assert.equal(settingsOpts.webPreferences.sandbox, true);
 
+    const winMainOpts = buildMainWindowOptions({
+      preloadPath: "/preload.cjs",
+      iconPath: "/icon.ico",
+      platform: "win32",
+    });
+    assert.equal(winMainOpts.titleBarStyle, "hidden");
+    assert.equal(winMainOpts.backgroundMaterial, "acrylic");
+    assert.equal(winMainOpts.autoHideMenuBar, true);
+
     assert.equal(isAllowedExternalUrl("https://github.com/DinhManh342005/smart--poultry"), true);
     assert.equal(isAllowedExternalUrl("http://localhost:8080"), true);
     assert.equal(isAllowedExternalUrl("file:///C:/Windows/win.ini"), false);

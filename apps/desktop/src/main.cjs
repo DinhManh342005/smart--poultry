@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, nativeTheme, shell } = require("electron");
 
 const { ConfigStore, normalizeApiBaseUrl, resolveUpstreamApiUrl } = require("./config-store.cjs");
 const { LocalDesktopBridge } = require("./local-bridge.cjs");
@@ -279,6 +279,9 @@ function openSettingsWindow() {
   const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : undefined;
 
   settingsWindow = new BrowserWindow(buildSettingsWindowOptions({ preloadPath, iconPath, parent }));
+  if (process.platform === "win32") {
+    settingsWindow.setMenuBarVisibility(false);
+  }
   settingsWindow.once("ready-to-show", () => {
     if (settingsWindow && !settingsWindow.isDestroyed()) {
       settingsWindow.show();
@@ -290,17 +293,36 @@ function openSettingsWindow() {
   void settingsWindow.loadFile(path.join(__dirname, "ui", "settings.html"));
 }
 
+function readMainWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return { maximized: false, fullscreen: false };
+  }
+  return {
+    maximized: mainWindow.isMaximized(),
+    fullscreen: mainWindow.isFullScreen(),
+  };
+}
+
+function broadcastMainWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send("desktop:window-state", readMainWindowState());
+}
+
 function createMainWindow() {
   const preloadPath = path.join(__dirname, "preload.cjs");
   const iconPath = resolveAssetPath(process.platform === "win32" ? "icon.ico" : "icon.png");
 
   mainWindow = new BrowserWindow(buildMainWindowOptions({ preloadPath, iconPath }));
+  if (process.platform === "win32") {
+    mainWindow.setMenuBarVisibility(false);
+  }
 
   mainWindow.once("ready-to-show", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (process.env.DESKTOP_SMOKE_TEST !== "1") {
         mainWindow.show();
       }
+      broadcastMainWindowState();
       rebuildTrayMenu();
     }
   });
@@ -318,8 +340,15 @@ function createMainWindow() {
     });
   }
 
-  mainWindow.on("show", () => rebuildTrayMenu());
+  mainWindow.on("show", () => {
+    broadcastMainWindowState();
+    rebuildTrayMenu();
+  });
   mainWindow.on("hide", () => rebuildTrayMenu());
+  mainWindow.on("maximize", () => broadcastMainWindowState());
+  mainWindow.on("unmaximize", () => broadcastMainWindowState());
+  mainWindow.on("enter-full-screen", () => broadcastMainWindowState());
+  mainWindow.on("leave-full-screen", () => broadcastMainWindowState());
 
   mainWindow.on("close", (event) => {
     const cfg = configStore ? configStore.get() : { minimizeToTrayOnClose: true };
@@ -489,6 +518,41 @@ function registerIpcHandlers() {
     });
   });
 
+  ipcMain.handle("desktop:window-minimize", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.minimize();
+    }
+    return true;
+  });
+
+  ipcMain.handle("desktop:window-toggle-maximize", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize();
+      } else {
+        mainWindow.maximize();
+      }
+    }
+    return readMainWindowState();
+  });
+
+  ipcMain.handle("desktop:window-close", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+    return true;
+  });
+
+  ipcMain.handle("desktop:window-get-state", () => readMainWindowState());
+
+  ipcMain.handle("desktop:set-theme", (_event, mode) => {
+    if (mode === "light" || mode === "dark" || mode === "system") {
+      nativeTheme.themeSource = mode;
+      return mode;
+    }
+    return nativeTheme.themeSource;
+  });
+
   ipcMain.handle("desktop:get-runtime-info", () => ({
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,
@@ -504,6 +568,8 @@ async function bootstrap() {
   app.setAppUserModelId(APP_ID);
 
   configStore = new ConfigStore(app.getPath("userData"));
+  const initialTheme = configStore.get().theme;
+  nativeTheme.themeSource = initialTheme === "light" || initialTheme === "dark" ? initialTheme : "dark";
   alertWatcher = new CriticalAlertWatcher({
     getApiBaseUrl: () => configStore.get().apiBaseUrl,
     isNotificationsEnabled: () => configStore.get().notificationsEnabled,

@@ -273,6 +273,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ===== Desktop Spatial Shell (Electron Acrylic — chỉ bật khi chạy trong apps/desktop) ===== */
+html.desktop-acrylic-host,
+html.desktop-acrylic-host body {
+  background-color: transparent !important;
+  background-image: none !important;
+  overflow: hidden;
+}
+
+.desktop-drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.desktop-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.desktop-stage.app-ambient-bg {
+  background-attachment: local;
+}
+
+.desktop-stage.app-ambient-bg::before,
+.desktop-stage.app-ambient-bg::after {
+  position: absolute;
+}
+
 /* ===== Frosted Glassmorphism + demoUI Gradients ===== */
 .app-ambient-bg {
   position: relative;

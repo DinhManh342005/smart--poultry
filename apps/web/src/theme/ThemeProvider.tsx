@@ -27,6 +27,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.classList.toggle("dark", theme === "dark");
     root.style.colorScheme = theme;
     localStorage.setItem(STORAGE_KEY, theme);
+    void window.smartPoultryDesktop?.setTheme?.(theme);
   }, [theme]);
 
   const toggle = () => setTheme((previous) => (previous === "dark" ? "light" : "dark"));

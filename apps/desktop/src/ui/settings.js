@@ -10,6 +10,7 @@ const probeBanner = document.getElementById("probeBanner");
 const testConnBtn = document.getElementById("testConnBtn");
 const testNotifyBtn = document.getElementById("testNotifyBtn");
 const cancelBtn = document.getElementById("cancelBtn");
+const closeTopBtn = document.getElementById("closeTopBtn");
 const saveBtn = document.getElementById("saveBtn");
 const themeToggleBtn = document.getElementById("themeToggleBtn");
 const runtimeFooter = document.getElementById("runtimeFooter");
@@ -22,6 +23,9 @@ function applyTheme(mode) {
   currentTheme = effectiveDark ? "dark" : "light";
   document.documentElement.classList.toggle("dark", effectiveDark);
   themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
+  if (desktopApi && typeof desktopApi.setTheme === "function") {
+    void desktopApi.setTheme(currentTheme);
+  }
 }
 
 function showBanner(kind, message) {
@@ -96,6 +100,14 @@ cancelBtn.addEventListener("click", () => {
     void desktopApi.closeSettings();
   }
 });
+
+if (closeTopBtn) {
+  closeTopBtn.addEventListener("click", () => {
+    if (desktopApi) {
+      void desktopApi.closeSettings();
+    }
+  });
+}
 
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();

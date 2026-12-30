@@ -41,9 +41,11 @@ import { formatRelative } from "../lib/format";
 import { cn } from "../lib/utils";
 import { useMotionPreference } from "../lib/motion";
 import { useSidebarPreference } from "../lib/sidebar";
+import { useDesktopWindowState } from "../lib/desktop";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui/button";
 import { CommandPalette } from "./CommandPalette";
+import { DesktopWindowControls } from "./DesktopWindowControls";
 import { Logo } from "./Logo";
 import { MotionToggle } from "./MotionToggle";
 import { SidebarNav } from "./SidebarNav";
@@ -184,6 +186,8 @@ export function Layout({
   const { theme, toggle } = useTheme();
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
+  const { isDesktop, maximized, fullscreen } = useDesktopWindowState();
+  const desktopFloating = isDesktop && !maximized && !fullscreen;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
@@ -288,12 +292,126 @@ export function Layout({
     navigate("/login");
   };
 
+  const mainHeader = (
+    <header
+      onDoubleClick={
+        isDesktop
+          ? () => void window.smartPoultryDesktop?.toggleMaximizeWindow?.()
+          : undefined
+      }
+      className={cn(
+        "app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6",
+        isDesktop && "desktop-drag-region",
+      )}
+    >
+      {/* brand (mobile only) */}
+      <span className="desktop-no-drag hidden items-center gap-2 min-[380px]:flex md:hidden">
+        <span data-brand-logo="true" className="inline-flex shrink-0">
+          <Logo className="h-8 w-8" />
+        </span>
+        <span className="text-sm font-bold">SmartPoultry</span>
+      </span>
+
+      <nav
+        aria-label="Vị trí trang hiện tại"
+        className="desktop-no-drag flex min-w-0 items-center gap-1.5 truncate text-sm"
+      >
+        {crumb.group ? (
+          <>
+            <span className="hidden text-muted-foreground sm:inline">{crumb.group}</span>
+            <ChevronRight
+              className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/60 sm:inline"
+              aria-hidden
+            />
+          </>
+        ) : null}
+        <span className="truncate font-semibold text-foreground">{crumb.title}</span>
+      </nav>
+
+      <div className="desktop-no-drag ml-auto flex items-center gap-2">
+        <span
+          className={cn(
+            "hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex",
+            isDemo ? "bg-attention/15 text-attention" : "bg-normal/15 text-normal",
+          )}
+        >
+          <span
+            className={cn("h-1.5 w-1.5 rounded-full", isDemo ? "bg-attention" : "bg-normal")}
+            aria-hidden
+          />
+          {isDemo ? "Chế độ Demo" : "Đang trực tiếp"}
+        </span>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setPaletteOpen(true)}
+          aria-label="Tìm kiếm nhanh (Ctrl+K)"
+          title="Tìm kiếm nhanh (Ctrl+K)"
+          className="hidden sm:inline-flex"
+        >
+          <Search className="h-4 w-4" aria-hidden />
+        </Button>
+
+        <div className="hidden items-center gap-1 md:flex">
+          <MotionToggle variant="header" />
+          <ThemeButton theme={theme} onClick={toggle} />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="md:hidden"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Mở cài đặt giao diện"
+          aria-haspopup="dialog"
+          aria-controls="settings-sheet"
+          aria-expanded={settingsOpen}
+        >
+          <Settings className="h-4 w-4" aria-hidden />
+        </Button>
+
+        <NotificationBell
+          route={route}
+          alerts={activeAlerts}
+          onAcknowledge={handleQuickAcknowledge}
+        />
+
+        {isDesktop ? (
+          <>
+            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-border/80 sm:inline-block" />
+            <DesktopWindowControls variant="topbar" maximized={maximized} />
+          </>
+        ) : null}
+      </div>
+    </header>
+  );
+
   return (
-    <div className="app-ambient-bg flex min-h-screen">
-      {/* Sidebar (desktop) — full height frosted glass matching demoUI.html */}
+    <div
+      className={cn(
+        "flex",
+        isDesktop
+          ? cn(
+              "h-screen w-screen overflow-hidden",
+              desktopFloating
+                ? "gap-2.5 bg-[rgb(245_244_240_/_0.42)] p-2.5 dark:bg-[rgb(8_14_25_/_0.44)]"
+                : "gap-0 bg-background p-0",
+            )
+          : "app-ambient-bg min-h-screen",
+      )}
+    >
+      {/* Sidebar (desktop) — full height frosted glass (tách rail bo tròn nổi trên Desktop) */}
       <aside
         className={cn(
-          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
+          "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col md:flex",
+          isDesktop
+            ? cn(
+                "h-full",
+                desktopFloating
+                  ? "rounded-[20px] border border-border/90 shadow-[0_14px_34px_-14px_rgb(0_0_0_/_0.35)]"
+                  : "border-r",
+              )
+            : "border-r md:sticky md:top-0 md:h-screen",
           collapsed ? "w-[72px]" : "w-64",
           !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         )}
@@ -315,7 +433,7 @@ export function Layout({
               : undefined
           }
           onBlur={collapsed ? hideTip : undefined}
-          className="absolute -right-3 top-6 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="desktop-no-drag absolute -right-3 top-6 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           <ChevronLeft
             className={cn(
@@ -328,8 +446,14 @@ export function Layout({
         </button>
 
         <div
+          onDoubleClick={
+            isDesktop
+              ? () => void window.smartPoultryDesktop?.toggleMaximizeWindow?.()
+              : undefined
+          }
           className={cn(
             "flex h-16 shrink-0 items-center overflow-hidden border-b border-border",
+            isDesktop && "desktop-drag-region",
             collapsed ? "justify-center px-2" : "px-4",
           )}
         >
@@ -439,129 +563,71 @@ export function Layout({
         </div>
       ) : null}
 
-      {/* Main */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-shell-topbar glass-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
-          {/* brand (mobile only) */}
-          <span className="hidden items-center gap-2 min-[380px]:flex md:hidden">
-            <span data-brand-logo="true" className="inline-flex shrink-0">
-              <Logo className="h-8 w-8" />
-            </span>
-            <span className="text-sm font-bold">SmartPoultry</span>
-          </span>
+      {/* Main — trên Desktop nằm trong sân khấu kính nổi bo tròn có cuộn nội bộ để giữ Topbar blur mượt */}
+      {isDesktop ? (
+        <div
+          className={cn(
+            "desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+            desktopFloating &&
+              "rounded-[20px] border border-border/90 shadow-[0_18px_44px_-16px_rgb(0_0_0_/_0.42)]",
+          )}
+        >
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {mainHeader}
+            <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">
+              {children}
+            </main>
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col">
+          {mainHeader}
 
+          {/* mobile nav */}
           <nav
-            aria-label="Vị trí trang hiện tại"
-            className="flex min-w-0 items-center gap-1.5 truncate text-sm"
+            ref={mobileNavRef}
+            className="glass-chrome relative flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden"
+            aria-label="Điều hướng trên điện thoại"
           >
-            {crumb.group ? (
-              <>
-                <span className="hidden text-muted-foreground sm:inline">{crumb.group}</span>
-                <ChevronRight
-                  className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/60 sm:inline"
-                  aria-hidden
-                />
-              </>
-            ) : null}
-            <span className="truncate font-semibold text-foreground">{crumb.title}</span>
+            <span
+              ref={mobileIndicatorRef}
+              aria-hidden
+              style={{ opacity: 0 }}
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-primary/15"
+            />
+            {navGroups
+              .flatMap((group) => group.items)
+              .filter((item) => !item.disabled)
+              .map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.path, route);
+                return (
+                  <a
+                    key={item.path}
+                    href={`#${item.path}`}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
+                      active ? "text-primary-text" : "text-muted-foreground",
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    {item.label}
+                    {item.badge ? (
+                      <span className="rounded-full bg-critical/15 px-1.5 py-0.5 text-[11px] font-bold text-critical tabular">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </a>
+                );
+              })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
-            <span
-              className={cn(
-                "hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex",
-                isDemo
-                  ? "bg-attention/15 text-attention"
-                  : "bg-normal/15 text-normal",
-              )}
-            >
-              <span
-                className={cn("h-1.5 w-1.5 rounded-full", isDemo ? "bg-attention" : "bg-normal")}
-                aria-hidden
-              />
-              {isDemo ? "Chế độ Demo" : "Đang trực tiếp"}
-            </span>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Tìm kiếm nhanh (Ctrl+K)"
-              title="Tìm kiếm nhanh (Ctrl+K)"
-              className="hidden sm:inline-flex"
-            >
-              <Search className="h-4 w-4" aria-hidden />
-            </Button>
-
-            <div className="hidden items-center gap-1 md:flex">
-              <MotionToggle variant="header" />
-              <ThemeButton theme={theme} onClick={toggle} />
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Mở cài đặt giao diện"
-              aria-haspopup="dialog"
-              aria-controls="settings-sheet"
-              aria-expanded={settingsOpen}
-            >
-              <Settings className="h-4 w-4" aria-hidden />
-            </Button>
-
-            <NotificationBell
-              route={route}
-              alerts={activeAlerts}
-              onAcknowledge={handleQuickAcknowledge}
-            />
-          </div>
-        </header>
-
-        {/* mobile nav */}
-        <nav
-          ref={mobileNavRef}
-          className="glass-chrome relative flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden"
-          aria-label="Điều hướng trên điện thoại"
-        >
-          <span
-            ref={mobileIndicatorRef}
-            aria-hidden
-            style={{ opacity: 0 }}
-            className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-primary/15"
-          />
-          {navGroups
-            .flatMap((group) => group.items)
-            .filter((item) => !item.disabled)
-            .map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.path, route);
-              return (
-                <a
-                  key={item.path}
-                  href={`#${item.path}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150",
-                    active ? "text-primary-text" : "text-muted-foreground",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden />
-                  {item.label}
-                  {item.badge ? (
-                    <span className="rounded-full bg-critical/15 px-1.5 py-0.5 text-[11px] font-bold text-critical tabular">
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </a>
-              );
-            })}
-        </nav>
-
-        <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">
-          {children}
-        </main>
-      </div>
+          <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">
+            {children}
+          </main>
+        </div>
+      )}
 
       <CommandPalette open={paletteOpen} onClose={closePalette} />
       <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
