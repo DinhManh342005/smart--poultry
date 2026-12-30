@@ -389,7 +389,7 @@ export function Layout({
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                <span className="gradient-blue flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary/15 text-xs font-bold text-primary-text">
                   {user.username.slice(0, 2).toUpperCase()}
                 </span>
                 {!collapsed ? (
@@ -432,7 +432,7 @@ export function Layout({
         <div
           role="tooltip"
           style={{ top: tip.top, left: tip.left }}
-          className="glass-chrome pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
+          className="glass-popover pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium text-foreground shadow-md md:block"
         >
           {tip.label}
         </div>
@@ -627,7 +627,7 @@ function NotificationBell({
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[11px] font-bold leading-none text-critical-foreground tabular"
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dc2626] px-1 text-[11px] font-bold leading-none text-white tabular"
           >
             {count > 9 ? "9+" : count}
           </span>
@@ -638,13 +638,13 @@ function NotificationBell({
         <div
           role="dialog"
           aria-label="Cảnh báo cần chú ý"
-          className="glass-chrome absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border shadow-2xl sm:w-96"
+          className="glass-popover absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border sm:w-96"
         >
-          <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-foreground">Cảnh báo cần chú ý</span>
               {count > 0 ? (
-                <span className="rounded-full bg-critical/15 px-2 py-0.5 text-xs font-bold text-critical tabular">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-[#dc2626] px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular">
                   {count}
                 </span>
               ) : null}
@@ -824,10 +824,10 @@ function SettingsSheet({
       />
       <div
         ref={panelRef}
-        className="glass-chrome absolute inset-x-0 bottom-0 rounded-t-2xl border-t p-4 pb-6 shadow-2xl"
+        className="glass-popover absolute inset-x-0 bottom-0 rounded-t-2xl border-t p-4 pb-6 shadow-2xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden />
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-foreground">Cài đặt giao diện</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Đóng cài đặt">
             <X className="h-4 w-4" aria-hidden />

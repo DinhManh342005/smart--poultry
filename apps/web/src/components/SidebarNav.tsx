@@ -48,7 +48,7 @@ export function SidebarNav({
               <div className="mx-auto my-2 h-px w-6 bg-border" aria-hidden />
             ) : null
           ) : (
-            <div className="overflow-hidden whitespace-nowrap px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="overflow-hidden whitespace-nowrap px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               {group.label}
             </div>
           )}
@@ -110,7 +110,7 @@ export function SidebarNav({
                       "relative flex items-center rounded-lg text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                       collapsed ? "mx-auto h-10 w-10 justify-center" : "px-3 py-2.5",
                       active
-                        ? "gradient-primary text-white shadow-md"
+                        ? "bg-primary/14 font-semibold text-primary-text ring-1 ring-inset ring-primary/35 shadow-sm before:absolute before:bottom-2 before:left-1 before:top-2 before:w-[3px] before:rounded-full before:bg-primary"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
@@ -119,10 +119,7 @@ export function SidebarNav({
 
                     {!collapsed && item.badge ? (
                       <span
-                        className={cn(
-                          "ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular",
-                          active ? "bg-white/25 text-white" : "bg-critical text-white",
-                        )}
+                        className="ml-1.5 shrink-0 whitespace-nowrap rounded-full bg-[#dc2626] px-2 py-0.5 text-[11px] font-bold leading-none text-white shadow-sm tabular"
                       >
                         {item.badge}
                       </span>

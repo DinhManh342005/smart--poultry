@@ -188,15 +188,20 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
       },
     ];
 
-    const houseEntries: PaletteEntry[] = houses.slice(0, 10).map((house) => ({
-      id: `house-${house.id}`,
-      group: "Đi thẳng tới chuồng",
-      title: `${house.code} — ${house.name}`,
-      subtitle: `Mở bảng cảm biến, ngưỡng cảnh báo và thông tin ${house.code}`,
-      keywords: `chuong house ${house.code.toLowerCase()} ${house.name.toLowerCase()}`,
-      icon: Warehouse,
-      onSelect: go(`/houses/${house.id}`),
-    }));
+    const houseEntries: PaletteEntry[] = houses.slice(0, 10).map((house) => {
+      const codeUpper = house.code.trim().toUpperCase();
+      const nameHasCode = house.name.toUpperCase().includes(codeUpper);
+      const displayTitle = nameHasCode ? house.name : `Chuồng ${house.code} — ${house.name}`;
+      return {
+        id: `house-${house.id}`,
+        group: "Đi thẳng tới chuồng",
+        title: displayTitle,
+        subtitle: `Mở cảm biến, ngưỡng cảnh báo và thiết bị của ${displayTitle}`,
+        keywords: `chuong house ${house.code.toLowerCase()} ${house.name.toLowerCase()}`,
+        icon: Warehouse,
+        onSelect: go(`/houses/${house.id}`),
+      };
+    });
 
     const actionEntries: PaletteEntry[] = [
       {
@@ -268,7 +273,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
         aria-hidden="true"
         onClick={onClose}
       />
-      <div className="glass-chrome relative z-10 w-full max-w-xl overflow-hidden rounded-[26px] border shadow-2xl motion-safe-fade">
+      <div className="glass-popover relative z-10 w-full max-w-xl overflow-hidden rounded-[26px] border motion-safe-fade">
         <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3.5">
           <Search className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
           <input
@@ -308,7 +313,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
                 return (
                   <li key={item.id}>
                     {showGroupHeader ? (
-                      <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                      <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                         {item.group}
                       </div>
                     ) : null}
@@ -358,7 +363,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
           <span>↑↓ để chọn · Enter để mở ngay</span>
           <span className="font-mono">Ctrl + K</span>
         </div>
