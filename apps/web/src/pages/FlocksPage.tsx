@@ -24,7 +24,7 @@ import { cn } from "../lib/utils";
 const STATUS_OPTIONS: FlockStatus[] = ["ACTIVE", "COMPLETED", "CULLED", "DISEASE_OUTBREAK"];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 function todayDateString(): string {
   const now = new Date();
@@ -348,49 +348,55 @@ export function FlocksPage() {
         </Card>
       </div>
 
-      <Card className="flex flex-wrap items-end gap-3 p-3">
-        <label className="text-xs font-semibold text-muted-foreground">
-          <span className="mb-1 block">Trạng thái</span>
-          <select
-            className={inputClass}
-            value={status}
-            onChange={(event) => setStatus(event.target.value as FlockStatus | "")}
-          >
-            <option value="">Tất cả</option>
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {FLOCK_STATUS_LABELS[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground">
-          <span className="mb-1 block">Chuồng</span>
-          <select
-            className={inputClass}
-            value={houseId}
-            onChange={(event) => setHouseId(event.target.value)}
-          >
-            <option value="">Tất cả</option>
-            {houseOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {status || houseId ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStatus("");
-              setHouseId("");
-            }}
-          >
-            Xoá lọc
-          </Button>
-        ) : null}
+      <Card className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Trạng thái</span>
+            <select
+              className={inputClass}
+              value={status}
+              onChange={(event) => setStatus(event.target.value as FlockStatus | "")}
+            >
+              <option value="">Tất cả</option>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {FLOCK_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Chuồng</span>
+            <select
+              className={inputClass}
+              value={houseId}
+              onChange={(event) => setHouseId(event.target.value)}
+            >
+              <option value="">Tất cả</option>
+              {houseOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {status || houseId ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatus("");
+                setHouseId("");
+              }}
+            >
+              Xoá lọc
+            </Button>
+          ) : null}
+        </div>
+        <span className="text-xs text-muted-foreground tabular">
+          Hiển thị <strong className="font-semibold text-foreground">{visible.length}</strong> /{" "}
+          {scopedFlocks.length} đàn
+        </span>
       </Card>
 
       {showForm ? (
@@ -525,17 +531,17 @@ export function FlocksPage() {
         </Card>
       ) : (
         <div key={`flocks-${status}-${houseId}`}>
-          <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
+          <div className="glass-surface hidden overflow-x-auto rounded-2xl border md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Mã đàn</th>
-                  <th className="px-4 py-3">Chuồng</th>
-                  <th className="px-4 py-3">Giống</th>
-                  <th className="px-4 py-3">Tuổi & giai đoạn</th>
-                  <th className="px-4 py-3">Số con / Tỷ lệ sống</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="whitespace-nowrap px-4 py-3">Mã đàn</th>
+                  <th className="whitespace-nowrap px-4 py-3">Chuồng</th>
+                  <th className="whitespace-nowrap px-4 py-3">Giống</th>
+                  <th className="whitespace-nowrap px-4 py-3">Tuổi & giai đoạn</th>
+                  <th className="whitespace-nowrap px-4 py-3">Số con / Tỷ lệ sống</th>
+                  <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="cine-rows divide-y divide-border">
@@ -548,12 +554,12 @@ export function FlocksPage() {
                       key={flock.id}
                       className="group transition-colors duration-150 hover:bg-secondary/40"
                     >
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <a
                           href={`#/flocks/${flock.id}`}
                           className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
                         >
-                          <Bird className="size-4 text-muted-foreground" aria-hidden />
+                          <Bird className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                           {flock.code}
                         </a>
                         <div className="mt-0.5 text-xs text-muted-foreground">
@@ -561,8 +567,10 @@ export function FlocksPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">{houseName(flock.houseId)}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{flock.breedType ?? "—"}</td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {flock.breedType ?? "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span className="font-medium tabular">{flock.ageInDays} ngày</span>
                           <StatusBadge tone={flockStageTone(flock.developmentStage)}>
@@ -577,13 +585,11 @@ export function FlocksPage() {
                             sheen={isDone}
                             trackClassName="h-1.5 w-28"
                             barClassName={cn(
-                              flock.status === "COMPLETED"
+                              flock.status === "COMPLETED" || flock.developmentStage === "FINISHING"
                                 ? "bg-normal"
                                 : flock.developmentStage === "BROODING"
-                                  ? "bg-attention"
-                                  : flock.developmentStage === "GROWING"
-                                    ? "bg-cold"
-                                    : "bg-primary",
+                                  ? "bg-primary"
+                                  : "bg-cold",
                             )}
                           />
                           <span className="text-[11px] text-muted-foreground tabular">
@@ -591,7 +597,7 @@ export function FlocksPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 tabular">
+                      <td className="whitespace-nowrap px-4 py-3 tabular">
                         <div className="font-medium text-foreground">
                           {formatNumber(flock.currentCount, undefined, 0)}{" "}
                           <span className="text-xs font-normal text-muted-foreground">
@@ -602,15 +608,15 @@ export function FlocksPage() {
                           {rate !== null ? `Sống ${formatNumber(rate, "%", 1)}` : "—"}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge tone={flockStatusTone(flock.status)}>
                           {FLOCK_STATUS_LABELS[flock.status]}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
                         <a
                           href={`#/flocks/${flock.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
+                          className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
                         >
                           Chi tiết
                           <ArrowRight

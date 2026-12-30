@@ -58,7 +58,13 @@ const FARM_STATUS_OPTIONS: FarmStatus[] = ["ACTIVE", "INACTIVE", "ARCHIVED"];
 const ORIENTATION_OPTIONS: HouseOrientation[] = ["EAST_WEST", "NORTH_SOUTH"];
 
 const inputClass =
-  "h-9 rounded-md border border-input bg-background/80 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground placeholder:text-muted-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+
+function hasHouseCodeInName(name: string, code: string): boolean {
+  const escaped = code.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!escaped) return true;
+  return new RegExp(`(^|[\\s—–\\-(])${escaped}($|[\\s—–\\-)])`, "i").test(name);
+}
 
 interface ThresholdDraftRow {
   metric: ThresholdMetric;
@@ -737,7 +743,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
       {/* Form Tạo/Sửa Trang trại */}
       {farmFormMode !== "closed" ? (
         <Card className="cine-panel p-4">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">
               {farmFormMode === "edit" ? "Cập nhật thông tin trang trại" : "Tạo trang trại mới"}
             </h2>
@@ -815,7 +821,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
       {/* Form Tạo/Sửa Chuồng */}
       {houseFormMode !== "closed" ? (
         <Card className="cine-panel p-4">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">
               {houseFormMode === "edit" ? "Cập nhật thông số chuồng" : "Thêm chuồng nuôi mới"}
             </h2>
@@ -986,7 +992,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                 Chưa có trang trại nào. Hãy thêm trang trại đầu tiên để bắt đầu khai báo chuồng.
               </Card>
             ) : (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className={cn("grid gap-3", farms.length > 1 && "md:grid-cols-2")}>
                 {farms.map((farm) => {
                   const houseCount = houses.filter((h) => h.farmId === farm.id).length;
                   return (
@@ -1082,13 +1088,13 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                 <table className="w-full text-sm">
                   <thead className="border-b border-border/70 bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3">Chuồng</th>
-                      <th className="px-4 py-3">Trang trại</th>
-                      <th className="px-4 py-3">Sức chứa</th>
-                      <th className="px-4 py-3">Kích thước & Diện tích</th>
-                      <th className="px-4 py-3">Hướng</th>
-                      <th className="px-4 py-3">Trạng thái</th>
-                      <th className="px-4 py-3 text-right">Thao tác</th>
+                      <th className="whitespace-nowrap px-4 py-3">Chuồng</th>
+                      <th className="whitespace-nowrap px-4 py-3">Trang trại</th>
+                      <th className="whitespace-nowrap px-4 py-3">Sức chứa</th>
+                      <th className="whitespace-nowrap px-4 py-3">Kích thước & Diện tích</th>
+                      <th className="whitespace-nowrap px-4 py-3">Hướng</th>
+                      <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="cine-rows divide-y divide-border/70">
@@ -1097,52 +1103,54 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                         key={house.id}
                         className="group transition-colors duration-150 hover:bg-secondary/40"
                       >
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <a
                             href={`#/houses/${house.id}`}
                             className="inline-flex items-center gap-2 font-semibold text-primary-text underline-offset-4 hover:underline"
                           >
-                            <Warehouse className="size-4 text-muted-foreground" aria-hidden />
+                            <Warehouse className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                             <span>{house.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">
-                              ({house.code})
-                            </span>
+                            {!hasHouseCodeInName(house.name, house.code) ? (
+                              <span className="font-mono text-xs text-muted-foreground">
+                                ({house.code})
+                              </span>
+                            ) : null}
                           </a>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {house.farmName ?? house.farmCode ?? "—"}
                         </td>
-                        <td className="px-4 py-3 font-medium tabular">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium tabular">
                           {formatNumber(house.capacity, "con", 0)}
                         </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground tabular">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular">
                           {house.areaSqm ? `${formatNumber(house.areaSqm, "m²", 0)}` : "—"}
                           {house.lengthM && house.widthM
                             ? ` (${house.lengthM}×${house.widthM}${house.heightM ? `×${house.heightM}` : ""}m)`
                             : ""}
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {house.orientation ? ORIENTATION_LABELS[house.orientation] : "—"}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <StatusBadge tone={houseStatusTone(house.status)}>
                             {HOUSE_STATUS_LABELS[house.status]}
                           </StatusBadge>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-2">
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-2.5">
                             {canWrite ? (
                               <button
                                 type="button"
                                 onClick={() => openEditHouse(house)}
-                                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                                className="whitespace-nowrap text-xs font-medium text-muted-foreground hover:text-foreground"
                               >
                                 Sửa
                               </button>
                             ) : null}
                             <a
                               href={`#/houses/${house.id}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-primary-text underline-offset-4 hover:underline"
                             >
                               Chi tiết
                               <ArrowRight
@@ -1191,7 +1199,9 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                   >
                     {houses.map((house) => (
                       <option key={house.id} value={house.id}>
-                        {house.name} ({house.code})
+                        {hasHouseCodeInName(house.name, house.code)
+                          ? house.name
+                          : `${house.name} (${house.code})`}
                       </option>
                     ))}
                   </select>
