@@ -545,7 +545,20 @@ function registerIpcHandlers() {
 
   ipcMain.handle("desktop:set-theme", (_event, mode) => {
     if (mode === "light" || mode === "dark" || mode === "system") {
+      const changed = nativeTheme.themeSource !== mode;
       nativeTheme.themeSource = mode;
+      if (changed && process.platform === "win32") {
+        // Đợi 1 frame sau khi Electron cập nhật thuộc tính DWM Dark/Light rồi làm mới Acrylic
+        setTimeout(() => {
+          for (const win of [mainWindow, settingsWindow]) {
+            if (win && !win.isDestroyed() && typeof win.setBackgroundMaterial === "function") {
+              win.setBackgroundColor("#00000000");
+              win.setBackgroundMaterial("none");
+              win.setBackgroundMaterial("acrylic");
+            }
+          }
+        }, 16);
+      }
       return mode;
     }
     return nativeTheme.themeSource;

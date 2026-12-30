@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface DesktopWindowState {
   maximized: boolean;
   fullscreen: boolean;
 }
-
-export type DesktopWindowMorph = "idle" | "expand" | "restore";
 
 export interface SmartPoultryDesktopBridge {
   isDesktop: boolean;
@@ -41,18 +39,12 @@ export function isDesktopApp(): boolean {
   return getDesktopBridge() !== null;
 }
 
-export function useDesktopWindowState(): DesktopWindowState & {
-  isDesktop: boolean;
-  morph: DesktopWindowMorph;
-} {
+export function useDesktopWindowState(): DesktopWindowState & { isDesktop: boolean } {
   const isDesktop = isDesktopApp();
   const [windowState, setWindowState] = useState<DesktopWindowState>({
     maximized: false,
     fullscreen: false,
   });
-  const [morph, setMorph] = useState<DesktopWindowMorph>("idle");
-  const lastMaximizedRef = useRef<boolean | null>(null);
-  const morphTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const bridge = getDesktopBridge();
@@ -65,41 +57,23 @@ export function useDesktopWindowState(): DesktopWindowState & {
       .getWindowState?.()
       .then((initial) => {
         if (!cancelled && initial) {
-          lastMaximizedRef.current = initial.maximized;
           setWindowState(initial);
         }
       })
       .catch(() => undefined);
 
     const unsubscribe = bridge.onWindowStateChange?.((next) => {
-      if (cancelled || !next) return;
-      const prevMaximized = lastMaximizedRef.current;
-      lastMaximizedRef.current = next.maximized;
-      setWindowState(next);
-
-      // Chỉ chạy hoạt ảnh morph khi bấm Phóng to ↔ Khôi phục (không chạy khi kéo cạnh cửa sổ)
-      if (prevMaximized !== null && prevMaximized !== next.maximized) {
-        if (morphTimerRef.current !== null) {
-          window.clearTimeout(morphTimerRef.current);
-        }
-        setMorph(next.maximized ? "expand" : "restore");
-        morphTimerRef.current = window.setTimeout(() => {
-          morphTimerRef.current = null;
-          setMorph("idle");
-        }, 260);
+      if (!cancelled && next) {
+        setWindowState(next);
       }
     });
 
     return () => {
       cancelled = true;
-      if (morphTimerRef.current !== null) {
-        window.clearTimeout(morphTimerRef.current);
-        morphTimerRef.current = null;
-      }
       unsubscribe?.();
       document.documentElement.classList.remove("desktop-acrylic-host");
     };
   }, []);
 
-  return { isDesktop, ...windowState, morph };
+  return { isDesktop, ...windowState };
 }

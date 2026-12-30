@@ -10,7 +10,7 @@ import { DesktopWindowControls } from "../components/DesktopWindowControls";
 import { FarmScene } from "../components/FarmScene";
 import { useDesktopWindowState } from "../lib/desktop";
 import { captureBrandLogoRect, type LogoMorphSnapshot } from "../lib/logoMorph";
-import { useMotionPreference } from "../lib/motion";
+import { useTheme } from "../theme/ThemeProvider";
 import { cn } from "../lib/utils";
 
 export function LoginPage({
@@ -19,14 +19,8 @@ export function LoginPage({
   onBeforeEnterApp?: (snapshot: LogoMorphSnapshot | null) => void;
 }) {
   const { login, demoLogin, sessionNotice, clearSessionNotice } = useAuth();
-  const { isDesktop, maximized, morph } = useDesktopWindowState();
-  const { reduced } = useMotionPreference();
-  const desktopMorphClass =
-    isDesktop && !reduced && morph !== "idle"
-      ? morph === "expand"
-        ? "desktop-window-morph--expand"
-        : "desktop-window-morph--restore"
-      : undefined;
+  const { theme } = useTheme();
+  const { isDesktop, maximized } = useDesktopWindowState();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,11 +33,14 @@ export function LoginPage({
   const panelRef = useRef<HTMLElement>(null);
   const everRevealed = useRef(false);
 
-  // Đảm bảo viền kính Acrylic của Windows khớp nền đêm khi đang ở màn Đăng nhập
+  // Đảm bảo viền kính Acrylic của Windows khớp nền đêm khi ở màn Đăng nhập và trả lại đúng theme khi vào Dashboard
   useEffect(() => {
     if (!isDesktop) return;
     void window.smartPoultryDesktop?.setTheme?.("dark");
-  }, [isDesktop]);
+    return () => {
+      void window.smartPoultryDesktop?.setTheme?.(theme);
+    };
+  }, [isDesktop, theme]);
 
   // Dừng chuyển động khi tab ẩn để không đốt CPU nền.
   useEffect(() => {
@@ -149,7 +146,6 @@ export function LoginPage({
         isDesktop
           ? "h-full w-full rounded-xl border border-white/16 shadow-[0_20px_50px_-16px_rgb(0_0_0_/_0.72)]"
           : "min-h-[100dvh]",
-        desktopMorphClass,
       )}
     >
       {/* Dải kéo cửa sổ vô hình trên bầu trời (chỉ bật trên Desktop, không double-click phóng to) */}
@@ -482,7 +478,7 @@ export function LoginPage({
 
   if (isDesktop) {
     return (
-      <div className="h-screen w-screen overflow-hidden bg-[linear-gradient(150deg,rgb(6_12_24_/_0.56)_0%,rgb(9_17_34_/_0.46)_55%,rgb(6_13_26_/_0.54)_100%)] p-2">
+      <div className="h-screen w-screen overflow-hidden bg-[linear-gradient(150deg,rgb(10_28_64_/_0.22)_0%,rgb(12_32_72_/_0.18)_55%,rgb(8_22_52_/_0.22)_100%)] p-2">
         {sceneMain}
       </div>
     );

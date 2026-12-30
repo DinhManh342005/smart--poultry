@@ -186,14 +186,14 @@ export function Layout({
   const { theme, toggle } = useTheme();
   const { reduced } = useMotionPreference();
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
-  const { isDesktop, maximized, morph } = useDesktopWindowState();
-  const desktopMorphClass =
-    isDesktop && !reduced && morph !== "idle"
-      ? morph === "expand"
-        ? "desktop-window-morph--expand"
-        : "desktop-window-morph--restore"
-      : undefined;
+  const { isDesktop, maximized } = useDesktopWindowState();
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Đảm bảo Acrylic Windows luôn đồng bộ với theme hiện tại ngay khi bước từ màn Đăng nhập vào Dashboard
+  useEffect(() => {
+    if (!isDesktop) return;
+    void window.smartPoultryDesktop?.setTheme?.(theme);
+  }, [isDesktop, theme]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const [demoAlerts, setDemoAlerts] = useState<Alert[]>(() => getDemoAlerts());
@@ -505,18 +505,17 @@ export function Layout({
       className={cn(
         "flex",
         isDesktop
-          ? "h-screen w-screen gap-2 overflow-hidden bg-[rgb(255_255_255_/_0.08)] p-2 dark:bg-[linear-gradient(150deg,rgb(6_12_24_/_0.58)_0%,rgb(9_17_34_/_0.48)_55%,rgb(6_13_26_/_0.56)_100%)]"
+          ? "h-screen w-screen gap-2 overflow-hidden bg-[rgb(255_255_255_/_0.06)] p-2 dark:bg-[linear-gradient(150deg,rgb(10_28_64_/_0.22)_0%,rgb(12_32_72_/_0.18)_55%,rgb(8_22_52_/_0.22)_100%)]"
           : "app-ambient-bg min-h-screen",
       )}
     >
-      {/* Sidebar: trên Desktop chia 3 khối cân đối (Logo vuông · Điều hướng · Tài khoản & Đăng xuất); trên Web giữ rail dọc chuẩn */}
+      {/* Sidebar: trên Desktop chia 2 khối gọn (Logo vuông 56×56 · Cột thống nhất [Hồ sơ · Menu · Đăng xuất]); trên Web giữ rail dọc chuẩn */}
       {isDesktop ? (
         <aside
           className={cn(
             "app-shell-sidebar relative z-40 hidden h-full shrink-0 flex-col gap-2 md:flex",
             collapsed ? "w-14" : "w-64",
             !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            desktopMorphClass,
           )}
         >
           {/* Khối 1: Logo thương hiệu (56×56 hình vuông chuẩn khi thu gọn, thẳng hàng Topbar bên phải) */}
@@ -532,8 +531,12 @@ export function Layout({
             {sidebarCollapseButton}
           </div>
 
-          {/* Khối 2: Danh mục điều hướng chính */}
+          {/* Khối 2: Cột điều hướng thống nhất (Đầu: Hồ sơ ngay dưới Logo · Giữa: Menu · Đáy: Đăng xuất) */}
           <div className="glass-chrome flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_12px_30px_-14px_rgb(0_0_0_/_0.32)]">
+            {profileLink ? (
+              <div className="shrink-0 border-b border-border/75 p-1.5">{profileLink}</div>
+            ) : null}
+
             <SidebarNav
               groups={navGroups}
               route={route}
@@ -542,23 +545,8 @@ export function Layout({
               onShowTip={showTip}
               onHideTip={hideTip}
             />
-          </div>
 
-          {/* Khối 3: Gộp Hồ sơ tài khoản + Đăng xuất vào 1 khối gọn gàng */}
-          <div className="glass-chrome shrink-0 overflow-hidden rounded-xl border border-border/85 p-1.5 shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.3)]">
-            <div className="space-y-1">
-              {profileLink}
-              {profileLink ? (
-                <div
-                  aria-hidden
-                  className={cn(
-                    "h-px bg-border/75",
-                    collapsed ? "mx-auto my-1 w-5" : "mx-1 my-1",
-                  )}
-                />
-              ) : null}
-              {logoutButton}
-            </div>
+            <div className="shrink-0 border-t border-border/75 p-1.5">{logoutButton}</div>
           </div>
         </aside>
       ) : (
@@ -610,12 +598,7 @@ export function Layout({
 
       {/* Main — trên Desktop luôn giữ bố cục khối kính nổi bo tròn rounded-xl ở cả Windowed lẫn Phóng to */}
       {isDesktop ? (
-        <div
-          className={cn(
-            "desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.38)]",
-            desktopMorphClass,
-          )}
-        >
+        <div className="desktop-stage app-ambient-bg relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.38)]">
           <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
             {mainHeader}
             <main className="app-shell-main mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6">
