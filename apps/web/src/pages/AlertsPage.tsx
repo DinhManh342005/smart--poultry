@@ -326,9 +326,9 @@ export function AlertsPage() {
                       className={cn(
                         "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
                         alert.severity === "CRITICAL"
-                          ? "border-critical/35 bg-critical/15 text-critical"
+                          ? "border-critical/45 bg-critical/18 text-critical"
                           : alert.severity === "WARNING"
-                            ? "border-attention/35 bg-attention/15 text-attention"
+                            ? "border-warning/35 bg-warning/14 text-warning"
                             : "border-cold/35 bg-cold/15 text-cold",
                       )}
                       aria-hidden

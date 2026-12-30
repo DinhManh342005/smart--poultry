@@ -30,9 +30,10 @@
   --icon-moon: #475569;
   --icon-fill-opacity: 0.2;
 
-  /* ngữ nghĩa nhiệt độ & cảm biến (tách rạch ròi với --primary, đạt WCAG AA >= 4.5:1 trên badge sáng) */
+  /* ngữ nghĩa nhiệt độ & cảm biến (cảnh báo/rủi ro tách hẳn sang hệ Đỏ --warning / --critical, đạt WCAG AA >= 4.5:1) */
   --normal: #066a4c;
   --attention: #9a4a0a;
+  --warning: #be123c;
   --critical: #b91c1c;
   --critical-foreground: #ffffff;
   --cold: #1d4ed8;
@@ -119,6 +120,7 @@
 
   --normal: #34d399;
   --attention: #fbbf24;
+  --warning: #fb7185;
   --critical: #f87171;
   --critical-foreground: #140707;
   --cold: #60a5fa;
@@ -189,6 +191,7 @@
   --color-primary-text: var(--primary-text);
   --color-normal: var(--normal);
   --color-attention: var(--attention);
+  --color-warning: var(--warning);
   --color-critical: var(--critical);
   --color-critical-foreground: var(--critical-foreground);
   --color-cold: var(--cold);
@@ -394,7 +397,23 @@ html.desktop-acrylic-host body {
   }
 }
 
-/* Hiệu ứng vết màu loang tròn (Circular Ink-Spread View Transition) khi chuyển chế độ Sáng ↔ Tối (Web + Desktop) */
+/* Hiệu ứng giọt mực loang viền mềm (Soft Ink Bloom — Kiểu A) khi chuyển chế độ Sáng ↔ Tối (Web + Desktop).
+   Dùng @property + @keyframes ngay từ Frame 0 và phủ nền đặc cho cả old/new để triệt tiêu hoàn toàn nháy màu Acrylic. */
+@property --theme-bloom-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes theme-ink-bloom {
+  0% {
+    --theme-bloom-p: 0;
+  }
+  100% {
+    --theme-bloom-p: 1;
+  }
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -403,11 +422,29 @@ html.desktop-acrylic-host body {
 
 ::view-transition-old(root) {
   z-index: 1;
+  background-color: var(--theme-old-bg, var(--background));
 }
 
 ::view-transition-new(root) {
   z-index: 9999;
-  background-color: var(--background);
+  background-color: var(--theme-new-bg, var(--background));
+  --_bloom-r: calc(var(--theme-bloom-p) * var(--theme-bloom-end, 1800px));
+  --_bloom-feather: clamp(44px, calc(var(--_bloom-r) * 0.24), 190px);
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    #000 max(0px, calc(var(--_bloom-r) - var(--_bloom-feather))),
+    rgb(0 0 0 / 0.84) max(0px, calc(var(--_bloom-r) - var(--_bloom-feather) * 0.52)),
+    rgb(0 0 0 / 0.32) max(0px, calc(var(--_bloom-r) - var(--_bloom-feather) * 0.18)),
+    transparent var(--_bloom-r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-bloom-x, 50%) var(--theme-bloom-y, 50%),
+    #000 max(0px, calc(var(--_bloom-r) - var(--_bloom-feather))),
+    rgb(0 0 0 / 0.84) max(0px, calc(var(--_bloom-r) - var(--_bloom-feather) * 0.52)),
+    rgb(0 0 0 / 0.32) max(0px, calc(var(--_bloom-r) - var(--_bloom-feather) * 0.18)),
+    transparent var(--_bloom-r)
+  );
+  animation: theme-ink-bloom 740ms cubic-bezier(0.62, 0, 0.28, 1) both;
 }
 
 html[data-theme-rippling="1"] *,

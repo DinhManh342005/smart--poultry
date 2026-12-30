@@ -9,6 +9,7 @@ export interface DesktopWindowState {
 export interface DesktopThemeOptions {
   persist?: boolean;
   broadcast?: boolean;
+  deferAcrylicMs?: number;
 }
 
 export interface SmartPoultryDesktopBridge {

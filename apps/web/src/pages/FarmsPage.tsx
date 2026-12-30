@@ -1225,7 +1225,7 @@ export function FarmsPage({ initialFarmId = null }: { initialFarmId?: string | n
                           <tr>
                             <th className="pb-2.5 pr-3">Chỉ số cảm biến</th>
                             <th className="pb-2.5 px-2 text-normal">Bình thường (Min – Max)</th>
-                            <th className="pb-2.5 px-2 text-attention">Chú ý (Min – Max)</th>
+                            <th className="pb-2.5 px-2 text-warning">Chú ý (Min – Max)</th>
                             <th className="pb-2.5 pl-2 text-critical">Nguy hiểm (Min – Max)</th>
                           </tr>
                         </thead>

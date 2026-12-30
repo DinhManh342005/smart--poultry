@@ -111,7 +111,7 @@ function labelAiModel(name?: string): string {
 function riskTone(level?: string): BadgeTone {
   const upper = (level ?? "").toUpperCase();
   if (upper === "CRITICAL" || upper === "HIGH") return "critical";
-  if (upper === "MEDIUM") return "attention";
+  if (upper === "MEDIUM") return "warning";
   if (upper === "LOW" || upper === "NORMAL") return "normal";
   return "secondary";
 }
@@ -270,15 +270,15 @@ export function AiInsightsPage() {
 
       <div
         role="note"
-        className="cine-sheen flex items-start gap-3 rounded-xl border border-attention/40 bg-attention/10 px-4 py-3 text-sm text-foreground"
+        className="cine-sheen flex items-start gap-3 rounded-xl border border-cold/35 bg-cold/10 px-4 py-3 text-sm text-foreground"
       >
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-attention" aria-hidden />
+        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-cold" aria-hidden />
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">
               Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y
             </span>
-            <StatusBadge tone="attention">Chỉ mang tính tham khảo</StatusBadge>
+            <StatusBadge tone="cold">Chỉ mang tính tham khảo</StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
             AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết
@@ -670,7 +670,7 @@ export function AiInsightsPage() {
                   <ul className="mt-2 space-y-2 text-sm text-foreground">
                     {shownAnomaly.flags.map((flag, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <StatusBadge tone="attention">
+                        <StatusBadge tone="warning">
                           {typeof flag.type === "string"
                             ? (ANOMALY_FLAG_LABELS[flag.type] ?? flag.type)
                             : "Bất thường"}

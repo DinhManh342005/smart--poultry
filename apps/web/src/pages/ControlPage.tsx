@@ -711,22 +711,22 @@ export function ControlPage() {
         </div>
       </div>
 
-      <details className="glass-surface group rounded-2xl border border-attention/35 bg-attention/10 px-4 py-2.5 text-sm text-foreground">
+      <details className="glass-surface group rounded-2xl border border-normal/35 bg-normal/10 px-4 py-2.5 text-sm text-foreground">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
           <span className="inline-flex items-center gap-2">
-            <ShieldAlert className="size-4 shrink-0 text-attention" aria-hidden />
+            <ShieldAlert className="size-4 shrink-0 text-normal" aria-hidden />
             <span className="text-xs font-semibold sm:text-sm">
               Rào chắn an toàn đang bật · Tự động có kiểm soát (Safe-State)
             </span>
           </span>
-          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-attention group-open:hidden">
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-normal group-open:hidden">
             Chi tiết
           </span>
           <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted-foreground group-open:inline">
             Thu gọn
           </span>
         </summary>
-        <p className="mt-2 border-t border-attention/25 pt-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-2 border-t border-normal/25 pt-2 text-xs leading-relaxed text-muted-foreground">
           Chế độ Tự động chỉ phát lệnh khi có chính sách an toàn đang áp dụng và dữ liệu cảm biến
           còn mới, hợp lệ; hệ thống tự chặn lệnh nếu cảm biến lỗi hoặc trễ tín hiệu, và thiết bị tự
           đưa về trạng thái an toàn (Safe-State) khi mất kết nối. AI không bao giờ điều khiển trực

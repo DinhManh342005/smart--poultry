@@ -50,7 +50,7 @@ const LEVEL_LABEL: Record<Level, string> = {
 
 const LEVEL_TONE: Record<Level, BadgeTone> = {
   normal: "normal",
-  attention: "attention",
+  attention: "warning",
   critical: "critical",
   unknown: "secondary",
 };
@@ -100,15 +100,35 @@ function ThresholdBar({
 
   return (
     <div ref={barRef} className="mt-3">
-      <div className="relative h-2 w-full overflow-hidden rounded-full bg-critical/25">
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary">
+        {aStart > 0 ? (
+          <div
+            className="absolute inset-y-0 left-0 bg-critical/70"
+            style={{ width: `${aStart}%` }}
+          />
+        ) : null}
+        {nStart > aStart ? (
+          <div
+            className="absolute inset-y-0 bg-warning/35"
+            style={{ left: `${aStart}%`, width: `${nStart - aStart}%` }}
+          />
+        ) : null}
         <div
-          className="absolute inset-y-0 bg-attention/45"
-          style={{ left: `${aStart}%`, width: `${Math.max(0, aEnd - aStart)}%` }}
-        />
-        <div
-          className="absolute inset-y-0 bg-normal/60"
+          className="absolute inset-y-0 bg-normal/65"
           style={{ left: `${nStart}%`, width: `${Math.max(0, nEnd - nStart)}%` }}
         />
+        {aEnd > nEnd ? (
+          <div
+            className="absolute inset-y-0 bg-warning/35"
+            style={{ left: `${nEnd}%`, width: `${aEnd - nEnd}%` }}
+          />
+        ) : null}
+        {aEnd < 100 ? (
+          <div
+            className="absolute inset-y-0 bg-critical/70"
+            style={{ left: `${aEnd}%`, width: `${100 - aEnd}%` }}
+          />
+        ) : null}
       </div>
       <div className="relative h-0">
         <span
@@ -464,7 +484,7 @@ export function IotMonitoringPage() {
                                   level === "critical"
                                     ? "text-critical"
                                     : level === "attention"
-                                      ? "text-attention"
+                                      ? "text-warning"
                                       : level === "normal"
                                         ? "text-normal"
                                         : "text-foreground",

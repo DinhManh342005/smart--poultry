@@ -190,12 +190,17 @@ export function Layout({
   const { collapsed, toggle: toggleSidebar } = useSidebarPreference();
   const { isDesktop, maximized } = useDesktopWindowState();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const initialThemeRef = useRef(theme);
 
-  // Đảm bảo Acrylic Windows luôn đồng bộ với theme hiện tại ngay khi bước từ màn Đăng nhập vào Dashboard
+  // Đồng bộ Acrylic Windows 1 lần khi vừa từ màn Đăng nhập (nền đêm) bước vào Dashboard;
+  // các lần đổi Sáng/Tối về sau do ThemeProvider điều phối kèm deferAcrylicMs để tránh nháy màu.
   useEffect(() => {
     if (!isDesktop) return;
-    void window.smartPoultryDesktop?.setTheme?.(theme, { persist: false, broadcast: false });
-  }, [isDesktop, theme]);
+    void window.smartPoultryDesktop?.setTheme?.(initialThemeRef.current, {
+      persist: false,
+      broadcast: false,
+    });
+  }, [isDesktop]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
@@ -823,9 +828,9 @@ function NotificationBell({
                       className={cn(
                         "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
                         alert.severity === "CRITICAL"
-                          ? "border-critical/35 bg-critical/15 text-critical"
+                          ? "border-critical/45 bg-critical/18 text-critical"
                           : alert.severity === "WARNING"
-                            ? "border-attention/35 bg-attention/15 text-attention"
+                            ? "border-warning/35 bg-warning/14 text-warning"
                             : "border-cold/35 bg-cold/15 text-cold",
                       )}
                     >

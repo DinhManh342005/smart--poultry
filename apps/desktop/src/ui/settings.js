@@ -24,8 +24,9 @@ function prefersReducedMotion() {
 function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
   const effectiveDark =
     mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const prevTheme = currentTheme;
   const nextTheme = effectiveDark ? "dark" : "light";
-  const changed = nextTheme !== currentTheme;
+  const changed = nextTheme !== prevTheme;
 
   const commit = () => {
     currentTheme = nextTheme;
@@ -33,15 +34,23 @@ function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
     themeToggleBtn.textContent = effectiveDark ? "Chế độ Sáng" : "Chế độ Tối";
   };
 
+  const willRipple =
+    animateRipple && changed && !prefersReducedMotion() && typeof document.startViewTransition === "function";
+
   if (notifyDesktop && desktopApi && typeof desktopApi.setTheme === "function") {
-    void desktopApi.setTheme(nextTheme, { persist: true, broadcast: true });
+    void desktopApi.setTheme(nextTheme, {
+      persist: true,
+      broadcast: true,
+      ...(willRipple ? { deferAcrylicMs: 220 } : {}),
+    });
   }
 
-  if (!animateRipple || !changed || prefersReducedMotion() || typeof document.startViewTransition !== "function") {
+  if (!willRipple) {
     commit();
     return;
   }
 
+  const root = document.documentElement;
   const rect = themeToggleBtn.getBoundingClientRect();
   const x = rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth - 110;
   const y = rect.height > 0 ? rect.top + rect.height / 2 : 34;
@@ -50,29 +59,18 @@ function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
     Math.max(y, window.innerHeight - y),
   );
 
-  document.documentElement.dataset.themeRippling = "1";
+  root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
+  root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
+  root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 160)}px`);
+  root.style.setProperty("--theme-old-bg", prevTheme === "dark" ? "#0b1322" : "#eceee9");
+  root.style.setProperty("--theme-new-bg", nextTheme === "dark" ? "#0b1322" : "#eceee9");
+  root.dataset.themeRippling = "1";
+
   const transition = document.startViewTransition(commit);
-  transition.ready
-    .then(() => {
-      document.documentElement.animate(
-        {
-          clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${Math.ceil(endRadius)}px at ${x}px ${y}px)`,
-          ],
-        },
-        {
-          duration: 540,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          pseudoElement: "::view-transition-new(root)",
-        },
-      );
-    })
-    .catch(() => undefined);
   transition.finished
     .catch(() => undefined)
     .finally(() => {
-      delete document.documentElement.dataset.themeRippling;
+      delete root.dataset.themeRippling;
     });
 }
 

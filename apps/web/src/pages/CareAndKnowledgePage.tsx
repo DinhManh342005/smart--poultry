@@ -569,7 +569,7 @@ export function CareAndKnowledgePage() {
       ) : (
         <div key="kb-pane" className="cine-panel space-y-4">
           {/* Domain Safety Rule disclaimer */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
+          <div className="flex items-start gap-2.5 rounded-xl border border-cold/35 bg-cold/10 px-3.5 py-2.5 text-xs text-cold">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             <div>
               <span className="font-semibold">Tài liệu tham khảo kỹ thuật:</span> Các quy trình

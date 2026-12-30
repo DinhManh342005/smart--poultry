@@ -36,6 +36,16 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 const STORAGE_KEY = "sp-theme";
 
+function backdropForTheme(mode: Theme): string {
+  const isAcrylicHost =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("desktop-acrylic-host");
+  if (isAcrylicHost) {
+    return mode === "dark" ? "#0b1322" : "#eceee9";
+  }
+  return mode === "dark" ? "#080f1a" : "#f5f4f0";
+}
+
 function getInitialTheme(): Theme {
   const saved = localStorage.getItem(STORAGE_KEY);
   return saved === "light" || saved === "dark" ? saved : "dark";
@@ -71,6 +81,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const themeRef = useRef<Theme>(theme);
   const syncedFromDesktopRef = useRef(false);
+  const deferAcrylicRef = useRef(false);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -78,12 +89,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const transitionToTheme = useCallback(
     (next: Theme, origin?: ThemeRippleOrigin, fromDesktop = false) => {
-      if (next === themeRef.current) return;
+      const prev = themeRef.current;
+      if (next === prev) return;
 
-      const commit = () => {
+      const commit = (usedViewTransition: boolean) => {
         if (fromDesktop) {
           syncedFromDesktopRef.current = true;
         }
+        deferAcrylicRef.current = usedViewTransition;
         themeRef.current = next;
         applyRootThemeDom(next);
         setTheme(next);
@@ -97,7 +110,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           : undefined;
 
       if (!startVT || isMotionReduced()) {
-        commit();
+        commit(false);
         return;
       }
 
@@ -107,36 +120,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         Math.max(x, window.innerWidth - x),
         Math.max(y, window.innerHeight - y),
       );
-
+      // Cộng thêm đuôi mềm (220px) để biên nhòe phủ kín 100% góc xa nhất trước khi kết thúc
+      root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
+      root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
+      root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 220)}px`);
+      root.style.setProperty("--theme-old-bg", backdropForTheme(prev));
+      root.style.setProperty("--theme-new-bg", backdropForTheme(next));
       root.dataset.themeRippling = "1";
+
       let transition: ViewTransitionLike;
       try {
         transition = startVT(() => {
-          flushSync(commit);
+          flushSync(() => commit(true));
         });
       } catch {
         delete root.dataset.themeRippling;
-        commit();
+        commit(false);
         return;
       }
-
-      transition.ready
-        .then(() => {
-          root.animate(
-            {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${Math.ceil(endRadius)}px at ${x}px ${y}px)`,
-              ],
-            },
-            {
-              duration: 580,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-              pseudoElement: "::view-transition-new(root)",
-            },
-          );
-        })
-        .catch(() => undefined);
 
       transition.finished
         .catch(() => undefined)
@@ -159,11 +160,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyRootThemeDom(theme);
 
+    const shouldDefer = deferAcrylicRef.current;
+    deferAcrylicRef.current = false;
+
     if (syncedFromDesktopRef.current) {
       syncedFromDesktopRef.current = false;
       return;
     }
-    void window.smartPoultryDesktop?.setTheme?.(theme, { persist: true, broadcast: true });
+    void window.smartPoultryDesktop?.setTheme?.(theme, {
+      persist: true,
+      broadcast: true,
+      ...(shouldDefer ? { deferAcrylicMs: 220 } : {}),
+    });
   }, [theme]);
 
   const toggle = useCallback(

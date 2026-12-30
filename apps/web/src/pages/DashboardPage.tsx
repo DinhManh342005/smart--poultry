@@ -54,9 +54,9 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
 
-const LEVEL_VARIANT: Record<TempLevel, "normal" | "attention" | "critical" | "cold"> = {
+const LEVEL_VARIANT: Record<TempLevel, "normal" | "warning" | "critical" | "cold"> = {
   normal: "normal",
-  attention: "attention",
+  attention: "warning",
   critical: "critical",
   cold: "cold",
 };
@@ -369,9 +369,9 @@ function RiskGaugeCard({
   const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.15);
   const { score, label } = model.risk;
   const strokeColor =
-    score >= 70 ? "var(--critical)" : score >= 40 ? "var(--attention)" : "var(--normal)";
-  const toneClass = score >= 70 ? "text-critical" : score >= 40 ? "text-attention" : "text-normal";
-  const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "attention" : "normal";
+    score >= 70 ? "var(--critical)" : score >= 40 ? "var(--warning)" : "var(--normal)";
+  const toneClass = score >= 70 ? "text-critical" : score >= 40 ? "text-warning" : "text-normal";
+  const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "warning" : "normal";
 
   const clamped = Math.min(100, Math.max(0, score));
   const cx = 90;
@@ -463,7 +463,7 @@ function RiskGaugeCard({
                 primaryHouse?.level === "critical"
                   ? "text-critical"
                   : primaryHouse?.level === "attention"
-                    ? "text-attention"
+                    ? "text-warning"
                     : primaryHouse?.level === "cold"
                       ? "text-cold"
                       : "text-normal",
@@ -485,7 +485,7 @@ function RiskGaugeCard({
                 primaryHouse?.humidity !== null &&
                   primaryHouse?.humidity !== undefined &&
                   primaryHouse.humidity >= 75
-                  ? "text-attention"
+                  ? "text-warning"
                   : "text-foreground",
               )}
             >
@@ -508,7 +508,7 @@ function RiskGaugeCard({
                 primaryHouse?.nh3 !== null &&
                   primaryHouse?.nh3 !== undefined &&
                   primaryHouse.nh3 >= 20
-                  ? "text-attention"
+                  ? "text-warning"
                   : "text-normal",
               )}
             >
@@ -563,9 +563,9 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
             const level = house.level;
             const cardTone =
               level === "critical"
-                ? "border-critical/40 bg-critical/8 hover:border-critical/65"
+                ? "border-critical/45 bg-critical/10 hover:border-critical/70"
                 : level === "attention"
-                  ? "border-attention/40 bg-attention/8 hover:border-attention/65"
+                  ? "border-warning/40 bg-warning/8 hover:border-warning/65"
                   : level === "cold"
                     ? "border-cold/35 bg-cold/8 hover:border-cold/60"
                     : level === "normal"
@@ -575,7 +575,7 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
               level === "critical"
                 ? "text-critical"
                 : level === "attention"
-                  ? "text-attention"
+                  ? "text-warning"
                   : level === "cold"
                     ? "text-cold"
                     : level === "normal"
@@ -632,7 +632,7 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
                       <div
                         className={cn(
                           "mt-0.5 font-mono text-sm font-bold tabular",
-                          nh3High ? "text-attention" : "text-foreground",
+                          nh3High ? "text-warning" : "text-foreground",
                         )}
                       >
                         <SmoothNumber
@@ -711,9 +711,9 @@ function RecentAlertsCard({ alerts, houses }: { alerts: AlertItem[]; houses: Hou
                     className={cn(
                       "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
                       isCritical
-                        ? "border-critical/30 bg-critical/14 text-critical"
+                        ? "border-critical/45 bg-critical/18 text-critical"
                         : isAttention
-                          ? "border-attention/30 bg-attention/14 text-attention"
+                          ? "border-warning/35 bg-warning/14 text-warning"
                           : "border-cold/30 bg-cold/14 text-cold",
                     )}
                   >
@@ -724,7 +724,7 @@ function RecentAlertsCard({ alerts, houses }: { alerts: AlertItem[]; houses: Hou
                       <span className="text-sm font-semibold leading-snug text-foreground">
                         {alert.title}
                       </span>
-                      <Badge variant={isCritical ? "critical" : isAttention ? "attention" : "cold"}>
+                      <Badge variant={isCritical ? "critical" : isAttention ? "warning" : "cold"}>
                         {isCritical ? "Nguy hiểm" : isAttention ? "Cảnh báo" : "Thông tin"}
                       </Badge>
                     </div>
@@ -1013,7 +1013,7 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
                   className={cn(
                     "glass-inset group flex touch-manipulation items-start gap-3 rounded-xl px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.99] disabled:cursor-default",
                     done && "border-normal/30 bg-normal/6",
-                    overdue && "border-attention/40 bg-attention/6",
+                    overdue && "border-critical/40 bg-critical/8",
                   )}
                 >
                   <span
@@ -1023,7 +1023,7 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
                       done
                         ? "border-normal bg-normal text-white"
                         : overdue
-                          ? "border-attention/70 text-transparent group-hover:border-primary"
+                          ? "border-critical/70 text-transparent group-hover:border-primary"
                           : "border-border text-transparent group-hover:border-primary",
                     )}
                   >
@@ -1040,7 +1040,7 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
                         {entry.schedule.title}
                       </span>
                       <Badge
-                        variant={done ? "normal" : overdue ? "attention" : "secondary"}
+                        variant={done ? "normal" : overdue ? "critical" : "secondary"}
                         className="px-1.5 py-0 text-[11px]"
                       >
                         {done ? "Hoàn tất" : overdue ? "Quá giờ" : CARE_TYPE_LABELS[entry.schedule.type]}
@@ -1364,7 +1364,7 @@ function TempChartCard({
             </button>
           ) : null}
           <span className="inline-flex items-center gap-1.5 px-1">
-            <span className="h-0 w-4 border-t border-dashed border-attention" aria-hidden />
+            <span className="h-0 w-4 border-t border-dashed border-warning" aria-hidden />
             {thresholdLabel}
           </span>
           <span className="ml-auto hidden sm:inline">Rê chuột xem chi tiết điểm đo</span>
@@ -1697,14 +1697,14 @@ function TempChart({
               x2={width - padRight}
               y1={axisConfig.yOf(val)}
               y2={axisConfig.yOf(val)}
-              stroke={val === axisConfig.threshold ? "var(--attention)" : "var(--border)"}
+              stroke={val === axisConfig.threshold ? "var(--warning)" : "var(--border)"}
               strokeWidth={1}
               strokeDasharray={val === axisConfig.threshold ? "4 4" : "3 3"}
             />
             <text
               x={width - padRight + 8}
               y={axisConfig.yOf(val) + 4}
-              fill={val === axisConfig.threshold ? "var(--attention)" : "var(--muted-foreground)"}
+              fill={val === axisConfig.threshold ? "var(--warning)" : "var(--muted-foreground)"}
               fontSize={11}
             >
               {axisConfig.fmt(val)}
