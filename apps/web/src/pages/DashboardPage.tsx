@@ -4,7 +4,10 @@ import {
   AlertTriangle,
   Bird,
   Camera,
+  Check,
+  CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Cpu,
   Download,
@@ -16,12 +19,17 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
+  completeCareSchedule,
+  DEMO_CARE_SCHEDULES,
+  fetchCareSchedules,
+} from "../api/care";
+import {
   DEMO_RECOMMENDATIONS,
   fetchHouseRecommendations,
   recommendationStatus,
   recommendationSummary,
 } from "../api/control";
-import type { ControlDecision } from "../api/types";
+import type { CareSchedule, ControlDecision } from "../api/types";
 import type {
   AlertItem,
   ChartPoint,
@@ -92,23 +100,27 @@ export function DashboardPage() {
       <DashboardHeader model={model} refreshing={refreshing} onRefresh={refresh} />
 
       {/* Row 1: 4 Unified Frosted Glass KPI Cards */}
-      <StatGrid model={model} />
+      <div data-tour="kpi">
+        <StatGrid model={model} />
+      </div>
 
       {/* Row 2: Environment Chart (2/3) + AI Risk Gauge (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div data-tour="env-chart" className="lg:col-span-2">
           <TempChartCard
             model={model}
             selectedHouseId={activeHouseId}
             onSelectHouse={setSelectedHouseId}
           />
         </div>
-        <RiskGaugeCard model={model} selectedHouseId={activeHouseId} />
+        <div data-tour="risk-gauge">
+          <RiskGaugeCard model={model} selectedHouseId={activeHouseId} />
+        </div>
       </div>
 
       {/* Row 3: Farm Map 2x2 (2/3) + Recent Alerts (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div data-tour="farm-map" className="lg:col-span-2">
           <FarmMapCard houses={model.houses} />
         </div>
         <RecentAlertsCard alerts={model.alerts} houses={model.houses} />
@@ -120,6 +132,11 @@ export function DashboardPage() {
           <FlockLifecycleOverviewCard houses={model.houses} />
         </div>
         <AiRecommendationCard model={model} isDemo={source === "demo"} />
+      </div>
+
+      {/* Row 5: Today's Care & Vaccination Checklist */}
+      <div data-tour="care-checklist">
+        <CareChecklistCard houses={model.houses} isDemo={source === "demo"} />
       </div>
     </div>
   );
@@ -823,6 +840,218 @@ function FlockLifecycleOverviewCard({ houses }: { houses: HouseStatus[] }) {
                     </span>
                   </div>
                 </a>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+interface ChecklistEntry {
+  schedule: CareSchedule;
+  houseCode: string;
+}
+
+const CARE_TYPE_LABELS: Record<CareSchedule["type"], string> = {
+  FEEDING: "Cho ăn",
+  WATERING: "Nước uống",
+  CLEANING: "Vệ sinh",
+  DISINFECTION: "Sát trùng",
+  WEIGHING: "Cân mẫu",
+  VACCINATION: "Tiêm phòng",
+  INSPECTION: "Kiểm tra",
+  OTHER: "Khác",
+};
+
+function buildInitialDemoChecklist(): ChecklistEntry[] {
+  return [
+    ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
+      schedule: { ...schedule },
+      houseCode: "CHUỒNG A",
+    })),
+    ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
+      schedule: { ...schedule },
+      houseCode: "CHUỒNG B",
+    })),
+  ].slice(0, 4);
+}
+
+function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: boolean }) {
+  const [demoItems, setDemoItems] = useState<ChecklistEntry[]>(buildInitialDemoChecklist);
+  const [liveItems, setLiveItems] = useState<ChecklistEntry[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    const activeFlocks = houses.filter((h) => h.flock !== null);
+    if (activeFlocks.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      activeFlocks.slice(0, 4).map((house) =>
+        fetchCareSchedules(house.flock!.id)
+          .then((list) => list.map((schedule) => ({ schedule, houseCode: house.code })))
+          .catch(() => [] as ChecklistEntry[]),
+      ),
+    )
+      .then((nested) => {
+        if (!cancelled) {
+          setLiveItems(nested.flat().slice(0, 6));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo, houses]);
+
+  const items = isDemo ? demoItems : liveItems;
+  const completedCount = items.filter((entry) => entry.schedule.status === "COMPLETED").length;
+  const totalCount = items.length;
+  const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const allDone = totalCount > 0 && completedCount === totalCount;
+
+  const handleToggleItem = async (entry: ChecklistEntry) => {
+    const isCompleted = entry.schedule.status === "COMPLETED";
+    if (isDemo) {
+      setDemoItems((prev) =>
+        prev.map((item) =>
+          item.schedule.id === entry.schedule.id
+            ? {
+                ...item,
+                schedule: {
+                  ...item.schedule,
+                  status: isCompleted ? "PENDING" : "COMPLETED",
+                },
+              }
+            : item,
+        ),
+      );
+      return;
+    }
+    if (isCompleted) return;
+    setBusyId(entry.schedule.id);
+    try {
+      await completeCareSchedule(entry.schedule.id, {
+        completedAt: new Date().toISOString(),
+        result: "SUCCESS",
+        note: "Đánh dấu hoàn tất nhanh từ Bảng điều khiển.",
+      });
+      setLiveItems((prev) =>
+        prev.map((item) =>
+          item.schedule.id === entry.schedule.id
+            ? { ...item, schedule: { ...item.schedule, status: "COMPLETED" } }
+            : item,
+        ),
+      );
+    } catch {
+      // Giữ trạng thái cũ nếu backend từ chối thao tác
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="glass-medallion h-9 w-9 shrink-0 text-primary-text">
+            <ClipboardCheck className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <CardTitle className="font-bold">Checklist chăm sóc & tiêm phòng hôm nay</CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Theo dõi đầu việc hằng ngày theo từng chuồng — bấm trực tiếp để xác nhận hoàn thành
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular",
+              allDone ? "bg-normal/15 text-normal" : "bg-primary/14 text-primary-text",
+            )}
+          >
+            {allDone ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : null}
+            <SmoothNumber value={completedCount} reactiveDuration={420} />/{totalCount} mục
+          </span>
+          <a
+            href="#/care"
+            className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-text hover:underline"
+          >
+            Mở Chăm sóc →
+          </a>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <AnimatedProgressBar
+          percent={progressPct}
+          barClassName={allDone ? "bg-normal" : "gradient-primary"}
+          trackClassName="h-1.5 w-full"
+          durationMs={760}
+          reactiveDurationMs={460}
+          sheen={allDone}
+        />
+
+        {items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-6 text-center text-xs text-muted-foreground">
+            Chưa có lịch chăm sóc nào được tạo cho các lứa nuôi hiện tại.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {items.map((entry) => {
+              const done = entry.schedule.status === "COMPLETED";
+              const overdue = entry.schedule.status === "OVERDUE";
+              const busy = busyId === entry.schedule.id;
+              return (
+                <button
+                  key={entry.schedule.id}
+                  type="button"
+                  disabled={busy || (!isDemo && done)}
+                  onClick={() => void handleToggleItem(entry)}
+                  className={cn(
+                    "glass-inset group flex touch-manipulation items-start gap-3 rounded-xl px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.99] disabled:cursor-default",
+                    done && "border-normal/30 bg-normal/6",
+                    overdue && "border-attention/40 bg-attention/6",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-200",
+                      done
+                        ? "border-normal bg-normal text-white"
+                        : overdue
+                          ? "border-attention/70 text-transparent group-hover:border-primary"
+                          : "border-border text-transparent group-hover:border-primary",
+                    )}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "text-xs font-semibold transition-colors",
+                          done ? "text-muted-foreground line-through" : "text-foreground",
+                        )}
+                      >
+                        {entry.schedule.title}
+                      </span>
+                      <Badge
+                        variant={done ? "normal" : overdue ? "attention" : "secondary"}
+                        className="px-1.5 py-0 text-[11px]"
+                      >
+                        {done ? "Hoàn tất" : overdue ? "Quá giờ" : CARE_TYPE_LABELS[entry.schedule.type]}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {entry.houseCode}
+                      {entry.schedule.description ? ` · ${entry.schedule.description}` : ""}
+                    </p>
+                  </div>
+                </button>
               );
             })}
           </div>

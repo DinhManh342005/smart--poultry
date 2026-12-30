@@ -281,7 +281,7 @@ export function LoginPage({
         )}
       />
 
-      {/* Bảng đăng nhập kính tối ánh ấm: desktop trượt từ TRÁI (khớp vị trí Sidebar Dashboard), mobile trượt từ đáy */}
+      {/* Bảng đăng nhập dạng thẻ kính nổi bo tròn tách mép nhẹ (đồng bộ Spatial Glass, giữ nguyên FLIP morph Logo) */}
       <section
         ref={panelRef}
         role="dialog"
@@ -289,9 +289,9 @@ export function LoginPage({
         aria-labelledby="login-title"
         aria-hidden={!revealed}
         className={cn(
-          "login-panel inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-background/94 px-6 pb-8 shadow-2xl backdrop-blur-xl",
+          "login-panel inset-x-0 bottom-0 z-30 max-h-[92dvh] overflow-y-auto rounded-t-2xl border-t border-white/12 bg-background/92 px-6 pb-8 shadow-2xl backdrop-blur-xl",
           isDesktop ? "absolute" : "fixed",
-          "lg:inset-y-0 lg:left-0 lg:right-auto lg:flex lg:h-full lg:w-[448px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-none lg:border-r lg:border-t-0 lg:px-10 lg:pt-24",
+          "lg:inset-y-4 lg:left-4 lg:right-auto lg:flex lg:h-[calc(100%-2rem)] lg:w-[436px] lg:max-h-none lg:flex-col lg:justify-center lg:rounded-2xl lg:border lg:border-white/14 lg:px-9 lg:pt-24 lg:shadow-[0_24px_64px_-16px_rgb(0_0_0_/_0.72)]",
           revealed ? "login-panel--open" : "pointer-events-none",
         )}
       >

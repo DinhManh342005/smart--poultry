@@ -4,8 +4,6 @@ import {
   Check,
   Cpu,
   Fan,
-  Flame,
-  Lightbulb,
   Pencil,
   Plus,
   Power,
@@ -141,6 +139,72 @@ function formatParamValue(key: string, value: unknown): string {
     return unit ? `${value} ${unit}` : value;
   }
   return JSON.stringify(value);
+}
+
+function BrooderHeaterIcon({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      {/* Dây treo & chụp đèn sưởi hồng ngoại (chuồng úm gia cầm) */}
+      <path d="M12 2.5v2" />
+      <path d="M7.5 9.5a4.5 4.5 0 0 1 9 0l2 3.25H5.5l2-3.25Z" />
+      <path d="M9.75 12.75a2.25 2.25 0 0 0 4.5 0" className={active ? "heater-bulb-core" : undefined} />
+      {/* 3 làn sóng nhiệt toả xuống khi bật */}
+      <g
+        className={cn(
+          "actuator-live-motion heater-heat-waves",
+          active ? "heater-heat-waves--on opacity-100" : "opacity-0",
+        )}
+      >
+        <path d="M8 16.5c.65.85-.65 1.75 0 2.75" />
+        <path d="M12 16.75c.65.85-.65 1.75 0 2.75" />
+        <path d="M16 16.5c.65.85-.65 1.75 0 2.75" />
+      </g>
+    </svg>
+  );
+}
+
+function LightbulbRaysIcon({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      {/* 5 tia sáng toả nhẹ xung quanh bóng đèn khi bật */}
+      <g
+        className={cn(
+          "actuator-live-motion lightbulb-rays",
+          active ? "lightbulb-rays--on opacity-100" : "opacity-0",
+        )}
+      >
+        <path d="M12 2.2v1.6" />
+        <path d="M5.1 5.1l1.15 1.15" />
+        <path d="M18.9 5.1l-1.15 1.15" />
+        <path d="M2.5 11.5h1.6" />
+        <path d="M19.9 11.5h1.6" />
+      </g>
+      <path
+        d="M12 6.5a4.5 4.5 0 0 0-2.85 7.98c.55.44.85 1.07.95 1.77h3.8c.1-.7.4-1.33.95-1.77A4.5 4.5 0 0 0 12 6.5Z"
+        className={active ? "lightbulb-lit-core" : undefined}
+      />
+      <path d="M9.75 19.25h4.5" />
+      <path d="M10.5 21.5h3" />
+    </svg>
+  );
 }
 
 export function ControlPage() {
@@ -881,7 +945,6 @@ export function ControlPage() {
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
                   const isLight = actuator.deviceType === "ACTUATOR_LIGHT";
                   const isOn = power === "ON";
-                  const DeviceIcon = isFan ? Fan : isHeater ? Flame : Lightbulb;
                   const fanPct = isOn ? (typeof speed === "number" ? speed : 70) : 0;
                   const heaterPct = isOn
                     ? Math.min(100, Math.max(20, (((typeof targetC === "number" ? targetC : 30) - 24) / 10) * 100))
@@ -897,7 +960,7 @@ export function ControlPage() {
                         isOn
                           ? isHeater
                             ? "border-attention/50 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.32)]"
-                            : "border-primary/45 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.26)]"
+                            : "border-primary/45 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.22)]"
                           : "border-border/80",
                       )}
                     >
@@ -906,8 +969,10 @@ export function ControlPage() {
                         className={cn(
                           "pointer-events-none absolute inset-0 transition-opacity duration-300",
                           isHeater
-                            ? "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(249_115_22_/_0.14),transparent_70%)]"
-                            : "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(245_158_11_/_0.13),transparent_70%)]",
+                            ? "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(249_115_22_/_0.15),transparent_70%)]"
+                            : isLight
+                              ? "bg-[radial-gradient(70%_70%_at_95%_0%,rgb(245_158_11_/_0.08),transparent_70%)]"
+                              : "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(245_158_11_/_0.12),transparent_70%)]",
                           isOn ? "opacity-100" : "opacity-0",
                         )}
                       />
@@ -919,34 +984,31 @@ export function ControlPage() {
                                 "glass-medallion relative h-11 w-11 shrink-0 overflow-hidden transition-[background-color,border-color,color,box-shadow] duration-300",
                                 isOn
                                   ? isHeater
-                                    ? "border-attention/50 bg-attention/14 text-attention shadow-[0_0_20px_-6px_rgb(245_158_11_/_0.55)]"
+                                    ? "border-attention/50 bg-attention/16 text-attention shadow-[0_0_22px_-6px_rgb(245_158_11_/_0.58)]"
                                     : isLight
-                                      ? "border-primary/55 bg-primary/16 text-primary-text shadow-[0_0_24px_-4px_rgb(251_191_36_/_0.65)]"
+                                      ? "border-primary/40 bg-primary/10 text-primary-text"
                                       : "border-primary/50 bg-primary/12 text-primary-text"
                                   : "text-muted-foreground",
                               )}
                             >
-                              {isLight && isOn ? (
-                                <span
-                                  aria-hidden
-                                  className="actuator-live-motion lightbulb-halo pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(circle,rgb(251_191_36_/_0.42)_0%,transparent_72%)]"
-                                />
-                              ) : null}
-                              <DeviceIcon
-                                className={cn(
-                                  "actuator-live-motion relative z-10 size-5 transition-[transform,filter] duration-300",
-                                  isFan &&
+                              {isFan ? (
+                                <Fan
+                                  className={cn(
+                                    "actuator-live-motion relative z-10 size-5 transition-transform duration-300",
                                     isOn &&
-                                    (typeof speed === "number" && speed >= 90
-                                      ? "motion-safe:animate-[spin_0.95s_linear_infinite]"
-                                      : typeof speed === "number" && speed >= 60
-                                        ? "motion-safe:animate-[spin_1.75s_linear_infinite]"
-                                        : "motion-safe:animate-[spin_2.9s_linear_infinite]"),
-                                  isHeater && isOn && "motion-safe:animate-pulse",
-                                  isLight && isOn && "lightbulb-lit lightbulb-radiate",
-                                )}
-                                aria-hidden
-                              />
+                                      (typeof speed === "number" && speed >= 90
+                                        ? "motion-safe:animate-[spin_0.95s_linear_infinite]"
+                                        : typeof speed === "number" && speed >= 60
+                                          ? "motion-safe:animate-[spin_1.75s_linear_infinite]"
+                                          : "motion-safe:animate-[spin_2.9s_linear_infinite]"),
+                                  )}
+                                  aria-hidden
+                                />
+                              ) : isHeater ? (
+                                <BrooderHeaterIcon active={isOn} className="relative z-10 size-5" />
+                              ) : (
+                                <LightbulbRaysIcon active={isOn} className="relative z-10 size-5" />
+                              )}
                             </span>
                             <div className="min-w-0">
                               <span className="block truncate font-mono text-sm font-bold text-foreground">

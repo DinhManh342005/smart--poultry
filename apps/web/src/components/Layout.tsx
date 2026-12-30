@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Cpu,
   FileText,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -48,6 +49,7 @@ import { CommandPalette } from "./CommandPalette";
 import { DesktopWindowControls } from "./DesktopWindowControls";
 import { Logo } from "./Logo";
 import { MotionToggle } from "./MotionToggle";
+import { ProductTour } from "./ProductTour";
 import { SidebarNav } from "./SidebarNav";
 import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 
@@ -195,6 +197,7 @@ export function Layout({
     void window.smartPoultryDesktop?.setTheme?.(theme, { persist: false, broadcast: false });
   }, [isDesktop, theme]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const [demoAlerts, setDemoAlerts] = useState<Alert[]>(() => getDemoAlerts());
   const [liveAlerts, setLiveAlerts] = useState<Alert[]>([]);
@@ -202,6 +205,7 @@ export function Layout({
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const closeTour = useCallback(() => setTourOpen(false), []);
 
   useEffect(() => {
     const onGlobalKey = (event: KeyboardEvent) => {
@@ -352,6 +356,17 @@ export function Layout({
           className="hidden sm:inline-flex"
         >
           <Search className="h-4 w-4" aria-hidden />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setTourOpen(true)}
+          aria-label="Hướng dẫn nhanh giao diện"
+          title="Hướng dẫn nhanh giao diện"
+          className="hidden sm:inline-flex"
+        >
+          <HelpCircle className="h-4 w-4" aria-hidden />
         </Button>
 
         <div className="hidden items-center gap-1 md:flex">
@@ -532,7 +547,10 @@ export function Layout({
           </div>
 
           {/* Khối 2: Cột điều hướng thống nhất (Đầu: Hồ sơ ngay dưới Logo · Giữa: Menu · Đáy: Đăng xuất) */}
-          <div className="glass-chrome flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_12px_30px_-14px_rgb(0_0_0_/_0.32)]">
+          <div
+            data-tour="sidebar-nav"
+            className="glass-chrome flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/85 shadow-[0_12px_30px_-14px_rgb(0_0_0_/_0.32)]"
+          >
             {profileLink ? (
               <div className="shrink-0 border-b border-border/75 p-1.5">{profileLink}</div>
             ) : null}
@@ -551,6 +569,7 @@ export function Layout({
         </aside>
       ) : (
         <aside
+          data-tour="sidebar-nav"
           className={cn(
             "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
             collapsed ? "w-14" : "w-64",
@@ -657,6 +676,7 @@ export function Layout({
       )}
 
       <CommandPalette open={paletteOpen} onClose={closePalette} />
+      <ProductTour open={tourOpen} onClose={closeTour} />
       <SettingsSheet open={settingsOpen} onClose={closeSettings} onLogout={handleLogout} />
     </div>
   );
