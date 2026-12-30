@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Power,
+  PowerOff,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -68,6 +69,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
 import { formatDate, formatRelative } from "../lib/format";
+import { useMotionPreference } from "../lib/motion";
 import { useAutoRefresh } from "../lib/useAutoRefresh";
 import { cn } from "../lib/utils";
 
@@ -143,6 +145,7 @@ function formatParamValue(key: string, value: unknown): string {
 
 export function ControlPage() {
   const { user, isDemo, isStaffOnly, canAccessHouse } = useAuth();
+  const { reduced } = useMotionPreference();
   const canManage =
     isDemo || (user?.roles.some((role) => role === "ADMIN" || role === "FARM_MANAGER") ?? false);
 
@@ -876,27 +879,50 @@ export function ControlPage() {
                     actuator.deviceType === "ACTUATOR_VENT" ||
                     actuator.deviceType === "GATEWAY";
                   const isHeater = actuator.deviceType === "ACTUATOR_HEATER";
+                  const isLight = actuator.deviceType === "ACTUATOR_LIGHT";
                   const isOn = power === "ON";
                   const DeviceIcon = isFan ? Fan : isHeater ? Flame : Lightbulb;
+                  const fanPct = isOn ? (typeof speed === "number" ? speed : 70) : 0;
+                  const heaterPct = isOn
+                    ? Math.min(100, Math.max(20, (((typeof targetC === "number" ? targetC : 30) - 24) / 10) * 100))
+                    : 0;
+                  const lightPct = isOn ? 100 : 0;
+                  const barPercent = isFan ? fanPct : isHeater ? heaterPct : lightPct;
 
                   return (
                     <Card
                       key={actuator.id}
                       className={cn(
-                        "cine-interactive flex flex-col justify-between gap-4 p-5",
-                        isOn && "border-primary/45",
+                        "cine-interactive relative flex flex-col justify-between gap-4 overflow-hidden p-5 transition-[border-color,box-shadow] duration-300",
+                        isOn
+                          ? isHeater
+                            ? "border-attention/50 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.32)]"
+                            : "border-primary/45 shadow-[0_12px_30px_-16px_rgb(245_158_11_/_0.26)]"
+                          : "border-border/80",
                       )}
                     >
-                      <div>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "pointer-events-none absolute inset-0 transition-opacity duration-300",
+                          isHeater
+                            ? "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(249_115_22_/_0.14),transparent_70%)]"
+                            : "bg-[radial-gradient(75%_75%_at_95%_0%,rgb(245_158_11_/_0.13),transparent_70%)]",
+                          isOn ? "opacity-100" : "opacity-0",
+                        )}
+                      />
+                      <div className="relative">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <span
                               className={cn(
-                                "glass-medallion h-11 w-11 shrink-0",
+                                "glass-medallion h-11 w-11 shrink-0 transition-[background-color,border-color,color,box-shadow] duration-300",
                                 isOn
                                   ? isHeater
-                                    ? "border-attention/50 bg-attention/12 text-attention"
-                                    : "border-primary/50 bg-primary/12 text-primary-text"
+                                    ? "border-attention/50 bg-attention/14 text-attention shadow-[0_0_20px_-6px_rgb(245_158_11_/_0.55)]"
+                                    : isLight
+                                      ? "border-primary/50 bg-primary/14 text-primary-text shadow-[0_0_22px_-6px_rgb(251_191_36_/_0.6)]"
+                                      : "border-primary/50 bg-primary/12 text-primary-text"
                                   : "text-muted-foreground",
                               )}
                             >
@@ -930,11 +956,9 @@ export function ControlPage() {
                         </div>
 
                         <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-                          {typeof power === "string" ? (
-                            <StatusBadge tone={isOn ? "normal" : "secondary"}>
-                              {isOn ? "Đang bật (ON)" : "Đang tắt (OFF)"}
-                            </StatusBadge>
-                          ) : null}
+                          <StatusBadge tone={isOn ? "normal" : "secondary"}>
+                            {isOn ? "Đang bật (ON)" : "Đang tắt (OFF)"}
+                          </StatusBadge>
                           {typeof speed === "number" ? (
                             <StatusBadge tone="default">
                               Tốc độ <SmoothNumber value={isOn ? speed : 0} suffix="%" />
@@ -946,43 +970,78 @@ export function ControlPage() {
                             </StatusBadge>
                           ) : null}
                         </div>
-                        {isFan ? (
-                          <div className="mt-3">
-                            <AnimatedProgressBar
-                              percent={isOn ? (typeof speed === "number" ? speed : 70) : 0}
-                              barClassName={isOn ? "bg-primary" : "bg-muted-foreground/35"}
-                              trackClassName="h-1.5 w-full"
-                              durationMs={680}
-                              reactiveDurationMs={520}
-                            />
-                          </div>
-                        ) : null}
+
+                        <div className="mt-3">
+                          <AnimatedProgressBar
+                            percent={barPercent}
+                            barClassName={
+                              isOn
+                                ? isHeater
+                                  ? "gradient-orange"
+                                  : "gradient-primary"
+                                : "bg-muted-foreground/30"
+                            }
+                            trackClassName="h-1.5 w-full"
+                            durationMs={680}
+                            reactiveDurationMs={520}
+                          />
+                        </div>
                       </div>
 
-                      <div className="space-y-2.5 border-t border-border/50 pt-3.5">
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            className="flex-1 rounded-full"
+                      <div className="relative space-y-2.5 border-t border-border/50 pt-3.5">
+                        {/* Công tắc trượt 2 trạng thái: viên thuốc sáng lướt mượt giữa Bật thiết bị ↔ Tắt kèm hover nổi rõ */}
+                        <div
+                          role="group"
+                          aria-label={`Nguồn ${actuator.deviceCode}`}
+                          className="glass-inset relative grid grid-cols-2 rounded-full p-1"
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full",
+                              !reduced &&
+                                "transition-[transform,background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                              isOn
+                                ? "translate-x-0 gradient-primary"
+                                : "translate-x-full border border-critical/45 bg-critical/18 shadow-[0_6px_18px_-8px_rgb(239_68_68_/_0.45)]",
+                            )}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={isOn}
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_ON", { power: "ON" })
                             }
+                            className={cn(
+                              "relative z-10 inline-flex h-8 touch-manipulation items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[color,background-color,transform,filter] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+                              isOn
+                                ? "text-primary-foreground hover:brightness-110"
+                                : "text-muted-foreground hover:bg-primary/14 hover:text-primary-text",
+                            )}
                           >
+                            <Power className="size-3.5 shrink-0" aria-hidden />
                             Bật thiết bị
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 rounded-full"
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={!isOn}
                             disabled={!canManage || busy}
                             onClick={() =>
                               void handleDispatchCommand(actuator, "TURN_OFF", { power: "OFF" })
                             }
+                            className={cn(
+                              "relative z-10 inline-flex h-8 touch-manipulation items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[color,background-color,transform,filter] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+                              !isOn
+                                ? "text-critical hover:bg-critical/10"
+                                : "text-muted-foreground hover:bg-critical/14 hover:text-critical",
+                            )}
                           >
+                            <PowerOff className="size-3.5 shrink-0" aria-hidden />
                             Tắt
-                          </Button>
+                          </button>
                         </div>
+
                         {isFan ? (
                           <div className="glass-subtile flex items-center justify-between gap-1 rounded-full p-1 text-xs">
                             <span className="pl-2.5 text-muted-foreground">Công suất:</span>
@@ -1000,10 +1059,10 @@ export function ControlPage() {
                                     })
                                   }
                                   className={cn(
-                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,transform] duration-150 motion-safe:active:scale-[0.95] disabled:opacity-50",
+                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.95] disabled:opacity-50",
                                     speed === pct && isOn
-                                      ? "bg-primary text-primary-foreground shadow-sm"
-                                      : "text-foreground hover:bg-secondary/80",
+                                      ? "gradient-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-primary/14 hover:text-primary-text",
                                   )}
                                 >
                                   {pct}%
@@ -1028,16 +1087,29 @@ export function ControlPage() {
                                     })
                                   }
                                   className={cn(
-                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-50",
+                                    "touch-manipulation rounded-full px-3 py-1 font-mono text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.95] disabled:opacity-50",
                                     targetC === deg && isOn
-                                      ? "bg-primary text-primary-foreground shadow-sm"
-                                      : "text-foreground hover:bg-secondary/80",
+                                      ? "gradient-primary text-primary-foreground shadow-sm"
+                                      : "text-foreground hover:bg-primary/14 hover:text-primary-text",
                                   )}
                                 >
                                   {deg}°C
                                 </button>
                               ))}
                             </div>
+                          </div>
+                        ) : null}
+                        {isLight ? (
+                          <div className="glass-subtile flex items-center justify-between gap-2 rounded-full px-3.5 py-1.5 text-xs">
+                            <span className="text-muted-foreground">Chiếu sáng chuồng:</span>
+                            <span
+                              className={cn(
+                                "font-semibold",
+                                isOn ? "text-primary-text" : "text-muted-foreground",
+                              )}
+                            >
+                              {isOn ? "Đang bật sáng (100%)" : "Chế độ nghỉ (0%)"}
+                            </span>
                           </div>
                         ) : null}
                       </div>

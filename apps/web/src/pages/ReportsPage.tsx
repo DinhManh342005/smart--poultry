@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Bird, Download, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { BarChart3, Bird, CalendarDays, Download, RefreshCw, SlidersHorizontal, Syringe } from "lucide-react";
 import {
   buildCsvContent,
   DEMO_CONTROL_HISTORY,
@@ -782,6 +782,100 @@ export function ReportsPage() {
               <p className="text-xs text-muted-foreground">
                 Tổng hợp từ nhật ký đàn, lượng thức ăn, nước uống và các sự kiện ghi nhận.
               </p>
+
+              {/* Chi tiết nhật ký ngày nuôi & tiêm phòng từ /reports/flocks/{id} */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="glass-surface overflow-x-auto rounded-2xl border">
+                  <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <CalendarDays className="h-3.5 w-3.5 text-primary-text" aria-hidden />
+                      Diễn biến nhật ký ngày nuôi ({flockReport.timeline.length})
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {flockReport.feedRecords.length} cám · {flockReport.waterRecords.length} nước
+                      {" · "}
+                      {flockReport.careRecords.length} chăm sóc
+                    </span>
+                  </div>
+                  {flockReport.timeline.length === 0 ? (
+                    <p className="p-4 text-xs text-muted-foreground">
+                      Chưa ghi nhận nhật ký theo ngày cho lứa nuôi này.
+                    </p>
+                  ) : (
+                    <table className="w-full text-xs">
+                      <thead className="border-b border-border bg-secondary/40 text-left font-semibold text-muted-foreground">
+                        <tr>
+                          <th className="whitespace-nowrap px-3.5 py-2">Ngày (Tuổi)</th>
+                          <th className="whitespace-nowrap px-3.5 py-2">Cân TB</th>
+                          <th className="whitespace-nowrap px-3.5 py-2">Thức ăn / Nước</th>
+                          <th className="whitespace-nowrap px-3.5 py-2">Hao hụt</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/70">
+                        {flockReport.timeline.slice(0, 6).map((row) => (
+                          <tr key={row.id} className="transition-colors hover:bg-secondary/35">
+                            <td className="whitespace-nowrap px-3.5 py-2 font-mono text-foreground tabular">
+                              {row.recordDate} ({row.ageInDays}d)
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2 font-mono tabular">
+                              {row.averageWeight !== undefined
+                                ? `${formatNumber(row.averageWeight, "kg")}`
+                                : "—"}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2 font-mono text-muted-foreground tabular">
+                              {row.feedAmount !== undefined ? `${formatNumber(row.feedAmount)} kg` : "—"}
+                              {" / "}
+                              {row.waterAmount !== undefined ? `${formatNumber(row.waterAmount)} L` : "—"}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2 font-mono tabular">
+                              {row.mortalityCount + row.cullCount} con
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+
+                <div className="glass-surface overflow-hidden rounded-2xl border">
+                  <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Syringe className="h-3.5 w-3.5 text-normal" aria-hidden />
+                      Lịch sử tiêm phòng ({flockReport.vaccinations.length})
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {flockReport.events.length} sự kiện đàn
+                    </span>
+                  </div>
+                  {flockReport.vaccinations.length === 0 ? (
+                    <p className="p-4 text-xs text-muted-foreground">
+                      Chưa ghi nhận mũi tiêm phòng nào cho đàn này.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border/70 text-xs">
+                      {flockReport.vaccinations.slice(0, 6).map((vac) => (
+                        <li
+                          key={vac.id}
+                          className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-secondary/35"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">
+                              {vac.vaccineName}
+                            </p>
+                            <p className="mt-0.5 text-muted-foreground">
+                              {vac.dosage ? `${vac.dosage} · ` : ""}
+                              {vac.administeredBy ? `Người tiêm: ${vac.administeredBy}` : "Đã tiêm"}
+                            </p>
+                          </div>
+                          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular">
+                            {formatDate(vac.administeredAt)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
 
               {flockOptions.length > 1 ? (
                 <div className="glass-surface overflow-x-auto rounded-2xl border">
