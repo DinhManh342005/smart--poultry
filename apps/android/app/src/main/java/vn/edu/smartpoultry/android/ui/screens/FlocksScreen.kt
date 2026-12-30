@@ -29,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -182,7 +181,7 @@ fun FlocksScreen(
                         Button(
                             enabled = !busy && newCode.isNotBlank(),
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                             onClick = {
                                 scope.launch {
                                     busy = true
@@ -255,7 +254,7 @@ fun FlocksScreen(
                     Button(
                         enabled = !busy,
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -408,7 +407,7 @@ fun FlocksScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                             onClick = { loadFlockDetail(flock) },
                         ) { Text("Nhật ký & Sự kiện", fontSize = 12.sp) }
                         if (canManage && flock.status == "ACTIVE") {

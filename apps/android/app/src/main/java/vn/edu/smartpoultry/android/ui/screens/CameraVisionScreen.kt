@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +59,7 @@ import vn.edu.smartpoultry.android.data.model.RiskEvaluationDto
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
 import vn.edu.smartpoultry.android.ui.components.GlassCard
+import vn.edu.smartpoultry.android.ui.components.GlassNoticeBanner
 import vn.edu.smartpoultry.android.ui.components.GlassSpotlightCard
 import vn.edu.smartpoultry.android.ui.components.GlassSubtile
 import vn.edu.smartpoultry.android.ui.components.HousePillSelector
@@ -174,6 +176,16 @@ fun CameraVisionScreen(
         }
 
         item {
+            GlassNoticeBanner(
+                title = "Lưu ý phạm vi đếm & nguồn dữ liệu",
+                body = "Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera, không đồng nhất với tổng sĩ số cả đàn. AI Vision không thay thế chẩn đoán thú y.",
+                icon = Icons.Rounded.Info,
+                accentColor = glass.cold,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        item {
             HousePillSelector(houses = houses, selectedHouseId = selectedHouseId, onSelect = onSelectHouse)
         }
 
@@ -194,7 +206,7 @@ fun CameraVisionScreen(
                     enabled = !uploading && !selectedHouseId.isNullOrBlank(),
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                     onClick = { imagePicker.launch("image/*") },
                 ) {
                     Text(if (uploading) "Đang tải lên…" else "Tải ảnh chuồng", fontSize = 12.sp)
@@ -228,7 +240,7 @@ fun CameraVisionScreen(
             item {
                 val riskTone = when (risk.level.uppercase()) {
                     "LOW" -> BadgeTone.NORMAL
-                    "MEDIUM" -> BadgeTone.ATTENTION
+                    "MEDIUM" -> BadgeTone.WARNING
                     "HIGH", "CRITICAL" -> BadgeTone.CRITICAL
                     else -> BadgeTone.COLD
                 }
@@ -319,7 +331,7 @@ fun CameraVisionScreen(
                                 TabularValueText(
                                     text = (clusterCount ?: 0).toString(),
                                     fontSize = 20.sp,
-                                    color = if ((clusterCount ?: 0) > 0) glass.attention else glass.normal,
+                                    color = if ((clusterCount ?: 0) > 0) glass.critical else glass.normal,
                                 )
                             }
                         }
@@ -395,7 +407,7 @@ fun CameraVisionScreen(
                                         val left = (x - w / 2f).coerceIn(0f, 1f) * size.width
                                         val top = (y - h / 2f).coerceIn(0f, 1f) * size.height
                                         drawRect(
-                                            color = Color(0xFF10B981),
+                                            color = Color(0xFFF59E0B),
                                             topLeft = androidx.compose.ui.geometry.Offset(left, top),
                                             size = androidx.compose.ui.geometry.Size(w * size.width, h * size.height),
                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
@@ -410,7 +422,7 @@ fun CameraVisionScreen(
                         Button(
                             enabled = analyzingMediaId == null,
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                             onClick = {
                                 scope.launch {
                                     analyzingMediaId = media.id

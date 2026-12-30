@@ -34,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -101,7 +100,7 @@ fun LoginScreen(
                     Icon(
                         imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                         contentDescription = "Đổi giao diện Sáng/Tối",
-                        tint = glass.warmHighlight,
+                        tint = if (darkTheme) glass.warmHighlight else glass.cold,
                     )
                 }
             }
@@ -240,17 +239,17 @@ fun LoginScreen(
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = glass.primaryAccent,
-                        contentColor = Color.White,
+                        contentColor = glass.primaryOnAccent,
                     ),
                 ) {
                     if (loading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = Color.White,
+                            color = glass.primaryOnAccent,
                         )
                     } else {
-                        Text("Đăng nhập", fontWeight = FontWeight.SemiBold)
+                        Text("Đăng nhập", fontWeight = FontWeight.Bold)
                     }
                 }
             }

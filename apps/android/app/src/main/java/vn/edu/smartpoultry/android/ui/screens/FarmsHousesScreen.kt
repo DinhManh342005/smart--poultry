@@ -29,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -179,7 +178,7 @@ fun FarmsHousesScreen(
                         Button(
                             enabled = !busy && houseCode.isNotBlank() && houseName.isNotBlank(),
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                             onClick = {
                                 scope.launch {
                                     busy = true
@@ -300,7 +299,7 @@ fun FarmsHousesScreen(
                             Button(
                                 enabled = !busy,
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                                 onClick = {
                                     scope.launch {
                                         busy = true
@@ -363,7 +362,7 @@ fun FarmsHousesScreen(
                     ) { Text("Ngưỡng cảnh báo", fontSize = 12.sp) }
                     Button(
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                         onClick = { onOpenHouseIot(house.id) },
                     ) { Text("Xem IoT", fontSize = 12.sp) }
                 }

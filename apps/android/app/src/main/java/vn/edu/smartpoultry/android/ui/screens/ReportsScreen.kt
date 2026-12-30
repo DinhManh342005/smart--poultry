@@ -147,23 +147,28 @@ fun ReportsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 GlassSubtile(modifier = Modifier.weight(1f)) {
-                                    Text("Thấp nhất", color = glass.textMuted, fontSize = 10.sp)
+                                    Text("Thấp nhất", color = glass.textMuted, fontSize = 11.sp)
                                     TabularValueText(m.minValue.asReadableString(), fontSize = 14.sp)
                                 }
                                 GlassSubtile(modifier = Modifier.weight(1f)) {
-                                    Text("Trung bình", color = glass.textMuted, fontSize = 10.sp)
+                                    Text("Trung bình", color = glass.textMuted, fontSize = 11.sp)
                                     TabularValueText(m.avgValue.asReadableString(), fontSize = 14.sp, color = glass.primaryText)
                                 }
                                 GlassSubtile(modifier = Modifier.weight(1f)) {
-                                    Text("Cao nhất", color = glass.textMuted, fontSize = 10.sp)
+                                    Text("Cao nhất", color = glass.textMuted, fontSize = 11.sp)
                                     TabularValueText(m.maxValue.asReadableString(), fontSize = 14.sp)
                                 }
                             }
                             val pts = m.series.map { it.value }
                             if (pts.size >= 2) {
+                                val metricColor = when (m.metric.uppercase()) {
+                                    "HUMIDITY" -> glass.cold
+                                    "NH3", "AIR_QUALITY" -> glass.normal
+                                    else -> glass.critical
+                                }
                                 EnvironmentLineChart(
                                     values = pts,
-                                    lineColor = glass.primaryAccent,
+                                    lineColor = metricColor,
                                     unit = Labels.metricUnit(m.metric, m.unit),
                                     modifier = Modifier
                                         .fillMaxWidth()

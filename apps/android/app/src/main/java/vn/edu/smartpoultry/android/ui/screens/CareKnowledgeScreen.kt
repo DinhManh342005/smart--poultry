@@ -1,5 +1,6 @@
 package vn.edu.smartpoultry.android.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import vn.edu.smartpoultry.android.data.model.asReadableString
 import vn.edu.smartpoultry.android.data.repository.PoultryRepository
 import vn.edu.smartpoultry.android.ui.components.BadgeTone
 import vn.edu.smartpoultry.android.ui.components.GlassCard
+import vn.edu.smartpoultry.android.ui.components.GlassNoticeBanner
 import vn.edu.smartpoultry.android.ui.components.GlassSubtile
 import vn.edu.smartpoultry.android.ui.components.StatusBadge
 import vn.edu.smartpoultry.android.ui.theme.LocalGlassColors
@@ -142,12 +145,17 @@ fun CareKnowledgeScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+            ) {
                 CareSubTab.entries.forEach { tab ->
                     FilterChip(
                         selected = subTab == tab,
                         onClick = { subTab = tab },
-                        label = { Text(tab.label, fontSize = 11.sp, maxLines = 1) },
+                        label = { Text(tab.label, fontSize = 12.sp, maxLines = 1) },
                     )
                 }
             }
@@ -195,7 +203,7 @@ fun CareKnowledgeScreen(
                                 Button(
                                     enabled = !busy,
                                     shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                                     onClick = {
                                         scope.launch {
                                             busy = true
@@ -291,7 +299,7 @@ fun CareKnowledgeScreen(
                                 Button(
                                     enabled = !busy,
                                     shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                                     onClick = {
                                         scope.launch {
                                             busy = true
@@ -338,7 +346,7 @@ fun CareKnowledgeScreen(
                             Button(
                                 enabled = !busy && vaccineName.isNotBlank(),
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = glass.primaryAccent, contentColor = glass.primaryOnAccent),
                                 onClick = {
                                     scope.launch {
                                         busy = true
@@ -378,6 +386,15 @@ fun CareKnowledgeScreen(
             }
 
             CareSubTab.KNOWLEDGE -> {
+                item {
+                    GlassNoticeBanner(
+                        title = "Tài liệu tham khảo kỹ thuật",
+                        body = "Các quy trình trong thư viện dùng để hỗ trợ vận hành chuồng trại, không thay thế chỉ định điều trị của bác sĩ thú y.",
+                        icon = Icons.Rounded.Info,
+                        accentColor = glass.cold,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 if (articles.isEmpty()) {
                     item { GlassCard(modifier = Modifier.fillMaxWidth()) { Text("Chưa có bài viết tri thức nào.", color = glass.textMuted) } }
                 } else {

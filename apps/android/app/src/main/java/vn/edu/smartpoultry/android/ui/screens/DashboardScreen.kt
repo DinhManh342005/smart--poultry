@@ -188,7 +188,7 @@ fun DashboardScreen(
                             value = dash.counts.activeFlocks.toString(),
                             subtitle = "Đang theo dõi đàn",
                             icon = Icons.Rounded.Agriculture,
-                            style = KpiGradientStyle.BLUE,
+                            style = KpiGradientStyle.COLD,
                             onClick = onOpenFlocks,
                             modifier = Modifier.weight(1f),
                         )
@@ -202,16 +202,16 @@ fun DashboardScreen(
                             value = dash.counts.openAlerts.toString(),
                             subtitle = if (dash.counts.openAlerts > 0) "Cần kiểm tra" else "Trong ngưỡng an toàn",
                             icon = Icons.Rounded.NotificationsActive,
-                            style = KpiGradientStyle.ORANGE,
+                            style = if (dash.counts.openAlerts > 0) KpiGradientStyle.CRITICAL else KpiGradientStyle.NORMAL,
                             onClick = onOpenAlerts,
                             modifier = Modifier.weight(1f),
                         )
                         GradientKpiCard(
                             label = "Thiết bị trực tuyến",
                             value = dash.counts.onlineDevices.toString(),
-                            subtitle = "Cảm biến & chấp hành",
+                            subtitle = "Cảm biến & điều khiển",
                             icon = Icons.Rounded.Sensors,
-                            style = KpiGradientStyle.PURPLE,
+                            style = KpiGradientStyle.NORMAL,
                             onClick = { visibleHouses.firstOrNull()?.let { onOpenHouseIot(it.id) } },
                             modifier = Modifier.weight(1f),
                         )
@@ -227,8 +227,8 @@ fun DashboardScreen(
                 val seriesValues = metricSummary?.series?.map { it.value } ?: emptyList()
                 val chartColor = when (chartMetric) {
                     "HUMIDITY" -> glass.cold
-                    "NH3", "AIR_QUALITY" -> glass.attention
-                    else -> glass.primaryAccent
+                    "NH3", "AIR_QUALITY" -> glass.normal
+                    else -> glass.critical
                 }
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -361,7 +361,7 @@ fun DashboardScreen(
                 items(dash.openAlerts.take(3), key = { it.id }) { alert ->
                     val tone = when (alert.severity.uppercase()) {
                         "CRITICAL" -> BadgeTone.CRITICAL
-                        "WARNING" -> BadgeTone.ATTENTION
+                        "WARNING" -> BadgeTone.WARNING
                         else -> BadgeTone.COLD
                     }
                     GlassSubtile(modifier = Modifier.fillMaxWidth()) {
@@ -473,7 +473,7 @@ private fun MetricMini(label: String, reading: SensorReadingDto?) {
             val formatted = String.format(Locale.US, "%.1f%s", reading.value, Labels.metricUnit(reading.metric, reading.unit))
             val toneColor = when (reading.qualityStatus.uppercase()) {
                 "BAD" -> glass.critical
-                "STALE", "UNCERTAIN" -> glass.attention
+                "STALE", "UNCERTAIN" -> glass.warning
                 else -> glass.textPrimary
             }
             TabularValueText(formatted, fontSize = 15.sp, color = toneColor)

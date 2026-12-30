@@ -10,21 +10,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -34,17 +47,20 @@ import androidx.compose.ui.unit.sp
 import vn.edu.smartpoultry.android.data.model.HouseDto
 import vn.edu.smartpoultry.android.ui.theme.GlassPalette
 import vn.edu.smartpoultry.android.ui.theme.LocalGlassColors
+import java.util.Locale
 
 enum class BadgeTone {
     NORMAL,
     ATTENTION,
+    WARNING,
     CRITICAL,
     COLD,
     NEUTRAL,
 }
 
 /**
- * Layer 0: Atmospheric Backdrop with soft radial emerald, sky and warm brooder amber orbs.
+ * Layer 0: Atmospheric Backdrop matching Web/Desktop --ambient-mesh
+ * (Warm Brooder Amber top-left · Cobalt Sky top-right · subtle Emerald bottom).
  */
 @Composable
 fun AmbientGlassBackdrop(
@@ -57,8 +73,9 @@ fun AmbientGlassBackdrop(
         start = Offset(0f, 0f),
         end = Offset(1000f, 1800f),
     )
-    val orbAlphaPrimary = if (glass.isDark) 0.22f else 0.18f
-    val orbAlphaWarm = if (glass.isDark) 0.16f else 0.14f
+    val orbAmberAlpha = if (glass.isDark) 0.16f else 0.14f
+    val orbSkyAlpha = if (glass.isDark) 0.14f else 0.11f
+    val orbEmeraldAlpha = if (glass.isDark) 0.09f else 0.08f
 
     Box(
         modifier = modifier
@@ -70,9 +87,9 @@ fun AmbientGlassBackdrop(
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(GlassPalette.OrbEmerald.copy(alpha = orbAlphaPrimary), Color.Transparent),
-                        center = Offset(180f, 160f),
-                        radius = 700f,
+                        colors = listOf(GlassPalette.OrbAmber.copy(alpha = orbAmberAlpha), Color.Transparent),
+                        center = Offset(140f, 120f),
+                        radius = 680f,
                     ),
                 ),
         )
@@ -81,9 +98,20 @@ fun AmbientGlassBackdrop(
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(GlassPalette.OrbAmber.copy(alpha = orbAlphaWarm), Color.Transparent),
-                        center = Offset(900f, 1450f),
-                        radius = 780f,
+                        colors = listOf(GlassPalette.OrbSky.copy(alpha = orbSkyAlpha), Color.Transparent),
+                        center = Offset(940f, 240f),
+                        radius = 660f,
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(GlassPalette.OrbEmerald.copy(alpha = orbEmeraldAlpha), Color.Transparent),
+                        center = Offset(580f, 1650f),
+                        radius = 740f,
                     ),
                 ),
         )
@@ -97,7 +125,7 @@ fun AmbientGlassBackdrop(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 20.dp,
     padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -127,7 +155,7 @@ fun GlassCard(
 }
 
 /**
- * Highlighted Spatial Spotlight card for hero KPIs and active control status.
+ * Highlighted Warm Brooder Amber Spotlight card matching Web/Desktop .glass-spotlight.
  */
 @Composable
 fun GlassSpotlightCard(
@@ -135,28 +163,116 @@ fun GlassSpotlightCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassColors.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(22.dp)
     val bgBrush = Brush.linearGradient(
         colors = if (glass.isDark) {
-            listOf(GlassPalette.OrbEmerald.copy(alpha = 0.22f), glass.glassBg)
+            listOf(GlassPalette.OrbAmber.copy(alpha = 0.14f), glass.glassBg)
         } else {
-            listOf(Color(0xCCECFDF5), glass.glassBg)
+            listOf(Color(0xD9FFFBEB), glass.glassBg)
         },
         start = Offset(0f, 0f),
         end = Offset(700f, 500f),
     )
     val borderBrush = Brush.linearGradient(
-        colors = listOf(glass.primaryAccent.copy(alpha = 0.45f), glass.borderBottom),
+        colors = listOf(glass.primaryAccent.copy(alpha = 0.42f), glass.borderBottom),
     )
     Column(
         modifier = modifier
             .clip(shape)
             .background(bgBrush)
             .border(1.dp, borderBrush, shape)
-            .padding(18.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
+}
+
+/**
+ * Elevated frosted notice/disclaimer banner matching Web/Desktop Phương án 1:
+ * frosted surface + 3dp left accent strip + vertically centered icon medallion + crisp textPrimary.
+ */
+@Composable
+fun GlassNoticeBanner(
+    title: String,
+    body: String,
+    icon: ImageVector,
+    accentColor: Color,
+    badgeText: String? = null,
+    badgeTone: BadgeTone = BadgeTone.COLD,
+    modifier: Modifier = Modifier,
+) {
+    val glass = LocalGlassColors.current
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = glass.glassBg,
+        border = BorderStroke(1.dp, glass.borderBottom),
+        shadowElevation = if (glass.isDark) 4.dp else 2.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(accentColor),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = if (glass.isDark) 0.16f else 0.12f))
+                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            color = glass.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (!badgeText.isNullOrBlank()) {
+                            StatusBadge(text = badgeText, tone = badgeTone)
+                        }
+                    }
+                    Text(
+                        text = body,
+                        color = glass.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -168,7 +284,7 @@ fun GlassSubtile(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassColors.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .clip(shape)
@@ -190,16 +306,22 @@ fun StatusBadge(
     val fg = when (tone) {
         BadgeTone.NORMAL -> glass.normal
         BadgeTone.ATTENTION -> glass.attention
+        BadgeTone.WARNING -> glass.warning
         BadgeTone.CRITICAL -> glass.critical
         BadgeTone.COLD -> glass.cold
         BadgeTone.NEUTRAL -> glass.textMuted
     }
-    val bg = fg.copy(alpha = if (glass.isDark) 0.18f else 0.13f)
+    val bgAlpha = when (tone) {
+        BadgeTone.CRITICAL -> if (glass.isDark) 0.22f else 0.16f
+        BadgeTone.WARNING -> if (glass.isDark) 0.16f else 0.12f
+        else -> if (glass.isDark) 0.16f else 0.12f
+    }
+    val borderAlpha = if (tone == BadgeTone.CRITICAL) 0.48f else 0.34f
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(1.dp, fg.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .background(fg.copy(alpha = bgAlpha))
+            .border(1.dp, fg.copy(alpha = borderAlpha), RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -207,7 +329,7 @@ fun StatusBadge(
             text = text,
             color = fg,
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (tone == BadgeTone.CRITICAL) FontWeight.Bold else FontWeight.SemiBold,
         )
     }
 }
@@ -230,12 +352,12 @@ fun TabularValueText(
         fontSize = fontSize,
         fontWeight = FontWeight.fontWeight(),
         fontFamily = FontFamily.Monospace,
-        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+        style = TextStyle(fontFeatureSettings = "tnum"),
     )
 }
 
 /**
- * 1-touch pill selector for switching houses (matches SKILL.md §2 UX rule).
+ * 1-touch pill selector for switching houses (frosted Warm Brooder Amber active pill matching Web SlidingTabs).
  */
 @Composable
 fun HousePillSelector(
@@ -254,9 +376,13 @@ fun HousePillSelector(
     ) {
         houses.forEach { house ->
             val selected = house.id == selectedHouseId
-            val bg = if (selected) glass.primaryAccent else glass.glassChrome
-            val fg = if (selected) Color.White else glass.textPrimary
-            val borderColor = if (selected) glass.primaryAccent else glass.borderTop
+            val bg = if (selected) {
+                glass.primaryAccent.copy(alpha = if (glass.isDark) 0.18f else 0.14f)
+            } else {
+                glass.glassChrome
+            }
+            val fg = if (selected) glass.primaryText else glass.textPrimary
+            val borderColor = if (selected) glass.primaryAccent.copy(alpha = 0.55f) else glass.borderBottom
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -269,87 +395,132 @@ fun HousePillSelector(
                     text = "${house.code} · ${house.name}",
                     color = fg,
                     fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 )
             }
         }
     }
 }
 
-enum class KpiGradientStyle(val start: Color, val end: Color) {
-    PRIMARY(Color(0xFF059669), Color(0xFF10B981)),
-    BLUE(Color(0xFF2563EB), Color(0xFF38BDF8)),
-    ORANGE(Color(0xFFEA580C), Color(0xFFF59E0B)),
-    PURPLE(Color(0xFF7C3AED), Color(0xFFA855F7)),
+enum class KpiGradientStyle {
+    PRIMARY,
+    COLD,
+    CRITICAL,
+    NORMAL,
 }
 
 /**
- * Vibrant Gradient KPI Card matching Web DashboardPage (SKILL.md §0).
+ * Unified Frosted Glass KPI Card matching Web/Desktop DashboardPage:
+ * frosted surface + edge-to-edge 2.5dp top accent bar + tinted glass icon medallion.
  */
 @Composable
 fun GradientKpiCard(
     label: String,
     value: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     style: KpiGradientStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = LocalGlassColors.current
+    val accent = when (style) {
+        KpiGradientStyle.PRIMARY -> glass.primaryAccent
+        KpiGradientStyle.COLD -> glass.cold
+        KpiGradientStyle.CRITICAL -> glass.critical
+        KpiGradientStyle.NORMAL -> glass.normal
+    }
+    val valueColor = if (style == KpiGradientStyle.CRITICAL) glass.critical else glass.textPrimary
     val shape = RoundedCornerShape(18.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(style.start, style.end)))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
+    val specularBorder = BorderStroke(
+        width = 1.dp,
+        brush = Brush.linearGradient(
+            colors = listOf(glass.borderTop, glass.borderBottom),
+            start = Offset(0f, 0f),
+            end = Offset(300f, 300f),
+        ),
+    )
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        color = glass.glassBg,
+        border = specularBorder,
+        shadowElevation = if (glass.isDark) 5.dp else 2.dp,
     ) {
-        androidx.compose.material3.Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.18f),
+        Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 0.dp)
-                .then(Modifier),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxWidth()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = if (glass.isDark) 0.16f else 0.11f), Color.Transparent),
+                        center = Offset(320f, 0f),
+                        radius = 360f,
+                    ),
+                ),
+        ) {
+            // Edge-to-edge top accent bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .align(Alignment.TopCenter)
+                    .background(accent),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                androidx.compose.material3.Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.padding(0.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        color = glass.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = if (glass.isDark) 0.16f else 0.12f))
+                            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+                TabularValueText(
+                    text = value,
+                    fontSize = 26.sp,
+                    color = valueColor,
                 )
                 Text(
-                    text = label,
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    text = subtitle,
+                    color = glass.textMuted,
+                    fontSize = 11.sp,
                     maxLines = 1,
                 )
             }
-            TabularValueText(
-                text = value,
-                fontSize = 26.sp,
-                color = Color.White,
-            )
-            Text(
-                text = subtitle,
-                color = Color.White.copy(alpha = 0.82f),
-                fontSize = 11.sp,
-                maxLines = 1,
-            )
         }
     }
 }
 
 /**
- * Circular AI Risk Score Gauge matching Web DashboardPage RiskGaugeCard.
+ * Circular AI Risk Score Gauge (3-tier: Emerald <40 · Warm Amber 40-69 · Crimson Red >=70).
  */
 @Composable
 fun RiskGaugeArc(
@@ -374,9 +545,9 @@ fun RiskGaugeArc(
                 .fillMaxSize(),
         ) {
             val strokeWidth = 14.dp.toPx()
-            val arcStyle = androidx.compose.ui.graphics.drawscope.Stroke(
+            val arcStyle = Stroke(
                 width = strokeWidth,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                cap = StrokeCap.Round,
             )
             drawArc(
                 color = glass.borderBottom,
@@ -425,12 +596,12 @@ fun EnvironmentLineChart(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Thấp nhất: ${String.format(java.util.Locale.US, "%.1f%s", minVal, unit)}",
+                text = "Thấp nhất: ${String.format(Locale.US, "%.1f%s", minVal, unit)}",
                 color = glass.textMuted,
                 fontSize = 11.sp,
             )
             Text(
-                text = "Cao nhất: ${String.format(java.util.Locale.US, "%.1f%s", maxVal, unit)}",
+                text = "Cao nhất: ${String.format(Locale.US, "%.1f%s", maxVal, unit)}",
                 color = glass.textMuted,
                 fontSize = 11.sp,
             )
@@ -439,11 +610,11 @@ fun EnvironmentLineChart(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .then(Modifier),
+                .weight(1f, fill = true),
         ) {
             val w = size.width
-            val h = size.height.coerceAtLeast(110.dp.toPx())
-            val padY = 10.dp.toPx()
+            val h = size.height.coerceAtLeast(1f)
+            val padY = 8.dp.toPx()
             val usableH = (h - padY * 2).coerceAtLeast(1f)
             val stepX = w / (values.size - 1).coerceAtLeast(1)
 
@@ -452,7 +623,7 @@ fun EnvironmentLineChart(
                 Offset(idx * stepX, padY + usableH * (1f - norm))
             }
 
-            val linePath = androidx.compose.ui.graphics.Path().apply {
+            val linePath = Path().apply {
                 moveTo(points.first().x, points.first().y)
                 for (i in 1 until points.size) {
                     val prev = points[i - 1]
@@ -461,7 +632,7 @@ fun EnvironmentLineChart(
                     cubicTo(cx, prev.y, cx, curr.y, curr.x, curr.y)
                 }
             }
-            val fillPath = androidx.compose.ui.graphics.Path().apply {
+            val fillPath = Path().apply {
                 addPath(linePath)
                 lineTo(points.last().x, h)
                 lineTo(points.first().x, h)
@@ -471,20 +642,25 @@ fun EnvironmentLineChart(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent),
+                    colors = listOf(lineColor.copy(alpha = 0.26f), Color.Transparent),
                 ),
             )
             drawPath(
                 path = linePath,
                 color = lineColor,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                style = Stroke(
                     width = 2.5.dp.toPx(),
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    cap = StrokeCap.Round,
                 ),
             )
             drawCircle(
+                color = lineColor.copy(alpha = 0.28f),
+                radius = 7.dp.toPx(),
+                center = points.last(),
+            )
+            drawCircle(
                 color = lineColor,
-                radius = 4.dp.toPx(),
+                radius = 3.8.dp.toPx(),
                 center = points.last(),
             )
         }
@@ -492,7 +668,8 @@ fun EnvironmentLineChart(
 }
 
 /**
- * Horizontal Threshold Bar matching Web IotMonitoringPage ThresholdBar.
+ * Horizontal Threshold Bar with 5 non-overlapping segments:
+ * Deep Red Critical outer · Soft Rose-Red Warning inner · Emerald Green Normal center.
  */
 @Composable
 fun ThresholdBar(
@@ -522,29 +699,56 @@ fun ThresholdBar(
     androidx.compose.foundation.Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .height(14.dp),
     ) {
         val barH = 6.dp.toPx()
         val cy = size.height / 2f
         val top = cy - barH / 2f
-        val corner = androidx.compose.ui.geometry.CornerRadius(barH / 2f, barH / 2f)
+        val corner = CornerRadius(barH / 2f, barH / 2f)
 
         drawRoundRect(
-            color = glass.critical.copy(alpha = 0.25f),
+            color = glass.borderBottom,
             topLeft = Offset(0f, top),
-            size = androidx.compose.ui.geometry.Size(size.width, barH),
+            size = Size(size.width, barH),
             cornerRadius = corner,
         )
-        drawRect(
-            color = glass.attention.copy(alpha = 0.45f),
-            topLeft = Offset(size.width * aStart, top),
-            size = androidx.compose.ui.geometry.Size((size.width * (aEnd - aStart)).coerceAtLeast(0f), barH),
-        )
-        drawRect(
-            color = glass.normal.copy(alpha = 0.65f),
-            topLeft = Offset(size.width * nStart, top),
-            size = androidx.compose.ui.geometry.Size((size.width * (nEnd - nStart)).coerceAtLeast(0f), barH),
-        )
+        if (aStart > 0f) {
+            drawRoundRect(
+                color = glass.critical.copy(alpha = 0.68f),
+                topLeft = Offset(0f, top),
+                size = Size(size.width * aStart, barH),
+                cornerRadius = corner,
+            )
+        }
+        if (nStart > aStart) {
+            drawRect(
+                color = glass.warning.copy(alpha = 0.42f),
+                topLeft = Offset(size.width * aStart, top),
+                size = Size(size.width * (nStart - aStart), barH),
+            )
+        }
+        if (nEnd > nStart) {
+            drawRect(
+                color = glass.normal.copy(alpha = 0.68f),
+                topLeft = Offset(size.width * nStart, top),
+                size = Size(size.width * (nEnd - nStart), barH),
+            )
+        }
+        if (aEnd > nEnd) {
+            drawRect(
+                color = glass.warning.copy(alpha = 0.42f),
+                topLeft = Offset(size.width * nEnd, top),
+                size = Size(size.width * (aEnd - nEnd), barH),
+            )
+        }
+        if (aEnd < 1f) {
+            drawRoundRect(
+                color = glass.critical.copy(alpha = 0.68f),
+                topLeft = Offset(size.width * aEnd, top),
+                size = Size(size.width * (1f - aEnd), barH),
+                cornerRadius = corner,
+            )
+        }
         drawCircle(
             color = glass.textPrimary,
             radius = 5.dp.toPx(),
