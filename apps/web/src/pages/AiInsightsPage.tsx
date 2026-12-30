@@ -268,14 +268,14 @@ export function AiInsightsPage() {
         </div>
       </div>
 
-      {/* Phương án 2: Thẻ kính .glass-surface + vạch nhấn trái Tím nhạt Indigo/Violet */}
+      {/* Lưu ý vận hành AI — đồng bộ Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
       <div
         role="note"
-        className="glass-surface cine-sheen flex items-start gap-3 rounded-xl border border-l-[3px] border-l-[#6d28d9] px-4 py-3 text-sm text-foreground dark:border-l-[#a78bfa]"
+        className="glass-surface cine-sheen flex items-start gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-sm text-foreground"
       >
         <span
           aria-hidden
-          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#6d28d9]/30 bg-[#6d28d9]/12 text-[#6d28d9] dark:border-[#a78bfa]/35 dark:bg-[#a78bfa]/15 dark:text-[#c4b5fd]"
+          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
         >
           <ShieldAlert className="size-4" />
         </span>
@@ -284,9 +284,7 @@ export function AiInsightsPage() {
             <span className="font-semibold text-foreground">
               Hỗ trợ quyết định vận hành — Không phải chẩn đoán thú y
             </span>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-[#6d28d9]/30 bg-[#6d28d9]/12 px-2.5 py-0.5 text-xs font-medium text-[#6d28d9] dark:border-[#a78bfa]/35 dark:bg-[#a78bfa]/15 dark:text-[#c4b5fd]">
-              Chỉ mang tính tham khảo
-            </span>
+            <StatusBadge tone="cold">Chỉ mang tính tham khảo</StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
             AI chỉ tạo cảnh báo và đề xuất tham khảo; AI không bao giờ điều khiển trực tiếp thiết

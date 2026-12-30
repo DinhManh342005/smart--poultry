@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Bird,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Warehouse,
 } from "lucide-react";
@@ -42,6 +44,12 @@ import type {
 import { formatVn, minutesSince } from "../api/dashboard";
 import { useAuth } from "../auth/AuthContext";
 import { useDashboard } from "../hooks/useDashboard";
+import {
+  DASHBOARD_WIDGETS,
+  type DashboardWidgetId,
+  type DashboardWidgetVisibility,
+  useDashboardWidgets,
+} from "../lib/dashboardPrefs";
 import { cn } from "../lib/utils";
 import { TEMP_LEVEL_LABELS, type TempLevel } from "../lib/temperature";
 import { buildSmoothPath, pickLabelIndices, seriesSpanHours, takeWindow } from "../lib/chart";
@@ -70,9 +78,11 @@ const STAGE_LABELS: Record<"BROODING" | "GROWING" | "FINISHING", string> = {
 };
 
 export function DashboardPage() {
-  const { isStaffOnly } = useAuth();
+  const { user, isStaffOnly } = useAuth();
   const { status, model, error, source, refreshing, loadLive, loadDemo, refresh } = useDashboard();
   const [selectedHouseId, setSelectedHouseId] = useState<string | null>(null);
+  const { visibility, visibleCount, totalCount, isDefault, toggleWidget, resetWidgets } =
+    useDashboardWidgets(user?.username);
 
   useAutoRefresh(refresh, 10_000, source === "live" && status !== "loading" && status !== "error");
 
@@ -94,52 +104,119 @@ export function DashboardPage() {
     model.houses[0]?.id ??
     null;
 
+  const showRow2 = visibility.envChart || visibility.riskGauge;
+  const showRow3 = visibility.farmMap || visibility.recentAlerts;
+  const showRow4 = visibility.flockProgress || visibility.aiRecommendations;
+
   return (
     <div className="space-y-6 motion-safe-fade">
       {source === "demo" ? <DemoBanner /> : null}
 
-      {/* Header row — matching demoUI.html */}
-      <DashboardHeader model={model} refreshing={refreshing} onRefresh={refresh} />
+      {/* Header row — matching demoUI.html + Tuỳ chỉnh hiển thị theo người dùng */}
+      <DashboardHeader
+        model={model}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        visibility={visibility}
+        visibleCount={visibleCount}
+        totalCount={totalCount}
+        isDefault={isDefault}
+        onToggleWidget={toggleWidget}
+        onResetWidgets={resetWidgets}
+      />
+
+      {visibleCount === 0 ? (
+        <Card className="p-8 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/30 bg-primary/14 text-primary-text">
+            <SlidersHorizontal className="h-5 w-5" aria-hidden />
+          </div>
+          <h2 className="mt-3 text-base font-bold text-foreground">
+            Bạn đang ẩn toàn bộ các khối trên Bảng điều khiển
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Bật lại những mục cần theo dõi trong nút <strong>Tuỳ chỉnh</strong> hoặc khôi phục bố
+            cục ban đầu.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <Button type="button" onClick={resetWidgets}>
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              Đặt lại giao diện mặc định
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Row 1: 4 Unified Frosted Glass KPI Cards */}
-      <div data-tour="kpi">
-        <StatGrid model={model} />
-      </div>
+      {visibility.kpi ? (
+        <div data-tour="kpi">
+          <StatGrid model={model} />
+        </div>
+      ) : null}
 
-      {/* Row 2: Environment Chart (2/3) + AI Risk Gauge (1/3) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div data-tour="env-chart" className="lg:col-span-2">
-          <TempChartCard
-            model={model}
-            selectedHouseId={activeHouseId}
-            onSelectHouse={setSelectedHouseId}
-          />
+      {/* Row 2: Environment Chart + AI Risk Gauge (tự giãn full hàng nếu ẩn 1 bên) */}
+      {showRow2 ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {visibility.envChart ? (
+            <div
+              data-tour="env-chart"
+              className={visibility.riskGauge ? "lg:col-span-2" : "lg:col-span-3"}
+            >
+              <TempChartCard
+                model={model}
+                selectedHouseId={activeHouseId}
+                onSelectHouse={setSelectedHouseId}
+              />
+            </div>
+          ) : null}
+          {visibility.riskGauge ? (
+            <div data-tour="risk-gauge" className={visibility.envChart ? undefined : "lg:col-span-3"}>
+              <RiskGaugeCard model={model} selectedHouseId={activeHouseId} />
+            </div>
+          ) : null}
         </div>
-        <div data-tour="risk-gauge">
-          <RiskGaugeCard model={model} selectedHouseId={activeHouseId} />
-        </div>
-      </div>
+      ) : null}
 
-      {/* Row 3: Farm Map 2x2 (2/3) + Recent Alerts (1/3) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div data-tour="farm-map" className="lg:col-span-2">
-          <FarmMapCard houses={model.houses} />
+      {/* Row 3: Farm Map 2x2 + Recent Alerts (tự giãn full hàng nếu ẩn 1 bên) */}
+      {showRow3 ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {visibility.farmMap ? (
+            <div
+              data-tour="farm-map"
+              className={visibility.recentAlerts ? "lg:col-span-2" : "lg:col-span-3"}
+            >
+              <FarmMapCard houses={model.houses} />
+            </div>
+          ) : null}
+          {visibility.recentAlerts ? (
+            <div className={visibility.farmMap ? undefined : "lg:col-span-3"}>
+              <RecentAlertsCard alerts={model.alerts} houses={model.houses} />
+            </div>
+          ) : null}
         </div>
-        <RecentAlertsCard alerts={model.alerts} houses={model.houses} />
-      </div>
+      ) : null}
 
-      {/* Row 4: Flock Progress (2/3) + AI Recommendations (1/3) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <FlockLifecycleOverviewCard houses={model.houses} />
+      {/* Row 4: Flock Progress + AI Recommendations (tự giãn full hàng nếu ẩn 1 bên) */}
+      {showRow4 ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {visibility.flockProgress ? (
+            <div className={visibility.aiRecommendations ? "lg:col-span-2" : "lg:col-span-3"}>
+              <FlockLifecycleOverviewCard houses={model.houses} />
+            </div>
+          ) : null}
+          {visibility.aiRecommendations ? (
+            <div className={visibility.flockProgress ? undefined : "lg:col-span-3"}>
+              <AiRecommendationCard model={model} isDemo={source === "demo"} />
+            </div>
+          ) : null}
         </div>
-        <AiRecommendationCard model={model} isDemo={source === "demo"} />
-      </div>
+      ) : null}
 
       {/* Row 5: Today's Care & Vaccination Checklist */}
-      <div data-tour="care-checklist">
-        <CareChecklistCard houses={model.houses} isDemo={source === "demo"} />
-      </div>
+      {visibility.careChecklist ? (
+        <div data-tour="care-checklist">
+          <CareChecklistCard houses={model.houses} isDemo={source === "demo"} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -157,10 +234,22 @@ function DashboardHeader({
   model,
   refreshing,
   onRefresh,
+  visibility,
+  visibleCount,
+  totalCount,
+  isDefault,
+  onToggleWidget,
+  onResetWidgets,
 }: {
   model: DashboardModel;
   refreshing: boolean;
   onRefresh: () => void;
+  visibility: DashboardWidgetVisibility;
+  visibleCount: number;
+  totalCount: number;
+  isDefault: boolean;
+  onToggleWidget: (id: DashboardWidgetId) => void;
+  onResetWidgets: () => void;
 }) {
   const minutes = minutesSince(model.updatedAt);
   const updatedLabel =
@@ -184,7 +273,15 @@ function DashboardHeader({
           </span>
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <DashboardCustomizeControl
+          visibility={visibility}
+          visibleCount={visibleCount}
+          totalCount={totalCount}
+          isDefault={isDefault}
+          onToggleWidget={onToggleWidget}
+          onResetWidgets={onResetWidgets}
+        />
         <a
           href="#/reports"
           className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-border bg-card/80 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-secondary"
@@ -198,6 +295,178 @@ function DashboardHeader({
         </Button>
       </div>
     </div>
+  );
+}
+
+function DashboardCustomizeControl({
+  visibility,
+  visibleCount,
+  totalCount,
+  isDefault,
+  onToggleWidget,
+  onResetWidgets,
+}: {
+  visibility: DashboardWidgetVisibility;
+  visibleCount: number;
+  totalCount: number;
+  isDefault: boolean;
+  onToggleWidget: (id: DashboardWidgetId) => void;
+  onResetWidgets: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [anchorPos, setAnchorPos] = useState<{ top: number; right: number }>({
+    top: 120,
+    right: 24,
+  });
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  const updateAnchor = useCallback(() => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    setAnchorPos({
+      top: Math.round(rect.bottom + 8),
+      right: Math.max(12, Math.round(viewportWidth - rect.right)),
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    updateAnchor();
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!triggerRef.current?.contains(target) && !panelRef.current?.contains(target)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("resize", updateAnchor);
+    window.addEventListener("scroll", updateAnchor, true);
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("resize", updateAnchor);
+      window.removeEventListener("scroll", updateAnchor, true);
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, updateAnchor]);
+
+  const popover =
+    open && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="Tuỳ chỉnh các khối trên Bảng điều khiển"
+            style={{ top: anchorPos.top, right: anchorPos.right }}
+            className="glass-popover motion-safe-fade fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border sm:w-96"
+          >
+            <div className="border-b border-border/80 px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-foreground">Tuỳ chỉnh Bảng điều khiển</span>
+                <span className="rounded-full bg-primary/14 px-2 py-0.5 text-[11px] font-semibold text-primary-text tabular">
+                  {visibleCount}/{totalCount} mục
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Ẩn bớt các khối không cần kiểm tra thường xuyên; cài đặt tự lưu riêng theo tài khoản.
+              </p>
+            </div>
+
+            <ul className="max-h-[340px] divide-y divide-border/55 overflow-y-auto px-2 py-1.5">
+              {DASHBOARD_WIDGETS.map((widget) => {
+                const checked = visibility[widget.id];
+                return (
+                  <li key={widget.id}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={checked}
+                      onClick={() => onToggleWidget(widget.id)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-secondary/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-foreground">
+                          {widget.label}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {widget.description}
+                        </div>
+                      </div>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200",
+                          checked ? "bg-primary" : "bg-border",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200",
+                            checked ? "translate-x-4" : "translate-x-0",
+                          )}
+                        />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border/80 px-3.5 py-2.5">
+              <button
+                type="button"
+                disabled={isDefault}
+                onClick={onResetWidgets}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                Đặt lại mặc định
+              </button>
+              <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                Xong
+              </Button>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => {
+          if (!open) updateAnchor();
+          setOpen((prev) => !prev);
+        }}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={cn(
+          "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          !isDefault
+            ? "border-primary/50 bg-primary/14 text-primary-text hover:bg-primary/20"
+            : "border-border bg-card/80 text-foreground hover:bg-secondary",
+        )}
+      >
+        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        <span>Tuỳ chỉnh</span>
+        {!isDefault ? (
+          <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[11px] font-bold leading-none tabular">
+            {visibleCount}/{totalCount}
+          </span>
+        ) : null}
+      </button>
+      {popover}
+    </>
   );
 }
 

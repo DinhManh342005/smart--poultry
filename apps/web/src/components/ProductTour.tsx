@@ -226,6 +226,11 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
 
         <h3 className="mt-2.5 text-sm font-bold text-foreground">{step.title}</h3>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{step.description}</p>
+        {!rect && step.selector !== '[data-tour="sidebar-nav"]' ? (
+          <p className="mt-2 rounded-lg border border-border/70 bg-secondary/45 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+            Khu vực này hiện đang ẩn trong mục <strong>Tuỳ chỉnh</strong> của Bảng điều khiển.
+          </p>
+        ) : null}
 
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/70 pt-3">
           <div className="flex items-center gap-1.5" aria-hidden>

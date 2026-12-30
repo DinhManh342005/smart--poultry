@@ -488,10 +488,10 @@ export function CameraVisionPage() {
       </div>
 
       {/* Domain Safety Disclaimer — Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
-      <div className="glass-surface flex items-start gap-3 rounded-xl border border-l-[3px] border-l-[#0369a1] px-4 py-3 text-xs dark:border-l-[#38bdf8]">
+      <div className="glass-surface flex items-start gap-3 rounded-xl border border-l-[3px] border-l-cold px-4 py-3 text-xs">
         <span
           aria-hidden
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#0369a1]/30 bg-[#0369a1]/12 text-[#0369a1] dark:border-[#38bdf8]/35 dark:bg-[#38bdf8]/15 dark:text-[#38bdf8]"
+          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cold/35 bg-cold/14 text-cold"
         >
           <Info className="size-4" />
         </span>
