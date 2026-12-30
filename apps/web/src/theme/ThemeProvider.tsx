@@ -36,16 +36,6 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 const STORAGE_KEY = "sp-theme";
 
-function backdropForTheme(mode: Theme): string {
-  const isAcrylicHost =
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("desktop-acrylic-host");
-  if (isAcrylicHost) {
-    return mode === "dark" ? "#0b1322" : "#eceee9";
-  }
-  return mode === "dark" ? "#080f1a" : "#f5f4f0";
-}
-
 function getInitialTheme(): Theme {
   const saved = localStorage.getItem(STORAGE_KEY);
   return saved === "light" || saved === "dark" ? saved : "dark";
@@ -120,12 +110,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         Math.max(x, window.innerWidth - x),
         Math.max(y, window.innerHeight - y),
       );
-      // Cộng thêm đuôi mềm (220px) để biên nhòe phủ kín 100% góc xa nhất trước khi kết thúc
+      // Vết mực hữu cơ có bán kính lõm nhỏ nhất ~0.34× kích thước nên nhân 3.2 để phủ kín 100% mọi góc
       root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
       root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
-      root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 220)}px`);
-      root.style.setProperty("--theme-old-bg", backdropForTheme(prev));
-      root.style.setProperty("--theme-new-bg", backdropForTheme(next));
+      root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius * 3.2)}px`);
       root.dataset.themeRippling = "1";
 
       let transition: ViewTransitionLike;
