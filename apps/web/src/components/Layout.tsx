@@ -493,12 +493,6 @@ export function Layout({
               <Search className="h-4 w-4" aria-hidden />
             </Button>
 
-            <NotificationBell
-              route={route}
-              alerts={activeAlerts}
-              onAcknowledge={handleQuickAcknowledge}
-            />
-
             <div className="hidden items-center gap-1 md:flex">
               <MotionToggle variant="header" />
               <ThemeButton theme={theme} onClick={toggle} />
@@ -515,6 +509,12 @@ export function Layout({
             >
               <Settings className="h-4 w-4" aria-hidden />
             </Button>
+
+            <NotificationBell
+              route={route}
+              alerts={activeAlerts}
+              onAcknowledge={handleQuickAcknowledge}
+            />
           </div>
         </header>
 
@@ -593,8 +593,10 @@ function NotificationBell({
     const trigger = containerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
+    const headerRect = trigger.closest("header")?.getBoundingClientRect();
+    const anchorTop = headerRect ? Math.max(headerRect.bottom, rect.bottom) + 10 : rect.bottom + 18;
     setAnchorPos({
-      top: Math.round(rect.bottom + 10),
+      top: Math.round(anchorTop),
       right: Math.max(12, Math.round(window.innerWidth - rect.right)),
     });
   }, []);
