@@ -315,12 +315,12 @@ export function AlertsPage() {
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
                       className={cn(
-                        "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                        "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
                         alert.severity === "CRITICAL"
-                          ? "bg-critical/15 text-critical"
+                          ? "border-critical/35 bg-critical/15 text-critical"
                           : alert.severity === "WARNING"
-                            ? "bg-attention/15 text-attention"
-                            : "bg-muted text-muted-foreground",
+                            ? "border-attention/35 bg-attention/15 text-attention"
+                            : "border-cold/35 bg-cold/15 text-cold",
                       )}
                       aria-hidden
                     >

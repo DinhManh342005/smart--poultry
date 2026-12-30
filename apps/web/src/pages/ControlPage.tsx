@@ -894,8 +894,8 @@ export function ControlPage() {
                                 "glass-medallion h-11 w-11 shrink-0",
                                 isOn
                                   ? isHeater
-                                    ? "border-attention/50 text-attention"
-                                    : "border-primary/50 text-primary-text"
+                                    ? "border-attention/50 bg-attention/12 text-attention"
+                                    : "border-primary/50 bg-primary/12 text-primary-text"
                                   : "text-muted-foreground",
                               )}
                             >
@@ -1033,7 +1033,7 @@ export function ControlPage() {
                   {shownCommands.slice(0, 5).map((cmd) => (
                     <div
                       key={cmd.commandId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded bg-secondary/40 px-2.5 py-1.5"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-secondary/50 px-3 py-2"
                     >
                       <span className="font-mono font-semibold text-foreground">
                         {deviceCodeById[cmd.deviceId] ?? cmd.deviceId.slice(0, 8)}

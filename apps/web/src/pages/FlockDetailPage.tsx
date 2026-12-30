@@ -1073,12 +1073,12 @@ function FlockLifecycleCard({ ageInDays, status }: { ageInDays: number; status: 
             <li
               key={step.label}
               className={cn(
-                "relative overflow-hidden rounded-xl px-2.5 py-2 text-xs transition-colors duration-300",
+                "relative overflow-hidden rounded-xl border px-2.5 py-2 text-xs transition-colors duration-300",
                 current
-                  ? "bg-primary/12 text-foreground"
+                  ? "border-primary/35 bg-primary/12 text-foreground"
                   : done
-                    ? "bg-normal/10 text-foreground"
-                    : "bg-secondary/35 text-muted-foreground",
+                    ? "border-normal/30 bg-normal/10 text-foreground"
+                    : "border-border/80 bg-secondary/75 text-muted-foreground",
               )}
             >
               <TimelineAccentBar

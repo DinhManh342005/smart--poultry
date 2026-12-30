@@ -664,8 +664,8 @@ export function CameraVisionPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          <div className="grid items-start gap-4 xl:grid-cols-[1.55fr_1fr]">
-            {/* Left: 16:9 Vision Viewport */}
+          <div className="grid items-stretch gap-4 xl:grid-cols-[1.65fr_1fr]">
+            {/* Left: 16:9 Vision Viewport + dải chỉ số suy luận liền khối (khớp phẳng đáy 2 cột ở mọi kích cỡ cửa sổ) */}
             <Card className="flex flex-col overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
@@ -702,8 +702,8 @@ export function CameraVisionPage() {
                 )}
               </div>
 
-              {/* 16:9 Annotated Frame (căn giữa trong vùng nền tối để đáy 2 cột luôn khớp phẳng) */}
-              <div className="flex flex-1 items-center bg-[#161b22]">
+              {/* 16:9 Annotated Frame (giữ đúng tỷ lệ 16:9, không khoảng đen thừa trên/dưới) */}
+              <div className="bg-[#161b22]">
                 <div
                   className="relative aspect-video w-full overflow-hidden rounded-none bg-[#161b22]"
                   aria-label="Khung hình phân tích AI Vision"
@@ -983,41 +983,53 @@ export function CameraVisionPage() {
                   ) : null}
                 </div>
               </div>
-            </Card>
 
-            {/* Right: Detection KPIs, 3-Zone Distribution, Cluster Alert & Provenance */}
-            <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Card className="p-3.5">
+              {/* Dải KPI suy luận gắn liền chân khung camera — giúp 2 cột khớp chiều cao gọn gàng ở cả phóng to lẫn thu nhỏ */}
+              <div className="mt-auto grid grid-cols-1 divide-y divide-border/70 border-t border-border/70 bg-secondary/45 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="px-4 py-3">
                   <div className="text-xs font-semibold text-muted-foreground">
                     Cá thể trong khung
                   </div>
-                  <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                  <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
                     <CountUpValue
                       key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
                       value={parsed.totalCount}
                       unit="con"
                     />
                   </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Đếm trên {parsed.framesProcessed} khung hình
                   </div>
-                </Card>
-                <Card className="p-3.5">
+                </div>
+                <div className="px-4 py-3">
                   <div className="text-xs font-semibold text-muted-foreground">
                     Độ tự tin trung bình
                   </div>
-                  <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular">
+                  <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
                     {parsed.avgConfidence !== null
                       ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
                       : "—"}
                   </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    Thời gian xử lý: {parsed.processingTimeMs ?? "—"} ms
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    Ngưỡng lọc ≥ {Math.round(confidenceThreshold * 100)}%
                   </div>
-                </Card>
+                </div>
+                <div className="px-4 py-3">
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    Thời gian xử lý
+                  </div>
+                  <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
+                    {parsed.processingTimeMs !== null ? `${parsed.processingTimeMs} ms` : "—"}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    {selectedMedia?.mediaType === "VIDEO" ? "Phân tích video" : "Suy luận ảnh tĩnh"}
+                  </div>
+                </div>
               </div>
+            </Card>
 
+            {/* Right: Cluster Alert, 3-Zone Distribution & Provenance */}
+            <div className="flex flex-col gap-3">
               {parsed.clusters.length > 0 ? (
                 <div
                   role="alert"
@@ -1118,12 +1130,12 @@ export function CameraVisionPage() {
               </Card>
 
               {/* Truy xuất nguồn gốc media & Job AI */}
-              <Card className="flex-1 p-4">
+              <Card className="flex flex-1 flex-col p-4">
                 <h2 className="text-sm font-semibold text-foreground">
                   Truy xuất nguồn gốc & Thông tin Job AI
                 </h2>
                 {selectedMedia ? (
-                  <dl className="mt-3 divide-y divide-border/60 text-xs">
+                  <dl className="mt-3 flex flex-1 flex-col justify-between divide-y divide-border/60 text-xs">
                     <div className="flex items-center justify-between gap-3 py-1.5">
                       <dt className="shrink-0 whitespace-nowrap text-muted-foreground">Tệp gốc</dt>
                       <dd className="min-w-0 truncate text-right font-mono text-foreground">

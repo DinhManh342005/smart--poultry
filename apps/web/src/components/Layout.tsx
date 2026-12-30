@@ -693,12 +693,12 @@ function NotificationBell({
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                        "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
                         alert.severity === "CRITICAL"
-                          ? "bg-critical/15 text-critical"
+                          ? "border-critical/35 bg-critical/15 text-critical"
                           : alert.severity === "WARNING"
-                            ? "bg-attention/15 text-attention"
-                            : "bg-secondary text-muted-foreground",
+                            ? "border-attention/35 bg-attention/15 text-attention"
+                            : "border-cold/35 bg-cold/15 text-cold",
                       )}
                     >
                       <AlertTriangle className="h-3.5 w-3.5" />

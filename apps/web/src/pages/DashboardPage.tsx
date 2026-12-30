@@ -517,19 +517,19 @@ function FarmMapCard({ houses }: { houses: HouseStatus[] }) {
                   </div>
 
                   <div className="mt-3.5 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-background/45 px-2 py-2">
+                    <div className="glass-inset rounded-xl px-2 py-2">
                       <div className="text-[11px] text-muted-foreground">Nhiệt độ</div>
                       <div className={cn("mt-0.5 font-mono text-sm font-bold tabular", tempTone)}>
                         {house.temp !== null ? `${formatVn(house.temp)}°C` : "—"}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-background/45 px-2 py-2">
+                    <div className="glass-inset rounded-xl px-2 py-2">
                       <div className="text-[11px] text-muted-foreground">Độ ẩm</div>
                       <div className="mt-0.5 font-mono text-sm font-bold text-foreground tabular">
                         {house.humidity !== null ? `${Math.round(house.humidity)}%` : "—"}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-background/45 px-2 py-2">
+                    <div className="glass-inset rounded-xl px-2 py-2">
                       <div className="text-[11px] text-muted-foreground">Khí NH₃</div>
                       <div
                         className={cn(

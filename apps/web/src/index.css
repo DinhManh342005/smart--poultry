@@ -12,12 +12,12 @@
   --foreground: #0f172a;
   --card: rgb(255 255 255 / 0.74);
   --card-foreground: #0f172a;
-  --secondary: rgb(241 245 249 / 0.76);
+  --secondary: rgb(15 23 42 / 0.055);
   --secondary-foreground: #0f172a;
-  --muted: rgb(248 250 252 / 0.68);
+  --muted: rgb(15 23 42 / 0.045);
   --muted-foreground: #475569;
-  --border: rgb(15 23 42 / 0.1);
-  --input: rgb(15 23 42 / 0.15);
+  --border: rgb(15 23 42 / 0.12);
+  --input: rgb(15 23 42 / 0.17);
   --ring: #d97706;
   --primary: #b45309;
   --primary-foreground: #ffffff;
@@ -51,8 +51,13 @@
   --glass-bg-hover: rgb(255 255 255 / 0.84);
   --glass-chrome: rgb(255 255 255 / 0.7);
   --glass-popover: rgb(255 255 255 / 0.72);
-  --glass-group: rgb(255 255 255 / 0.54);
-  --glass-subtile: rgb(255 255 255 / 0.64);
+  --glass-group: rgb(255 255 255 / 0.56);
+  --glass-subtile: rgb(15 23 42 / 0.05);
+  --glass-subtile-border: rgb(15 23 42 / 0.14);
+  --glass-medallion-bg: rgb(15 23 42 / 0.055);
+  --glass-medallion-border: rgb(15 23 42 / 0.15);
+  --glass-inset-bg: rgb(255 255 255 / 0.76);
+  --glass-inset-border: rgb(15 23 42 / 0.12);
   --glass-border: rgb(255 255 255 / 0.85);
   --glass-top-edge: rgb(255 255 255 / 0.96);
   --glass-outer-ring: rgb(15 23 42 / 0.09);
@@ -128,7 +133,12 @@
   --glass-chrome: rgb(11 18 32 / 0.68);
   --glass-popover: rgb(13 21 37 / 0.72);
   --glass-group: rgb(255 255 255 / 0.045);
-  --glass-subtile: rgb(255 255 255 / 0.06);
+  --glass-subtile: rgb(255 255 255 / 0.065);
+  --glass-subtile-border: rgb(255 255 255 / 0.13);
+  --glass-medallion-bg: rgb(255 255 255 / 0.075);
+  --glass-medallion-border: rgb(255 255 255 / 0.15);
+  --glass-inset-bg: rgb(8 15 26 / 0.48);
+  --glass-inset-border: rgb(255 255 255 / 0.09);
   --glass-border: rgb(255 255 255 / 0.12);
   --glass-top-edge: rgb(255 255 255 / 0.24);
   --glass-outer-ring: rgb(255 255 255 / 0.1);
@@ -199,8 +209,20 @@
     border-color: var(--border);
   }
   html {
-    color-scheme: light dark;
     accent-color: var(--primary);
+  }
+  select option,
+  select optgroup {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+  .dark select {
+    background-color: rgb(15 23 42 / 0.94);
+  }
+  .dark select option,
+  .dark select optgroup {
+    background-color: #0f172a;
+    color: #f1f5f9;
   }
   body {
     background-color: var(--background);
@@ -363,7 +385,7 @@
 
 .glass-subtile {
   background-color: var(--glass-subtile);
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-subtile-border);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
 }
@@ -373,10 +395,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 0.75rem;
-  background-color: var(--glass-subtile);
-  border: 1px solid var(--glass-border);
+  background-color: var(--glass-medallion-bg);
+  border: 1px solid var(--glass-medallion-border);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
+}
+
+.glass-inset {
+  background-color: var(--glass-inset-bg);
+  border: 1px solid var(--glass-inset-border);
 }
 
 .glass-group {
