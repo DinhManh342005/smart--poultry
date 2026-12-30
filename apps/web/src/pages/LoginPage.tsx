@@ -482,7 +482,7 @@ export function LoginPage({
 
   if (isDesktop) {
     return (
-      <div className="h-screen w-screen overflow-hidden bg-[rgb(8_14_25_/_0.08)] p-2">
+      <div className="h-screen w-screen overflow-hidden bg-[linear-gradient(150deg,rgb(6_12_24_/_0.56)_0%,rgb(9_17_34_/_0.46)_55%,rgb(6_13_26_/_0.54)_100%)] p-2">
         {sceneMain}
       </div>
     );

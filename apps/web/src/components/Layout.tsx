@@ -404,13 +404,13 @@ export function Layout({
       }
       onBlur={collapsed ? hideTip : undefined}
       className={cn(
-        "desktop-no-drag absolute -right-3 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-        isDesktop ? "top-1/2 -translate-y-1/2" : "top-4",
+        "desktop-no-drag absolute z-20 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition-colors duration-150 hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        isDesktop ? "-right-3.5 top-1/2 -translate-y-1/2" : "-right-2.5 top-[18px]",
       )}
     >
       <ChevronLeft
         className={cn(
-          "h-3.5 w-3.5",
+          "h-3 w-3",
           !reduced && "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           collapsed && "rotate-180",
         )}
@@ -455,7 +455,7 @@ export function Layout({
       className={cn(
         "flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
         collapsed
-          ? "mx-auto h-10 w-10 justify-center rounded-full"
+          ? "mx-auto h-9 w-9 justify-center rounded-full"
           : "rounded-lg px-2 py-2 text-xs",
         settingsActive
           ? "bg-primary/10 text-primary-text"
@@ -505,26 +505,26 @@ export function Layout({
       className={cn(
         "flex",
         isDesktop
-          ? "h-screen w-screen gap-2 overflow-hidden bg-[rgb(255_255_255_/_0.08)] p-2 dark:bg-[rgb(8_14_25_/_0.08)]"
+          ? "h-screen w-screen gap-2 overflow-hidden bg-[rgb(255_255_255_/_0.08)] p-2 dark:bg-[linear-gradient(150deg,rgb(6_12_24_/_0.58)_0%,rgb(9_17_34_/_0.48)_55%,rgb(6_13_26_/_0.56)_100%)]"
           : "app-ambient-bg min-h-screen",
       )}
     >
-      {/* Sidebar: trên Desktop tách thành 4 khối kính nổi (Logo · Điều hướng · Hồ sơ · Đăng xuất); trên Web giữ rail dọc chuẩn */}
+      {/* Sidebar: trên Desktop chia 3 khối cân đối (Logo vuông · Điều hướng · Tài khoản & Đăng xuất); trên Web giữ rail dọc chuẩn */}
       {isDesktop ? (
         <aside
           className={cn(
             "app-shell-sidebar relative z-40 hidden h-full shrink-0 flex-col gap-2 md:flex",
-            collapsed ? "w-[72px]" : "w-64",
+            collapsed ? "w-14" : "w-64",
             !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
             desktopMorphClass,
           )}
         >
-          {/* Khối 1: Logo thương hiệu (cao 56px = h-14, thẳng hàng tuyệt đối với Topbar bên phải) */}
+          {/* Khối 1: Logo thương hiệu (56×56 hình vuông chuẩn khi thu gọn, thẳng hàng Topbar bên phải) */}
           <div className="glass-chrome desktop-drag-region relative flex h-14 shrink-0 items-center rounded-xl border border-border/85 shadow-[0_10px_28px_-14px_rgb(0_0_0_/_0.32)]">
             <div
               className={cn(
                 "flex min-w-0 flex-1 items-center overflow-hidden",
-                collapsed ? "justify-center px-2" : "px-4",
+                collapsed ? "justify-center px-1.5" : "px-4",
               )}
             >
               {sidebarBrandContent}
@@ -544,23 +544,28 @@ export function Layout({
             />
           </div>
 
-          {/* Khối 3: Hồ sơ tài khoản */}
-          {profileLink ? (
-            <div className="glass-chrome shrink-0 overflow-hidden rounded-xl border border-border/85 p-1.5 shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.3)]">
-              {profileLink}
-            </div>
-          ) : null}
-
-          {/* Khối 4: Hành động Đăng xuất độc lập */}
+          {/* Khối 3: Gộp Hồ sơ tài khoản + Đăng xuất vào 1 khối gọn gàng */}
           <div className="glass-chrome shrink-0 overflow-hidden rounded-xl border border-border/85 p-1.5 shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.3)]">
-            {logoutButton}
+            <div className="space-y-1">
+              {profileLink}
+              {profileLink ? (
+                <div
+                  aria-hidden
+                  className={cn(
+                    "h-px bg-border/75",
+                    collapsed ? "mx-auto my-1 w-5" : "mx-1 my-1",
+                  )}
+                />
+              ) : null}
+              {logoutButton}
+            </div>
           </div>
         </aside>
       ) : (
         <aside
           className={cn(
             "app-shell-sidebar glass-chrome relative z-40 hidden shrink-0 flex-col border-r md:sticky md:top-0 md:flex md:h-screen",
-            collapsed ? "w-[72px]" : "w-64",
+            collapsed ? "w-14" : "w-64",
             !reduced && "transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           )}
         >
@@ -569,7 +574,7 @@ export function Layout({
           <div
             className={cn(
               "flex h-14 shrink-0 items-center overflow-hidden border-b border-border",
-              collapsed ? "justify-center px-2" : "px-4",
+              collapsed ? "justify-center px-1.5" : "px-4",
             )}
           >
             {sidebarBrandContent}
