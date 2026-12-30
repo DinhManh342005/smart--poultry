@@ -13,6 +13,7 @@ import {
   Download,
   FlaskConical,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Warehouse,
@@ -866,31 +867,116 @@ const CARE_TYPE_LABELS: Record<CareSchedule["type"], string> = {
   OTHER: "Khác",
 };
 
-let demoChecklistStore: ChecklistEntry[] | null = null;
+const CHECKLIST_STORAGE_KEY = "sp-care-checklist-v1";
+
+function todayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function loadChecklistOverrides(): Record<string, CareSchedule["status"]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as {
+      date?: string;
+      overrides?: Record<string, CareSchedule["status"]>;
+    };
+    if (parsed.date !== todayDateKey() || !parsed.overrides) return {};
+    return parsed.overrides;
+  } catch {
+    return {};
+  }
+}
+
+function saveChecklistOverrides(overrides: Record<string, CareSchedule["status"]>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      CHECKLIST_STORAGE_KEY,
+      JSON.stringify({ date: todayDateKey(), overrides }),
+    );
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn localStorage
+  }
+}
 
 function buildInitialDemoChecklist(): ChecklistEntry[] {
-  if (!demoChecklistStore) {
-    demoChecklistStore = [
-      ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
-        schedule: { ...schedule },
-        houseCode: "CHUỒNG A",
-      })),
-      ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
-        schedule: { ...schedule },
-        houseCode: "CHUỒNG B",
-      })),
-    ].slice(0, 4);
-  }
-  return demoChecklistStore.map((entry) => ({
-    houseCode: entry.houseCode,
-    schedule: { ...entry.schedule },
-  }));
+  const overrides = loadChecklistOverrides();
+  return [
+    ...(DEMO_CARE_SCHEDULES["demo-flock-a"] ?? []).map((schedule) => ({
+      schedule: { ...schedule, status: overrides[schedule.id] ?? schedule.status },
+      houseCode: "CHUỒNG A",
+    })),
+    ...(DEMO_CARE_SCHEDULES["demo-flock-b"] ?? []).map((schedule) => ({
+      schedule: { ...schedule, status: overrides[schedule.id] ?? schedule.status },
+      houseCode: "CHUỒNG B",
+    })),
+  ].slice(0, 4);
 }
 
 function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: boolean }) {
   const [demoItems, setDemoItems] = useState<ChecklistEntry[]>(buildInitialDemoChecklist);
   const [liveItems, setLiveItems] = useState<ChecklistEntry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Cửa sổ hoàn tác 5 giây cho chế độ Live (cho phép back lại khi bấm nhầm trước khi ghi cứng DB)
+  const [undoableLiveIds, setUndoableLiveIds] = useState<Record<string, CareSchedule["status"]>>(
+    {},
+  );
+  const liveTimersRef = useRef<Map<string, number>>(new Map());
+  const pendingLiveIdsRef = useRef<Set<string>>(new Set());
+
+  const commitLiveComplete = async (scheduleId: string) => {
+    liveTimersRef.current.delete(scheduleId);
+    pendingLiveIdsRef.current.delete(scheduleId);
+    setUndoableLiveIds((prev) => {
+      if (!(scheduleId in prev)) return prev;
+      const next = { ...prev };
+      delete next[scheduleId];
+      return next;
+    });
+    setBusyId(scheduleId);
+    try {
+      await completeCareSchedule(scheduleId, {
+        completedAt: new Date().toISOString(),
+        result: "SUCCESS",
+        note: "Đánh dấu hoàn tất nhanh từ Bảng điều khiển.",
+      });
+    } catch {
+      // Nếu backend từ chối thao tác thì khôi phục trạng thái chưa hoàn tất
+      setLiveItems((prev) =>
+        prev.map((item) =>
+          item.schedule.id === scheduleId
+            ? { ...item, schedule: { ...item.schedule, status: "PENDING" } }
+            : item,
+        ),
+      );
+    } finally {
+      setBusyId((curr) => (curr === scheduleId ? null : curr));
+    }
+  };
+
+  // Khi người dùng rời Dashboard trong khi vẫn còn mục đang đếm ngược hoàn tác, lưu ngay lên Backend
+  useEffect(() => {
+    const timers = liveTimersRef.current;
+    const pending = pendingLiveIdsRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+      pending.forEach((scheduleId) => {
+        void completeCareSchedule(scheduleId, {
+          completedAt: new Date().toISOString(),
+          result: "SUCCESS",
+          note: "Đánh dấu hoàn tất nhanh từ Bảng điều khiển.",
+        }).catch(() => undefined);
+      });
+      pending.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (isDemo) return;
@@ -921,49 +1007,66 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const allDone = totalCount > 0 && completedCount === totalCount;
 
-  const handleToggleItem = async (entry: ChecklistEntry) => {
+  const setDemoStatus = (scheduleId: string, nextStatus: CareSchedule["status"]) => {
+    setDemoItems((prev) =>
+      prev.map((item) =>
+        item.schedule.id === scheduleId
+          ? { ...item, schedule: { ...item.schedule, status: nextStatus } }
+          : item,
+      ),
+    );
+    const overrides = loadChecklistOverrides();
+    overrides[scheduleId] = nextStatus;
+    saveChecklistOverrides(overrides);
+  };
+
+  const handleCompleteItem = (entry: ChecklistEntry) => {
     const isCompleted = entry.schedule.status === "COMPLETED";
     if (isDemo) {
-      setDemoItems((prev) => {
-        const next = prev.map((item) =>
-          item.schedule.id === entry.schedule.id
-            ? {
-                ...item,
-                schedule: {
-                  ...item.schedule,
-                  status: isCompleted ? ("PENDING" as const) : ("COMPLETED" as const),
-                },
-              }
-            : item,
-        );
-        demoChecklistStore = next.map((item) => ({
-          houseCode: item.houseCode,
-          schedule: { ...item.schedule },
-        }));
-        return next;
-      });
+      setDemoStatus(entry.schedule.id, isCompleted ? "PENDING" : "COMPLETED");
       return;
     }
     if (isCompleted) return;
-    setBusyId(entry.schedule.id);
-    try {
-      await completeCareSchedule(entry.schedule.id, {
-        completedAt: new Date().toISOString(),
-        result: "SUCCESS",
-        note: "Đánh dấu hoàn tất nhanh từ Bảng điều khiển.",
-      });
-      setLiveItems((prev) =>
-        prev.map((item) =>
-          item.schedule.id === entry.schedule.id
-            ? { ...item, schedule: { ...item.schedule, status: "COMPLETED" } }
-            : item,
-        ),
-      );
-    } catch {
-      // Giữ trạng thái cũ nếu backend từ chối thao tác
-    } finally {
-      setBusyId(null);
+    const prevStatus = entry.schedule.status;
+    setLiveItems((prev) =>
+      prev.map((item) =>
+        item.schedule.id === entry.schedule.id
+          ? { ...item, schedule: { ...item.schedule, status: "COMPLETED" } }
+          : item,
+      ),
+    );
+    setUndoableLiveIds((prev) => ({ ...prev, [entry.schedule.id]: prevStatus }));
+    pendingLiveIdsRef.current.add(entry.schedule.id);
+    const timer = window.setTimeout(() => {
+      void commitLiveComplete(entry.schedule.id);
+    }, 5000);
+    liveTimersRef.current.set(entry.schedule.id, timer);
+  };
+
+  const handleUndoItem = (entry: ChecklistEntry) => {
+    if (isDemo) {
+      setDemoStatus(entry.schedule.id, "PENDING");
+      return;
     }
+    const timer = liveTimersRef.current.get(entry.schedule.id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      liveTimersRef.current.delete(entry.schedule.id);
+    }
+    pendingLiveIdsRef.current.delete(entry.schedule.id);
+    const prevStatus = undoableLiveIds[entry.schedule.id] ?? "PENDING";
+    setUndoableLiveIds((prev) => {
+      const next = { ...prev };
+      delete next[entry.schedule.id];
+      return next;
+    });
+    setLiveItems((prev) =>
+      prev.map((item) =>
+        item.schedule.id === entry.schedule.id
+          ? { ...item, schedule: { ...item.schedule, status: prevStatus } }
+          : item,
+      ),
+    );
   };
 
   return (
@@ -976,7 +1079,7 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
           <div>
             <CardTitle className="font-bold">Checklist chăm sóc & tiêm phòng hôm nay</CardTitle>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Theo dõi đầu việc hằng ngày theo từng chuồng — bấm trực tiếp để xác nhận hoàn thành
+              Theo dõi đầu việc hằng ngày — tự lưu trạng thái đã làm và hỗ trợ hoàn tác nếu bấm nhầm
             </p>
           </div>
         </div>
@@ -988,7 +1091,9 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
             )}
           >
             {allDone ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : null}
-            <SmoothNumber value={completedCount} reactiveDuration={420} />/{totalCount} mục
+            <span>
+              <SmoothNumber value={completedCount} reactiveDuration={420} />/{totalCount} mục
+            </span>
           </span>
           <a
             href="#/care"
@@ -1018,54 +1123,75 @@ function CareChecklistCard({ houses, isDemo }: { houses: HouseStatus[]; isDemo: 
               const done = entry.schedule.status === "COMPLETED";
               const overdue = entry.schedule.status === "OVERDUE";
               const busy = busyId === entry.schedule.id;
+              const canUndo = done && (isDemo || entry.schedule.id in undoableLiveIds);
               return (
-                <button
+                <div
                   key={entry.schedule.id}
-                  type="button"
-                  disabled={busy || (!isDemo && done)}
-                  onClick={() => void handleToggleItem(entry)}
                   className={cn(
-                    "glass-inset group flex touch-manipulation items-start gap-3 rounded-xl px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 hover:border-primary/40 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.99] disabled:cursor-default",
+                    "glass-inset flex items-center gap-2 rounded-xl px-3.5 py-2.5 transition-[background-color,border-color] duration-150 hover:border-primary/40 hover:bg-secondary/45",
                     done && "border-normal/30 bg-normal/6",
                     overdue && "border-critical/40 bg-critical/8",
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-200",
-                      done
-                        ? "border-normal bg-normal text-white"
-                        : overdue
-                          ? "border-critical/70 text-transparent group-hover:border-primary"
-                          : "border-border text-transparent group-hover:border-primary",
-                    )}
+                  <button
+                    type="button"
+                    disabled={busy || (!isDemo && done)}
+                    onClick={() => handleCompleteItem(entry)}
+                    className="group flex min-w-0 flex-1 touch-manipulation items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
                   >
-                    <Check className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "text-xs font-semibold transition-colors",
-                          done ? "text-muted-foreground line-through" : "text-foreground",
-                        )}
-                      >
-                        {entry.schedule.title}
-                      </span>
-                      <Badge
-                        variant={done ? "normal" : overdue ? "critical" : "secondary"}
-                        className="px-1.5 py-0 text-[11px]"
-                      >
-                        {done ? "Hoàn tất" : overdue ? "Quá giờ" : CARE_TYPE_LABELS[entry.schedule.type]}
-                      </Badge>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-200",
+                        done
+                          ? "border-normal bg-normal text-white"
+                          : overdue
+                            ? "border-critical/70 text-transparent group-hover:border-primary"
+                            : "border-border text-transparent group-hover:border-primary",
+                      )}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "text-xs font-semibold transition-colors",
+                            done ? "text-muted-foreground line-through" : "text-foreground",
+                          )}
+                        >
+                          {entry.schedule.title}
+                        </span>
+                        <Badge
+                          variant={done ? "normal" : overdue ? "critical" : "secondary"}
+                          className="px-1.5 py-0 text-[11px]"
+                        >
+                          {done
+                            ? "Hoàn tất"
+                            : overdue
+                              ? "Quá giờ"
+                              : CARE_TYPE_LABELS[entry.schedule.type]}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {entry.houseCode}
+                        {entry.schedule.description ? ` · ${entry.schedule.description}` : ""}
+                      </p>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                      {entry.houseCode}
-                      {entry.schedule.description ? ` · ${entry.schedule.description}` : ""}
-                    </p>
-                  </div>
-                </button>
+                  </button>
+
+                  {canUndo ? (
+                    <button
+                      type="button"
+                      onClick={() => handleUndoItem(entry)}
+                      title="Hoàn tác trạng thái hoàn thành"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/80 bg-card/80 px-2 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/45 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden />
+                      Hoàn tác
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>

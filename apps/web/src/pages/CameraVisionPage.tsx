@@ -487,14 +487,21 @@ export function CameraVisionPage() {
         </div>
       </div>
 
-      {/* Domain Safety Disclaimer */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-cold/35 bg-cold/10 px-3.5 py-2.5 text-xs text-cold">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <div>
-          <span className="font-semibold">Lưu ý phạm vi đếm & nguồn dữ liệu:</span> Số cá thể phát
-          hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không đồng nhất với
-          tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không thay thế chẩn
-          đoán thú y.
+      {/* Domain Safety Disclaimer — Phương án 1: Thẻ kính .glass-surface + vạch nhấn trái Xanh Sky sáng */}
+      <div className="glass-surface flex items-start gap-3 rounded-xl border border-l-[3px] border-l-[#0369a1] px-4 py-3 text-xs dark:border-l-[#38bdf8]">
+        <span
+          aria-hidden
+          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#0369a1]/30 bg-[#0369a1]/12 text-[#0369a1] dark:border-[#38bdf8]/35 dark:bg-[#38bdf8]/15 dark:text-[#38bdf8]"
+        >
+          <Info className="size-4" />
+        </span>
+        <div className="leading-relaxed text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            Lưu ý phạm vi đếm &amp; nguồn dữ liệu:
+          </span>{" "}
+          Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không
+          đồng nhất với tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không
+          thay thế chẩn đoán thú y.
         </div>
       </div>
 
