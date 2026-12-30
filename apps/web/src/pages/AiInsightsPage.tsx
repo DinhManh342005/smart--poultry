@@ -303,7 +303,10 @@ export function AiInsightsPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="ai-tabs"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <SlidingTabs
           ariaLabel="Chế độ phân tích AI"
           value={tab}
@@ -353,6 +356,7 @@ export function AiInsightsPage() {
       {tab === "risk" ? (
         <section
           key={`risk-${houseId}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Đánh giá rủi ro chuồng"
         >
@@ -497,6 +501,7 @@ export function AiInsightsPage() {
       {tab === "forecast" ? (
         <section
           key={`fc-${houseId}-${metric}-${horizonMinutes}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Dự báo môi trường"
         >
@@ -613,6 +618,7 @@ export function AiInsightsPage() {
       {tab === "anomaly" ? (
         <section
           key={`anom-${houseId}-${metric}`}
+          data-tour="ai-analysis"
           className="cine-panel space-y-4"
           aria-label="Phát hiện bất thường"
         >
@@ -704,7 +710,10 @@ export function AiInsightsPage() {
         </section>
       ) : null}
 
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+      <Card
+        data-tour="ai-camera-link"
+        className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
+      >
         <div className="flex items-center gap-3">
           <span
             aria-hidden

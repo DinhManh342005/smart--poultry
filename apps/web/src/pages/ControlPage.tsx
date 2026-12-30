@@ -706,7 +706,10 @@ export function ControlPage() {
         </div>
       </div>
 
-      <details className="glass-surface group rounded-2xl border border-normal/35 bg-normal/10 px-4 py-2.5 text-sm text-foreground">
+      <details
+        data-tour="control-safety"
+        className="glass-surface group rounded-2xl border border-normal/35 bg-normal/10 px-4 py-2.5 text-sm text-foreground"
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
           <span className="inline-flex items-center gap-2">
             <ShieldAlert className="size-4 shrink-0 text-normal" aria-hidden />
@@ -901,7 +904,11 @@ export function ControlPage() {
           </section>
 
           {/* Điều khiển trực tiếp thiết bị chấp hành */}
-          <section className="space-y-3" aria-label="Điều khiển thiết bị chấp hành">
+          <section
+            data-tour="control-actuators"
+            className="space-y-3"
+            aria-label="Điều khiển thiết bị chấp hành"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Cpu className="size-4 text-primary-text" aria-hidden />
@@ -1212,7 +1219,11 @@ export function ControlPage() {
           </section>
 
           {/* Đề xuất điều khiển */}
-          <section className="space-y-3" aria-label="Đề xuất điều khiển">
+          <section
+            data-tour="control-recommendations"
+            className="space-y-3"
+            aria-label="Đề xuất điều khiển"
+          >
             <h2 className="text-base font-semibold text-foreground">
               Đề xuất & quyết định điều khiển ({shownRecommendations.length})
             </h2>

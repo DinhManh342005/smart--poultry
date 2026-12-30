@@ -341,7 +341,10 @@ export function IotMonitoringPage() {
 
   return (
     <div className="cine-page space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="iot-controls"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">
             Giám sát IoT
@@ -417,7 +420,11 @@ export function IotMonitoringPage() {
           Đang đọc telemetry…
         </div>
       ) : (
-        <section className="space-y-3" aria-label="Telemetry mới nhất">
+        <section
+          data-tour="iot-sensors"
+          className="space-y-3"
+          aria-label="Telemetry mới nhất"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Activity className="size-4 text-primary-text" aria-hidden />
@@ -534,7 +541,11 @@ export function IotMonitoringPage() {
 
       {/* Lịch sử mẫu đo cảm biến từ endpoint /houses/{id}/sensors/history */}
       {houseId && !loading ? (
-        <section className="space-y-3" aria-label="Lịch sử mẫu đo cảm biến">
+        <section
+          data-tour="iot-history"
+          className="space-y-3"
+          aria-label="Lịch sử mẫu đo cảm biến"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <History className="size-4 text-primary-text" aria-hidden />

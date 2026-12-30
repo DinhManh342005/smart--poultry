@@ -525,7 +525,10 @@ export function CameraVisionPage() {
       ) : null}
 
       {/* Upload & Inference Config Bar */}
-      <Card className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+      <Card
+        data-tour="camera-controls"
+        className="flex flex-wrap items-end justify-between gap-3 p-3.5"
+      >
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-semibold text-muted-foreground">
             <span className="mb-1 block">Chuồng gắn kèm khi tải lên</span>
@@ -673,7 +676,7 @@ export function CameraVisionPage() {
         <div className="space-y-4">
           <div className="grid items-stretch gap-4 xl:grid-cols-[1.65fr_1fr]">
             {/* Left: 16:9 Vision Viewport + dải chỉ số suy luận liền khối (khớp phẳng đáy 2 cột ở mọi kích cỡ cửa sổ) */}
-            <Card className="flex flex-col overflow-hidden p-0">
+            <Card data-tour="camera-frame" className="flex flex-col overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
@@ -1049,7 +1052,7 @@ export function CameraVisionPage() {
             </Card>
 
             {/* Right: Cluster Alert, 3-Zone Distribution & Provenance */}
-            <div className="flex flex-col gap-3">
+            <div data-tour="camera-zones" className="flex flex-col gap-3">
               {parsed.clusters.length > 0 ? (
                 <div
                   role="alert"

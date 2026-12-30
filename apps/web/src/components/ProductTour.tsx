@@ -12,38 +12,158 @@ interface TourStep {
   description: string;
 }
 
-const TOUR_STEPS: TourStep[] = [
-  {
-    selector: '[data-tour="kpi"]',
-    title: "1. Bức tranh sức khỏe trang trại",
-    description:
-      "Theo dõi nhanh 4 chỉ số cốt lõi: số chuồng đang gửi dữ liệu, lứa nuôi hoạt động, cảnh báo đang mở và thiết bị trực tuyến. Bấm từng thẻ để đi thẳng vào phân hệ chi tiết.",
-  },
-  {
-    selector: '[data-tour="env-chart"]',
-    title: "2. Biểu đồ môi trường 3 chỉ số",
-    description:
-      "Quan sát đồng thời Nhiệt độ (°C), Độ ẩm (%) và Khí NH₃ (ppm) theo chuồng A–D. Bấm tab từng chỉ số để xem trục đo và đường ngưỡng chú ý riêng, hoặc rê chuột để xem chi tiết điểm đo.",
-  },
-  {
-    selector: '[data-tour="risk-gauge"]',
-    title: "3. Đánh giá rủi ro AI & đối chiếu chuồng",
-    description:
-      "Đồng hồ tổng hợp điểm rủi ro (0–100) từ cảm biến IoT, cảnh báo và dữ liệu đàn. Khi đổi chuồng bên trái, 3 thông số dưới đáy tự động cập nhật theo chuồng đang xem.",
-  },
-  {
-    selector: '[data-tour="care-checklist"]',
-    title: "4. Checklist chăm sóc & tiêm phòng hôm nay",
-    description:
-      "Theo dõi trực tiếp tiến độ các đầu việc hằng ngày (đảo trấu, xả ống nước, cân mẫu, tiêm phòng) và đánh dấu hoàn tất ngay trên Bảng điều khiển.",
-  },
-  {
-    selector: '[data-tour="sidebar-nav"]',
-    title: "5. Thanh điều hướng phân hệ chuyên sâu",
-    description:
-      "Chuyển nhanh giữa Giám sát IoT, Điều khiển an toàn (Safe-State), Cảnh báo, Camera AI Vision (YOLO11s), Báo cáo và Đồng hồ mô phỏng (Ctrl+K để tìm nhanh mọi trang).",
-  },
-];
+interface TourDefinition {
+  id: string;
+  label: string;
+  requiresDashboard?: boolean;
+  steps: TourStep[];
+}
+
+const DASHBOARD_TOUR: TourDefinition = {
+  id: "dashboard",
+  label: "Bảng điều khiển",
+  requiresDashboard: true,
+  steps: [
+    {
+      selector: '[data-tour="kpi"]',
+      title: "1. Bức tranh sức khỏe trang trại",
+      description:
+        "Theo dõi nhanh 4 chỉ số cốt lõi: số chuồng đang gửi dữ liệu, lứa nuôi hoạt động, cảnh báo đang mở và thiết bị trực tuyến. Bấm từng thẻ để đi thẳng vào phân hệ chi tiết.",
+    },
+    {
+      selector: '[data-tour="env-chart"]',
+      title: "2. Biểu đồ môi trường 3 chỉ số",
+      description:
+        "Quan sát đồng thời Nhiệt độ (°C), Độ ẩm (%) và Khí NH₃ (ppm) theo chuồng A–D. Bấm tab từng chỉ số để xem trục đo và đường ngưỡng chú ý riêng, hoặc rê chuột để xem chi tiết điểm đo.",
+    },
+    {
+      selector: '[data-tour="risk-gauge"]',
+      title: "3. Đánh giá rủi ro AI & đối chiếu chuồng",
+      description:
+        "Đồng hồ tổng hợp điểm rủi ro (0–100) từ cảm biến IoT, cảnh báo và dữ liệu đàn. Khi đổi chuồng bên trái, 3 thông số dưới đáy tự động cập nhật theo chuồng đang xem.",
+    },
+    {
+      selector: '[data-tour="care-checklist"]',
+      title: "4. Checklist chăm sóc & tiêm phòng hôm nay",
+      description:
+        "Theo dõi trực tiếp tiến độ các đầu việc hằng ngày (đảo trấu, xả ống nước, cân mẫu, tiêm phòng), tự lưu đã làm và hỗ trợ Hoàn tác nếu bấm nhầm.",
+    },
+    {
+      selector: '[data-tour="sidebar-nav"]',
+      title: "5. Thanh điều hướng phân hệ chuyên sâu",
+      description:
+        "Chuyển nhanh giữa Giám sát IoT, Điều khiển an toàn (Safe-State), Cảnh báo, Camera AI Vision (YOLO11s), Báo cáo và Đồng hồ mô phỏng (Ctrl+K để tìm nhanh mọi trang).",
+    },
+  ],
+};
+
+const IOT_TOUR: TourDefinition = {
+  id: "iot",
+  label: "Giám sát IoT",
+  steps: [
+    {
+      selector: '[data-tour="iot-controls"]',
+      title: "1. Chuyển chuồng & lối tắt điều khiển",
+      description:
+        "Chuyển nhanh giữa các chuồng nuôi để đọc telemetry mới nhất, làm mới dữ liệu trực tiếp hoặc nhảy sang trang Điều khiển thiết bị khi phát hiện chỉ số vượt ngưỡng.",
+    },
+    {
+      selector: '[data-tour="iot-sensors"]',
+      title: "2. Thẻ cảm biến & thước đo 3 vùng ngưỡng",
+      description:
+        "Mỗi cảm biến hiển thị giá trị tức thời, biểu đồ xu hướng 24 giờ và thước đo 3 vùng (Bình thường · Chú ý · Nguy hiểm) kèm kim chỉ thị trượt theo ngưỡng cấu hình riêng của chuồng.",
+    },
+    {
+      selector: '[data-tour="iot-history"]',
+      title: "3. Lịch sử mẫu đo & lọc theo chỉ số",
+      description:
+        "Tra cứu các mẫu đo cảm biến gần đây nhất theo từng chỉ số (Nhiệt độ, Độ ẩm, Khí NH₃) kèm mã thiết bị và trạng thái chất lượng tín hiệu.",
+    },
+  ],
+};
+
+const CONTROL_TOUR: TourDefinition = {
+  id: "control",
+  label: "Điều khiển thiết bị",
+  steps: [
+    {
+      selector: '[data-tour="control-safety"]',
+      title: "1. Rào chắn an toàn (Safe-State)",
+      description:
+        "Mọi lệnh chấp hành đều đi qua chính sách an toàn ở Backend: tự chặn khi cảm biến lỗi hoặc trễ tín hiệu, và tự đưa thiết bị về trạng thái an toàn khi mất kết nối. AI không bao giờ điều khiển trực tiếp.",
+    },
+    {
+      selector: '[data-tour="control-actuators"]',
+      title: "2. Bật/Tắt & chỉnh công suất chấp hành",
+      description:
+        "Điều khiển trực tiếp Quạt thông gió, Đèn sưởi úm và Đèn chiếu sáng bằng công tắc trượt 2 trạng thái (Bật/Tắt), chọn nhanh mức tốc độ quạt (40–100%) hoặc mục tiêu nhiệt độ sưởi.",
+    },
+    {
+      selector: '[data-tour="control-recommendations"]',
+      title: "3. Duyệt đề xuất điều khiển từ AI",
+      description:
+        "Khi AI hoặc quy tắc cảnh báo phát hiện rủi ro, đề xuất sẽ chờ tại đây để quản lý bấm Chấp nhận hoặc Từ chối — trạng thái được đồng bộ ngay về Bảng điều khiển.",
+    },
+  ],
+};
+
+const CAMERA_TOUR: TourDefinition = {
+  id: "camera",
+  label: "Camera & AI Vision",
+  steps: [
+    {
+      selector: '[data-tour="camera-controls"]',
+      title: "1. Cấu hình suy luận & lớp phủ trực quan",
+      description:
+        "Chọn chuồng gắn kèm, ngưỡng tự tin YOLO và bật/tắt linh hoạt 3 lớp phủ trực quan: Khung nhận diện cá thể, 3 vùng Trái/Giữa/Phải và cụm tụ đàn DBSCAN.",
+    },
+    {
+      selector: '[data-tour="camera-frame"]',
+      title: "2. Khung hình YOLO11s & 3 chỉ số đếm",
+      description:
+        "Quan sát ảnh hoặc video chuồng được gắn khung nhận diện cá thể kèm 3 thông số tức thời: số cá thể trong khung, độ tự tin trung bình và thời gian suy luận (ms).",
+    },
+    {
+      selector: '[data-tour="camera-zones"]',
+      title: "3. Cảnh báo tụ đàn & phân bố 3 vùng",
+      description:
+        "Phát hiện sớm hiện tượng gà tụ sát thành cụm dày (dấu hiệu lạnh hoặc gió lùa) bằng DBSCAN, so sánh mật độ 3 vùng Trái/Giữa/Phải và truy xuất nguồn gốc tệp media.",
+    },
+  ],
+};
+
+const AI_TOUR: TourDefinition = {
+  id: "ai",
+  label: "AI Insights",
+  steps: [
+    {
+      selector: '[data-tour="ai-tabs"]',
+      title: "1. Ba chế độ phân tích thông minh",
+      description:
+        "Chuyển đổi giữa Đánh giá rủi ro tổng hợp, Dự báo môi trường ngắn hạn (+15/+30/+60 phút) và Phát hiện bất thường chuỗi thời gian (Rolling Z-score & IQR) cho từng chuồng.",
+    },
+    {
+      selector: '[data-tour="ai-analysis"]',
+      title: "2. Bằng chứng quan sát & yếu tố đóng góp",
+      description:
+        "Mọi kết quả phân tích đều đi kèm bằng chứng cụ thể từ cảm biến, giai đoạn đàn và đề xuất tham khảo minh bạch để người vận hành dễ kiểm chứng.",
+    },
+    {
+      selector: '[data-tour="ai-camera-link"]',
+      title: "3. Kết nối liền mạch sang Camera & Điều khiển",
+      description:
+        "Từ phân tích số liệu môi trường, chuyển nhanh sang Camera & AI Vision để đối chiếu hình ảnh hành vi đàn gà hoặc sang Điều khiển để duyệt hành động can thiệp.",
+    },
+  ],
+};
+
+function resolveTourForRoute(route: string): TourDefinition {
+  if (route.startsWith("/iot") || route.startsWith("/devices")) return IOT_TOUR;
+  if (route.startsWith("/control")) return CONTROL_TOUR;
+  if (route.startsWith("/camera")) return CAMERA_TOUR;
+  if (route.startsWith("/ai")) return AI_TOUR;
+  return DASHBOARD_TOUR;
+}
 
 interface TargetRect {
   top: number;
@@ -58,48 +178,51 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<TargetRect | null>(null);
 
-  const step = TOUR_STEPS[stepIndex] ?? TOUR_STEPS[0]!;
+  const tour = resolveTourForRoute(route);
+  const steps = tour.steps;
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const step = steps[safeStepIndex] ?? steps[0]!;
+  const selector = step.selector;
 
   const handleClose = useCallback(() => {
     setStepIndex(0);
     onClose();
   }, [onClose]);
 
-  // Tự chuyển về Bảng điều khiển khi mở tour từ trang khác
+  // Chỉ chuyển về Bảng điều khiển nếu trang hiện tại không có tour ngữ cảnh riêng
   useEffect(() => {
     if (!open) return;
-    if (route !== "/" && route !== "") {
+    if (tour.requiresDashboard && route !== "/" && route !== "") {
       navigate("/");
     }
-  }, [open, route]);
-
-  const measure = useCallback(() => {
-    if (!open) return;
-    const el = document.querySelector<HTMLElement>(step.selector);
-    if (!el) {
-      setRect(null);
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) {
-      setRect(null);
-      return;
-    }
-    const pad = 6;
-    setRect({
-      top: Math.max(8, r.top - pad),
-      left: Math.max(8, r.left - pad),
-      width: Math.min(window.innerWidth - 16, r.width + pad * 2),
-      height: Math.min(window.innerHeight - 16, r.height + pad * 2),
-    });
-  }, [open, step.selector]);
+  }, [open, route, tour.requiresDashboard]);
 
   useEffect(() => {
     if (!open) return;
-    const el = document.querySelector<HTMLElement>(step.selector);
+    const measure = () => {
+      const target = document.querySelector<HTMLElement>(selector);
+      if (!target) {
+        setRect(null);
+        return;
+      }
+      const r = target.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) {
+        setRect(null);
+        return;
+      }
+      const pad = 6;
+      setRect({
+        top: Math.max(8, r.top - pad),
+        left: Math.max(8, r.left - pad),
+        width: Math.min(window.innerWidth - 16, r.width + pad * 2),
+        height: Math.min(window.innerHeight - 16, r.height + pad * 2),
+      });
+    };
+
+    const el = document.querySelector<HTMLElement>(selector);
     if (
       el &&
-      step.selector !== '[data-tour="sidebar-nav"]' &&
+      selector !== '[data-tour="sidebar-nav"]' &&
       typeof el.scrollIntoView === "function"
     ) {
       el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
@@ -114,7 +237,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, step.selector, reduced, measure, route]);
+  }, [open, selector, reduced, route]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,7 +247,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
         handleClose();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        setStepIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1));
+        setStepIndex((i) => Math.min(steps.length - 1, i + 1));
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         setStepIndex((i) => Math.max(0, i - 1));
@@ -132,7 +255,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, handleClose]);
+  }, [open, handleClose, steps.length]);
 
   if (!open || typeof document === "undefined") {
     return null;
@@ -163,8 +286,8 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
     }
   }
 
-  const isFirst = stepIndex === 0;
-  const isLast = stepIndex === TOUR_STEPS.length - 1;
+  const isFirst = safeStepIndex === 0;
+  const isLast = safeStepIndex === steps.length - 1;
 
   return createPortal(
     <div
@@ -212,7 +335,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
         <div className="flex items-start justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary-text">
             <Sparkles className="h-3 w-3" aria-hidden />
-            Hướng dẫn nhanh · {stepIndex + 1}/{TOUR_STEPS.length}
+            {tour.label} · {safeStepIndex + 1}/{steps.length}
           </span>
           <button
             type="button"
@@ -226,7 +349,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
 
         <h3 className="mt-2.5 text-sm font-bold text-foreground">{step.title}</h3>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{step.description}</p>
-        {!rect && step.selector !== '[data-tour="sidebar-nav"]' ? (
+        {!rect && tour.id === "dashboard" && step.selector !== '[data-tour="sidebar-nav"]' ? (
           <p className="mt-2 rounded-lg border border-border/70 bg-secondary/45 px-2.5 py-1.5 text-[11px] text-muted-foreground">
             Khu vực này hiện đang ẩn trong mục <strong>Tuỳ chỉnh</strong> của Bảng điều khiển.
           </p>
@@ -234,12 +357,12 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
 
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/70 pt-3">
           <div className="flex items-center gap-1.5" aria-hidden>
-            {TOUR_STEPS.map((_, idx) => (
+            {steps.map((_, idx) => (
               <span
                 key={idx}
                 className={cn(
                   "h-1.5 rounded-full transition-[width,background-color] duration-200",
-                  idx === stepIndex ? "w-5 bg-primary" : "w-1.5 bg-border",
+                  idx === safeStepIndex ? "w-5 bg-primary" : "w-1.5 bg-border",
                 )}
               />
             ))}
@@ -266,7 +389,7 @@ export function ProductTour({ open, onClose }: { open: boolean; onClose: () => v
                 if (isLast) {
                   handleClose();
                 } else {
-                  setStepIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1));
+                  setStepIndex((i) => Math.min(steps.length - 1, i + 1));
                 }
               }}
             >
