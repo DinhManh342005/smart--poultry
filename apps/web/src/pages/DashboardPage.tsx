@@ -208,9 +208,7 @@ const KPI_TONE_STYLES: Record<
 };
 
 function StatGrid({ model }: { model: DashboardModel }) {
-  const hasCriticalAlert = model.alerts.some((item) => item.severity === "critical");
-  const alertTone: KpiTone =
-    model.counts.openAlerts === 0 ? "normal" : hasCriticalAlert ? "critical" : "attention";
+  const alertTone: KpiTone = model.counts.openAlerts > 0 ? "critical" : "normal";
 
   const cards: Array<{
     href: string;

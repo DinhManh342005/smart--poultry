@@ -136,7 +136,7 @@ const SENSOR_ICON: Record<SensorReading["metric"], LucideIcon> = {
 const SENSOR_TONE: Record<SensorReading["metric"], string> = {
   TEMPERATURE: "text-primary-text",
   HUMIDITY: "text-cold",
-  NH3: "text-attention",
+  NH3: "text-normal",
   AIR_QUALITY: "text-normal",
   CO2: "text-attention",
   LIGHT_INTENSITY: "text-primary-text",
