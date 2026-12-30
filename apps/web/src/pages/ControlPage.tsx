@@ -105,18 +105,37 @@ function readNumField(raw: unknown, fallback: number): string {
   return String(fallback);
 }
 
-function formatParamValue(value: unknown): string {
+const POLICY_PARAM_META: Record<string, { label: string; unit?: string }> = {
+  deadbandTempC: { label: "Độ trễ nhiệt độ (deadband)", unit: "°C" },
+  minOnSeconds: { label: "Thời gian chạy tối thiểu", unit: "giây" },
+  minOffSeconds: { label: "Thời gian nghỉ tối thiểu", unit: "giây" },
+  fanTargetSpeedPercent: { label: "Tốc độ quạt mục tiêu", unit: "%" },
+  minTempC: { label: "Nhiệt độ an toàn tối thiểu", unit: "°C" },
+  maxTempC: { label: "Nhiệt độ an toàn tối đa", unit: "°C" },
+  maxHumidityPercent: { label: "Độ ẩm tối đa cho phép", unit: "%" },
+  maxNh3Ppm: { label: "Trần khí NH₃ an toàn", unit: "ppm" },
+  maxConsecutiveCommandsPerHour: { label: "Số lệnh tối đa mỗi giờ", unit: "lệnh/giờ" },
+  cooldownSeconds: { label: "Thời gian chờ giữa hai lệnh", unit: "giây" },
+};
+
+function formatPolicyParamLabel(key: string): string {
+  return POLICY_PARAM_META[key]?.label ?? key;
+}
+
+function formatParamValue(key: string, value: unknown): string {
   if (value === null || value === undefined) {
     return "—";
   }
+  const unit = POLICY_PARAM_META[key]?.unit;
   if (typeof value === "number") {
-    return value.toLocaleString("vi-VN");
+    const formatted = value.toLocaleString("vi-VN");
+    return unit ? `${formatted} ${unit}` : formatted;
   }
   if (typeof value === "boolean") {
     return value ? "Bật" : "Tắt";
   }
   if (typeof value === "string") {
-    return value;
+    return unit ? `${value} ${unit}` : value;
   }
   return JSON.stringify(value);
 }
@@ -629,18 +648,21 @@ export function ControlPage() {
           <span className="inline-flex items-center gap-2">
             <ShieldAlert className="size-4 shrink-0 text-attention" aria-hidden />
             <span className="text-xs font-semibold sm:text-sm">
-              Rào chắn an toàn đang bật (DEC-015) · Tự động có kiểm soát Safe-State
+              Rào chắn an toàn đang bật · Tự động có kiểm soát (Safe-State)
             </span>
           </span>
-          <span className="text-xs font-semibold text-attention group-open:hidden">Chi tiết</span>
-          <span className="hidden text-xs font-semibold text-muted-foreground group-open:inline">
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-attention group-open:hidden">
+            Chi tiết
+          </span>
+          <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted-foreground group-open:inline">
             Thu gọn
           </span>
         </summary>
         <p className="mt-2 border-t border-attention/25 pt-2 text-xs leading-relaxed text-muted-foreground">
-          Chế độ Tự động (AUTOMATIC) chỉ phát lệnh khi có chính sách an toàn đang áp dụng và dữ liệu
-          cảm biến tươi, hợp lệ (GOOD); tự chặn nếu cảm biến lỗi/STALE và thiết bị tự về Safe-State
-          khi mất kết nối. AI không bao giờ điều khiển trực tiếp thiết bị.
+          Chế độ Tự động chỉ phát lệnh khi có chính sách an toàn đang áp dụng và dữ liệu cảm biến
+          còn mới, hợp lệ; hệ thống tự chặn lệnh nếu cảm biến lỗi hoặc trễ tín hiệu, và thiết bị tự
+          đưa về trạng thái an toàn (Safe-State) khi mất kết nối. AI không bao giờ điều khiển trực
+          tiếp thiết bị.
         </p>
       </details>
 
@@ -774,7 +796,7 @@ export function ControlPage() {
                   {
                     value: "AUTOMATIC" as const,
                     title: "Tự động",
-                    desc: "Tự điều khiển quạt theo ngưỡng & chính sách an toàn (DEC-015); tự chặn khi cảm biến lỗi.",
+                    desc: "Tự điều khiển quạt theo ngưỡng và chính sách an toàn đang áp dụng; tự chặn khi cảm biến lỗi hoặc mất tín hiệu.",
                   },
                 ] as const
               ).map((item) => {
@@ -837,7 +859,12 @@ export function ControlPage() {
                 Chuồng này chưa đăng ký thiết bị chấp hành (Quạt, Đèn sưởi, Đèn chiếu sáng).
               </Card>
             ) : (
-              <div className="cine-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={cn(
+                  "cine-stagger grid gap-3 sm:grid-cols-2",
+                  shownActuators.length === 4 ? "lg:grid-cols-2" : "lg:grid-cols-3",
+                )}
+              >
                 {shownActuators.map((actuator) => {
                   const busy = busyDeviceId === actuator.id;
                   const power = actuator.configuration?.power;
@@ -880,11 +907,11 @@ export function ControlPage() {
                                 aria-hidden
                               />
                             </span>
-                            <div>
-                              <span className="font-mono text-sm font-bold text-foreground">
+                            <div className="min-w-0">
+                              <span className="block truncate font-mono text-sm font-bold text-foreground">
                                 {actuator.deviceCode}
                               </span>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="truncate text-xs text-muted-foreground">
                                 {DEVICE_TYPE_LABELS[actuator.deviceType]} · {actuator.protocol}
                               </p>
                             </div>
@@ -1120,7 +1147,7 @@ export function ControlPage() {
 
             {policyFormMode !== "closed" ? (
               <Card className="cine-panel p-4">
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
                     {policyFormMode === "edit"
                       ? "Cập nhật chính sách & giới hạn an toàn"
@@ -1283,9 +1310,11 @@ export function ControlPage() {
                                   key={key}
                                   className="flex items-baseline justify-between gap-4 py-1.5"
                                 >
-                                  <dt className="font-mono text-muted-foreground">{key}</dt>
-                                  <dd className="text-right font-mono font-semibold text-foreground tabular">
-                                    {formatParamValue(value)}
+                                  <dt className="font-medium text-muted-foreground">
+                                    {formatPolicyParamLabel(key)}
+                                  </dt>
+                                  <dd className="shrink-0 text-right font-mono font-semibold text-foreground tabular">
+                                    {formatParamValue(key, value)}
                                   </dd>
                                 </div>
                               ))}
@@ -1309,9 +1338,11 @@ export function ControlPage() {
                                   key={key}
                                   className="flex items-baseline justify-between gap-4 py-1.5"
                                 >
-                                  <dt className="font-mono text-muted-foreground">{key}</dt>
-                                  <dd className="text-right font-mono font-semibold text-foreground tabular">
-                                    {formatParamValue(value)}
+                                  <dt className="font-medium text-muted-foreground">
+                                    {formatPolicyParamLabel(key)}
+                                  </dt>
+                                  <dd className="shrink-0 text-right font-mono font-semibold text-foreground tabular">
+                                    {formatParamValue(key, value)}
                                   </dd>
                                 </div>
                               ))}

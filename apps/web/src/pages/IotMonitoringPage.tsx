@@ -104,7 +104,7 @@ function ThresholdBar({
           style={{ left: `${marker}%` }}
         />
       </div>
-      <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular">
         <span>{formatNumber(lo)}</span>
         <span>
           Chuẩn {threshold.minNormal ?? "—"} – {threshold.maxNormal ?? "—"}
@@ -292,7 +292,7 @@ export function IotMonitoringPage() {
           ) : houses.length > 6 ? (
             <select
               aria-label="Chọn chuồng giám sát"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              className="h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
               value={houseId}
               onChange={(e) => setHouseId(e.target.value)}
             >
@@ -432,12 +432,15 @@ export function IotMonitoringPage() {
                             {Number.isFinite(value) ? (
                               <ThresholdBar value={value} threshold={threshold} />
                             ) : null}
-                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                              <span className="font-mono">{sensor.deviceCode ?? "—"}</span>
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+                              <span className="truncate font-mono">{sensor.deviceCode ?? "—"}</span>
                               {sensor.qualityStatus ? (
-                                <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
-                                  {QUALITY_LABELS[sensor.qualityStatus]}
-                                </StatusBadge>
+                                <span className="inline-flex shrink-0 items-center gap-1.5">
+                                  <span className="text-[11px]">Tín hiệu:</span>
+                                  <StatusBadge tone={qualityTone(sensor.qualityStatus)}>
+                                    {QUALITY_LABELS[sensor.qualityStatus]}
+                                  </StatusBadge>
+                                </span>
                               ) : null}
                             </div>
                           </Card>

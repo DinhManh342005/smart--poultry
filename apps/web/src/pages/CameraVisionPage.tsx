@@ -488,13 +488,13 @@ export function CameraVisionPage() {
       </div>
 
       {/* Domain Safety Disclaimer */}
-      <div className="flex items-start gap-2.5 rounded-md border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
-        <Info className="size-4 shrink-0" aria-hidden />
+      <div className="flex items-start gap-2.5 rounded-xl border border-attention/40 bg-attention/10 px-3.5 py-2.5 text-xs text-attention">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         <div>
-          <span className="font-semibold">Lưu ý phạm vi đếm & nhãn nguồn dữ liệu (DEC-002):</span>{" "}
-          Số cá thể phát hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không
-          đồng nhất với tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không
-          chẩn đoán bệnh thú y (NOT_A_DIAGNOSIS).
+          <span className="font-semibold">Lưu ý phạm vi đếm & nguồn dữ liệu:</span> Số cá thể phát
+          hiện là số gà nhìn thấy trong khung hình camera tại thời điểm chụp, không đồng nhất với
+          tổng sĩ số cả đàn. AI Vision chỉ hỗ trợ quan sát phân bố và tụ đàn, không thay thế chẩn
+          đoán thú y.
         </div>
       </div>
 
@@ -536,7 +536,7 @@ export function CameraVisionPage() {
             </select>
           </label>
           <label className="text-xs font-semibold text-muted-foreground">
-            <span className="mb-1 block">Nguồn dữ liệu (sourceType)</span>
+            <span className="mb-1 block">Nguồn dữ liệu</span>
             <select
               className={inputClass}
               value={uploadSourceType}
@@ -587,10 +587,10 @@ export function CameraVisionPage() {
             aria-pressed={showBoxes}
             onClick={() => setShowBoxes((v) => !v)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors",
               showBoxes
                 ? "border-primary/60 bg-primary/15 text-primary-text"
-                : "border-border bg-background/70 text-muted-foreground",
+                : "border-border bg-card/60 text-muted-foreground hover:text-foreground",
             )}
           >
             <Eye className="size-3.5" aria-hidden />
@@ -601,10 +601,10 @@ export function CameraVisionPage() {
             aria-pressed={showZones}
             onClick={() => setShowZones((v) => !v)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors",
               showZones
                 ? "border-primary/60 bg-primary/15 text-primary-text"
-                : "border-border bg-background/70 text-muted-foreground",
+                : "border-border bg-card/60 text-muted-foreground hover:text-foreground",
             )}
           >
             <Layers className="size-3.5" aria-hidden />3 vùng Trái/Giữa/Phải
@@ -614,10 +614,10 @@ export function CameraVisionPage() {
             aria-pressed={showClusters}
             onClick={() => setShowClusters((v) => !v)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors",
               showClusters
                 ? "border-primary/60 bg-primary/15 text-primary-text"
-                : "border-border bg-background/70 text-muted-foreground",
+                : "border-border bg-card/60 text-muted-foreground hover:text-foreground",
             )}
           >
             <Sparkles className="size-3.5" aria-hidden />
@@ -664,7 +664,7 @@ export function CameraVisionPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          <div className="grid items-stretch gap-4 xl:grid-cols-[1.55fr_1fr]">
+          <div className="grid items-start gap-4 xl:grid-cols-[1.55fr_1fr]">
             {/* Left: 16:9 Vision Viewport */}
             <Card className="flex flex-col overflow-hidden p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5 text-xs">
@@ -732,13 +732,13 @@ export function CameraVisionPage() {
                       <div className="max-w-md space-y-1">
                         <p className="text-sm font-semibold text-white">
                           {selectedMedia.status === "FAILED"
-                            ? "Tệp media tải lên thất bại (FAILED)"
-                            : "Tệp media chưa hoàn tất tải lên (PENDING)"}
+                            ? "Tệp media tải lên thất bại"
+                            : "Tệp media chưa hoàn tất tải lên"}
                         </p>
                         <p className="text-xs text-slate-300">
                           {selectedMedia.status === "FAILED"
                             ? "Bản ghi này không có dữ liệu hợp lệ trên bộ lưu trữ. Hãy tải lại tệp mới để chạy phân tích AI."
-                            : "Hệ thống chưa nhận bước xác nhận /complete cho bản ghi này nên tạm bỏ qua tải nội dung để tránh lỗi 422."}
+                            : "Hệ thống chưa nhận bước xác nhận hoàn tất cho bản ghi này nên tạm bỏ qua tải nội dung."}
                         </p>
                       </div>
                       {selectedMedia.status === "PENDING" ? (
@@ -753,7 +753,7 @@ export function CameraVisionPage() {
                           ) : (
                             <RefreshCw className="size-3.5" aria-hidden />
                           )}
-                          Kiểm tra hoàn tất (/complete)
+                          Xác nhận hoàn tất tải lên
                         </Button>
                       ) : null}
                     </div>
@@ -1040,11 +1040,13 @@ export function CameraVisionPage() {
 
               {/* Phân bố mật độ 3 vùng */}
               <Card className="p-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-foreground">
                     Phân bố mật độ theo vùng khung hình
                   </h2>
-                  <span className="text-xs text-muted-foreground">Chuẩn DEC-013 (tâm bbox)</span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                    Theo tâm khung nhận diện
+                  </span>
                 </div>
                 <div className="mt-3 space-y-2">
                   {parsed.regions.map((region, regionIdx) => {
@@ -1122,43 +1124,56 @@ export function CameraVisionPage() {
                 </h2>
                 {selectedMedia ? (
                   <dl className="mt-3 divide-y divide-border/60 text-xs">
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Tệp gốc</dt>
-                      <dd className="truncate font-mono text-foreground">
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">Tệp gốc</dt>
+                      <dd className="min-w-0 truncate text-right font-mono text-foreground">
                         {selectedMedia.originalFilename}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Trạng thái tệp</dt>
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
+                        Trạng thái tệp
+                      </dt>
                       <dd className="text-foreground">
                         <StatusBadge tone={uploadStatusTone(selectedMedia.status)}>
                           {MEDIA_UPLOAD_STATUS_LABELS[selectedMedia.status ?? "READY"]}
                         </StatusBadge>
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Nguồn media</dt>
-                      <dd className="font-medium text-foreground">
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
+                        Nguồn media
+                      </dt>
+                      <dd className="min-w-0 truncate text-right font-medium text-foreground">
                         {MEDIA_SOURCE_LABELS[selectedMedia.sourceType]}
                         {selectedMedia.sourceDataset ? ` (${selectedMedia.sourceDataset})` : ""}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Mô hình suy luận</dt>
-                      <dd className="font-mono text-foreground">
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
+                        Mô hình suy luận
+                      </dt>
+                      <dd className="min-w-0 truncate text-right font-mono text-foreground">
                         {activeJob?.modelName ?? "—"}
                         {activeJob?.modelVersion ? ` v${activeJob.modelVersion}` : ""}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Mã job gần nhất</dt>
-                      <dd className="truncate font-mono text-foreground">
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
+                        Mã lượt phân tích
+                      </dt>
+                      <dd
+                        title={activeJob?.id}
+                        className="min-w-0 truncate text-right font-mono text-foreground"
+                      >
                         {activeJob?.id ?? "Chưa chạy"}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-3 py-1.5">
-                      <dt className="text-muted-foreground">Thời điểm chụp / tải lên</dt>
-                      <dd className="text-foreground tabular">
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
+                        Thời điểm chụp / tải lên
+                      </dt>
+                      <dd className="shrink-0 whitespace-nowrap text-right text-foreground tabular">
                         {formatDate(selectedMedia.capturedAt ?? selectedMedia.createdAt)}
                       </dd>
                     </div>
@@ -1193,13 +1208,13 @@ export function CameraVisionPage() {
                     type="button"
                     onClick={() => handleSelectMedia(item)}
                     className={cn(
-                      "flex flex-col items-start gap-1 rounded-md border p-2.5 text-left text-xs transition-colors",
+                      "flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left text-xs transition-colors",
                       active
                         ? "border-primary/60 bg-primary/12 text-foreground"
                         : "border-border/70 bg-secondary/35 text-muted-foreground hover:bg-secondary/65",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1.5">
+                    <div className="flex w-full items-center justify-between gap-2">
                       <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono font-semibold text-foreground">
                         {item.mediaType === "VIDEO" ? (
                           <FileVideo className="size-3.5 shrink-0 text-primary-text" aria-hidden />
@@ -1209,32 +1224,36 @@ export function CameraVisionPage() {
                         <span className="truncate">{item.originalFilename}</span>
                       </span>
                       {item.mediaType === "VIDEO" ? (
-                        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-text">
+                        <span className="shrink-0 whitespace-nowrap rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-text">
                           Video
                         </span>
                       ) : null}
                     </div>
-                    <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                      <span>{houseLabel(item.houseId)}</span>
-                      <span className="tabular">{formatBytes(item.fileSize)}</span>
+                    <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{houseLabel(item.houseId)}</span>
+                      <span className="shrink-0 whitespace-nowrap tabular">
+                        {formatBytes(item.fileSize)}
+                      </span>
                     </div>
-                    <div className="flex w-full items-center justify-between text-xs">
-                      <span>{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
+                    <div className="flex w-full items-center justify-between gap-2 text-xs">
+                      <span className="truncate">{MEDIA_SOURCE_LABELS[item.sourceType]}</span>
                       {item.status && item.status !== "READY" ? (
                         <span
                           className={cn(
-                            "font-semibold",
+                            "shrink-0 whitespace-nowrap font-semibold",
                             item.status === "FAILED" ? "text-critical" : "text-attention",
                           )}
                         >
                           {MEDIA_UPLOAD_STATUS_LABELS[item.status]}
                         </span>
                       ) : itemJob ? (
-                        <span className="font-semibold text-normal">
+                        <span className="shrink-0 whitespace-nowrap font-semibold text-normal">
                           {ANALYSIS_STATUS_LABELS[itemJob.status]}
                         </span>
                       ) : (
-                        <span>{formatRelative(item.createdAt)}</span>
+                        <span className="shrink-0 whitespace-nowrap">
+                          {formatRelative(item.createdAt)}
+                        </span>
                       )}
                     </div>
                   </button>

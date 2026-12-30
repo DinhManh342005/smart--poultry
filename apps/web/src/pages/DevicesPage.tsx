@@ -41,7 +41,7 @@ const TYPE_OPTIONS: DeviceType[] = [
 const PROTOCOL_OPTIONS: DeviceProtocol[] = ["MQTT", "HTTP", "MODBUS", "ONEWIRE"];
 
 const selectClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "h-9 rounded-xl border border-input bg-card/70 px-3 text-sm text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
   const { isDemo, user, isStaffOnly, canAccessHouse } = useAuth();
@@ -406,49 +406,55 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
         </Card>
       ) : null}
 
-      <Card className="flex flex-wrap items-end gap-3 p-3">
-        <label className="text-xs font-semibold text-muted-foreground">
-          <span className="mb-1 block">Trạng thái</span>
-          <select
-            className={selectClass}
-            value={status}
-            onChange={(event) => setStatus(event.target.value as DeviceStatus | "")}
-          >
-            <option value="">Tất cả</option>
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {DEVICE_STATUS_LABELS[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground">
-          <span className="mb-1 block">Chuồng</span>
-          <select
-            className={selectClass}
-            value={houseId}
-            onChange={(event) => setHouseId(event.target.value)}
-          >
-            <option value="">Tất cả</option>
-            {houseOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {status || houseId ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStatus("");
-              setHouseId("");
-            }}
-          >
-            Xoá lọc
-          </Button>
-        ) : null}
+      <Card className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Trạng thái</span>
+            <select
+              className={selectClass}
+              value={status}
+              onChange={(event) => setStatus(event.target.value as DeviceStatus | "")}
+            >
+              <option value="">Tất cả</option>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {DEVICE_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            <span className="mb-1 block">Chuồng</span>
+            <select
+              className={selectClass}
+              value={houseId}
+              onChange={(event) => setHouseId(event.target.value)}
+            >
+              <option value="">Tất cả</option>
+              {houseOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {status || houseId ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatus("");
+                setHouseId("");
+              }}
+            >
+              Xoá lọc
+            </Button>
+          ) : null}
+        </div>
+        <span className="text-xs text-muted-foreground tabular">
+          Hiển thị <strong className="font-semibold text-foreground">{visible.length}</strong> /{" "}
+          {scopedDevices.length} thiết bị
+        </span>
       </Card>
 
       {showForm ? (
@@ -551,18 +557,18 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
         </Card>
       ) : (
         <div key={`devices-${status}-${houseId}`}>
-          <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
+          <div className="glass-surface hidden overflow-x-auto rounded-2xl border md:block">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-secondary/40 text-left text-xs font-semibold text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Mã thiết bị</th>
-                  <th className="px-4 py-3">Loại</th>
-                  <th className="px-4 py-3">Chuồng</th>
-                  <th className="px-4 py-3">Giao thức</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3">Firmware</th>
-                  <th className="px-4 py-3">Hoạt động cuối</th>
-                  {canWrite ? <th className="px-4 py-3 text-right">Thao tác</th> : null}
+                  <th className="whitespace-nowrap px-4 py-3">Mã thiết bị</th>
+                  <th className="whitespace-nowrap px-4 py-3">Loại</th>
+                  <th className="whitespace-nowrap px-4 py-3">Chuồng</th>
+                  <th className="whitespace-nowrap px-4 py-3">Giao thức</th>
+                  <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                  <th className="whitespace-nowrap px-4 py-3">Firmware</th>
+                  <th className="whitespace-nowrap px-4 py-3">Hoạt động cuối</th>
+                  {canWrite ? <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th> : null}
                 </tr>
               </thead>
               <tbody className="cine-rows divide-y divide-border">
@@ -571,28 +577,32 @@ export function DevicesPage({ embedded = false }: { embedded?: boolean }) {
                     key={device.id}
                     className="transition-colors duration-150 hover:bg-secondary/40"
                   >
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span className="flex items-center gap-2 font-mono text-xs">
-                        <Cpu className="size-4 text-muted-foreground" aria-hidden />
+                        <Cpu className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                         {device.deviceCode}
                       </span>
                     </td>
-                    <td className="px-4 py-3">{DEVICE_TYPE_LABELS[device.deviceType]}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {DEVICE_TYPE_LABELS[device.deviceType]}
+                    </td>
                     <td className="px-4 py-3">{houseName(device.houseId)}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{device.protocol}</td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                      {device.protocol}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge tone={deviceStatusTone(device.status)}>
                         {DEVICE_STATUS_LABELS[device.status]}
                       </StatusBadge>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                       {device.firmwareVersion ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {formatRelative(device.lastSeenAt)}
                     </td>
                     {canWrite ? (
-                      <td className="px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
                         <button
                           type="button"
                           onClick={() => openEdit(device)}

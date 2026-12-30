@@ -243,7 +243,7 @@ export function AlertsPage() {
               aria-label="Lọc cảnh báo theo chuồng"
               value={houseFilter}
               onChange={(e) => setHouseFilter(e.target.value)}
-              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+              className="h-9 rounded-xl border border-input bg-card/70 px-3 text-xs text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               <option value="">Mọi chuồng</option>
               {Object.entries(houseCodes).map(([id, code]) => (
@@ -259,7 +259,7 @@ export function AlertsPage() {
               aria-label="Lọc cảnh báo theo mức độ"
               value={severity}
               onChange={(event) => setSeverity(event.target.value as AlertSeverity | "ALL")}
-              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+              className="h-9 rounded-xl border border-input bg-card/70 px-3 text-xs text-foreground backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               {SEVERITY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -310,7 +310,7 @@ export function AlertsPage() {
               return (
                 <li
                   key={alert.id}
-                  className="flex flex-col gap-3 p-4 transition-colors duration-150 hover:bg-secondary/30 lg:flex-row lg:items-start"
+                  className="flex flex-col gap-3 p-4 transition-colors duration-150 hover:bg-secondary/30 xl:flex-row xl:items-center xl:justify-between"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
@@ -326,7 +326,7 @@ export function AlertsPage() {
                     >
                       <AlertTriangle className="h-4 w-4" />
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-foreground">{alert.title}</span>
                         <StatusBadge tone={alertSeverityTone(alert.severity)}>
@@ -345,10 +345,10 @@ export function AlertsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 lg:pl-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-11 xl:pl-3">
                     {alert.houseId ? (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         onClick={() => navigate(`/houses/${alert.houseId}`)}
                       >
@@ -393,6 +393,7 @@ export function AlertsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="text-muted-foreground hover:text-critical"
                           disabled={busy}
                           onClick={() => void handleTransition(alert, "DISMISSED")}
                         >
