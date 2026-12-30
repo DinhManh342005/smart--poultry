@@ -916,19 +916,25 @@ export function ControlPage() {
                           <div className="flex items-center gap-3">
                             <span
                               className={cn(
-                                "glass-medallion h-11 w-11 shrink-0 transition-[background-color,border-color,color,box-shadow] duration-300",
+                                "glass-medallion relative h-11 w-11 shrink-0 overflow-hidden transition-[background-color,border-color,color,box-shadow] duration-300",
                                 isOn
                                   ? isHeater
                                     ? "border-attention/50 bg-attention/14 text-attention shadow-[0_0_20px_-6px_rgb(245_158_11_/_0.55)]"
                                     : isLight
-                                      ? "border-primary/50 bg-primary/14 text-primary-text shadow-[0_0_22px_-6px_rgb(251_191_36_/_0.6)]"
+                                      ? "border-primary/55 bg-primary/16 text-primary-text shadow-[0_0_24px_-4px_rgb(251_191_36_/_0.65)]"
                                       : "border-primary/50 bg-primary/12 text-primary-text"
                                   : "text-muted-foreground",
                               )}
                             >
+                              {isLight && isOn ? (
+                                <span
+                                  aria-hidden
+                                  className="actuator-live-motion lightbulb-halo pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(circle,rgb(251_191_36_/_0.42)_0%,transparent_72%)]"
+                                />
+                              ) : null}
                               <DeviceIcon
                                 className={cn(
-                                  "actuator-live-motion size-5 transition-transform duration-300",
+                                  "actuator-live-motion relative z-10 size-5 transition-[transform,filter] duration-300",
                                   isFan &&
                                     isOn &&
                                     (typeof speed === "number" && speed >= 90
@@ -937,6 +943,7 @@ export function ControlPage() {
                                         ? "motion-safe:animate-[spin_1.75s_linear_infinite]"
                                         : "motion-safe:animate-[spin_2.9s_linear_infinite]"),
                                   isHeater && isOn && "motion-safe:animate-pulse",
+                                  isLight && isOn && "lightbulb-lit lightbulb-radiate",
                                 )}
                                 aria-hidden
                               />

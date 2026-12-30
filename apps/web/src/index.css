@@ -441,6 +441,46 @@ html[data-theme-rippling="1"] *::after {
   animation-play-state: paused !important;
 }
 
+/* Bóng đèn chiếu sáng khi bật (ControlPage): lòng đèn ánh vàng ấm + quầng tỏa sáng thở dịu */
+.lightbulb-lit {
+  fill: currentColor;
+  fill-opacity: 0.34;
+}
+
+@keyframes lightbulb-radiate {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 4px rgb(251 191 36 / 0.55));
+  }
+  50% {
+    transform: scale(1.07);
+    filter: drop-shadow(0 0 10px rgb(251 191 36 / 0.92));
+  }
+}
+
+@keyframes lightbulb-halo-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbulb-radiate {
+    animation: lightbulb-radiate 2.4s ease-in-out infinite;
+  }
+
+  .lightbulb-halo {
+    animation: lightbulb-halo-breathe 2.4s ease-in-out infinite;
+  }
+}
+
 /* 4 thẻ KPI Bảng điều khiển: đường kẻ nối hết khung vẽ trượt trái → phải + ánh glow dịu đồng bộ lúc số chạy */
 @keyframes kpi-accent-draw {
   from {

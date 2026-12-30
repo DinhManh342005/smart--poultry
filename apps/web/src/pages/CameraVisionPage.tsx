@@ -45,12 +45,12 @@ import type {
   MediaSourceType,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { AnimatedProgressBar, CountUpValue, SmoothNumber } from "../components/MotionPrimitives";
+import { AnimatedProgressBar, SmoothNumber } from "../components/MotionPrimitives";
 import { StatusBadge, type BadgeTone } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Spinner } from "../components/ui/spinner";
-import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { formatDate, formatRelative } from "../lib/format";
 import { useMotionPreference } from "../lib/motion";
 import { cn } from "../lib/utils";
 
@@ -991,10 +991,12 @@ export function CameraVisionPage() {
                     Cá thể trong khung
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    <CountUpValue
-                      key={`cnt-${selectedMedia?.id ?? "none"}-${parsed.totalCount}`}
+                    <SmoothNumber
                       value={parsed.totalCount}
-                      unit="con"
+                      suffix=" con"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={0}
                     />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -1006,9 +1008,14 @@ export function CameraVisionPage() {
                     Độ tự tin trung bình
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    {parsed.avgConfidence !== null
-                      ? `${formatNumber(parsed.avgConfidence * 100, undefined, 1)}%`
-                      : "—"}
+                    <SmoothNumber
+                      value={parsed.avgConfidence !== null ? parsed.avgConfidence * 100 : null}
+                      decimals={1}
+                      suffix="%"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={90}
+                    />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Ngưỡng lọc ≥ {Math.round(confidenceThreshold * 100)}%
@@ -1019,7 +1026,13 @@ export function CameraVisionPage() {
                     Thời gian xử lý
                   </div>
                   <div className="mt-0.5 font-mono text-xl font-bold text-foreground tabular">
-                    {parsed.processingTimeMs !== null ? `${parsed.processingTimeMs} ms` : "—"}
+                    <SmoothNumber
+                      value={parsed.processingTimeMs}
+                      suffix=" ms"
+                      duration={860}
+                      reactiveDuration={620}
+                      delay={180}
+                    />
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {selectedMedia?.mediaType === "VIDEO" ? "Phân tích video" : "Suy luận ảnh tĩnh"}
