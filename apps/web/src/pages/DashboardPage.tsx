@@ -370,9 +370,9 @@ function RiskGaugeCard({
   const [gaugeRef, gaugeInView] = useInViewOnce<HTMLDivElement>(0.15);
   const { score, label } = model.risk;
   const strokeColor =
-    score >= 70 ? "var(--critical)" : score >= 40 ? "var(--warning)" : "var(--normal)";
-  const toneClass = score >= 70 ? "text-critical" : score >= 40 ? "text-warning" : "text-normal";
-  const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "warning" : "normal";
+    score >= 70 ? "var(--critical)" : score >= 40 ? "var(--attention)" : "var(--normal)";
+  const toneClass = score >= 70 ? "text-critical" : score >= 40 ? "text-attention" : "text-normal";
+  const badgeVariant = score >= 70 ? "critical" : score >= 40 ? "attention" : "normal";
 
   const clamped = Math.min(100, Math.max(0, score));
   const cx = 90;
@@ -1411,7 +1411,7 @@ function TempChartCard({
             </button>
           ) : null}
           <span className="inline-flex items-center gap-1.5 px-1">
-            <span className="h-0 w-4 border-t border-dashed border-warning" aria-hidden />
+            <span className="h-0 w-4 border-t border-dashed border-attention" aria-hidden />
             {thresholdLabel}
           </span>
           <span className="ml-auto hidden sm:inline">Rê chuột xem chi tiết điểm đo</span>
@@ -1744,14 +1744,14 @@ function TempChart({
               x2={width - padRight}
               y1={axisConfig.yOf(val)}
               y2={axisConfig.yOf(val)}
-              stroke={val === axisConfig.threshold ? "var(--warning)" : "var(--border)"}
+              stroke={val === axisConfig.threshold ? "var(--attention)" : "var(--border)"}
               strokeWidth={1}
               strokeDasharray={val === axisConfig.threshold ? "4 4" : "3 3"}
             />
             <text
               x={width - padRight + 8}
               y={axisConfig.yOf(val) + 4}
-              fill={val === axisConfig.threshold ? "var(--warning)" : "var(--muted-foreground)"}
+              fill={val === axisConfig.threshold ? "var(--attention)" : "var(--muted-foreground)"}
               fontSize={11}
             >
               {axisConfig.fmt(val)}

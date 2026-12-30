@@ -110,10 +110,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         Math.max(x, window.innerWidth - x),
         Math.max(y, window.innerHeight - y),
       );
-      // Vết mực hữu cơ có bán kính lõm nhỏ nhất ~0.34× kích thước nên nhân 3.2 để phủ kín 100% mọi góc
+      // Loang tròn chuẩn từ đúng tâm icon ra góc xa nhất (+4px để phủ kín viền sub-pixel)
       root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
       root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
-      root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius * 3.2)}px`);
+      root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 4)}px`);
       root.dataset.themeRippling = "1";
 
       let transition: ViewTransitionLike;

@@ -61,7 +61,7 @@ function applyTheme(mode, notifyDesktop = false, animateRipple = false) {
 
   root.style.setProperty("--theme-bloom-x", `${x.toFixed(1)}px`);
   root.style.setProperty("--theme-bloom-y", `${y.toFixed(1)}px`);
-  root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius * 3.2)}px`);
+  root.style.setProperty("--theme-bloom-end", `${Math.ceil(endRadius + 4)}px`);
   root.dataset.themeRippling = "1";
 
   const transition = document.startViewTransition(commit);
