@@ -594,10 +594,12 @@ function NotificationBell({
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
     const headerRect = trigger.closest("header")?.getBoundingClientRect();
+    // Dùng clientWidth (không tính thanh cuộn dọc) để khớp hệ quy chiếu của position: fixed; right
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const anchorTop = headerRect ? Math.max(headerRect.bottom, rect.bottom) + 10 : rect.bottom + 18;
     setAnchorPos({
       top: Math.round(anchorTop),
-      right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+      right: Math.max(12, Math.round(viewportWidth - rect.right)),
     });
   }, []);
 
@@ -618,10 +620,14 @@ function NotificationBell({
         setOpenedOnRoute(null);
       }
     };
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateAnchorPos) : null;
+    resizeObserver?.observe(document.documentElement);
     window.addEventListener("resize", updateAnchorPos);
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      resizeObserver?.disconnect();
       window.removeEventListener("resize", updateAnchorPos);
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
