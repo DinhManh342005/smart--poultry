@@ -75,3 +75,5 @@ apps/web/page-settings.json
 
 # Local project report & diagrams (không commit)
 report/
+
+config.local.h
