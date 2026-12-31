@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Sơ đồ phân vùng trách nhiệm 3 thành viên Smart Poultry">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .h1 { font-size: 18px; font-weight: 800; fill: #0F172A; }
+      .sub { font-size: 12.5px; font-weight: 500; fill: #64748B; }
+      .pill { font-size: 12px; font-weight: 700; fill: #FFFFFF; letter-spacing: 0.5px; }
+      .ct { font-size: 13.5px; font-weight: 700; fill: #0F172A; }
+      .cs { font-size: 11.8px; font-weight: 500; fill: #334155; }
+      .cm { font-size: 11px; font-weight: 600; }
+      .ed { font-size: 11px; font-weight: 700; fill: #1E293B; }
+    </style>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+    </filter>
+    <marker id="ar-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#16A34A"/>
+    </marker>
+    <marker id="ar-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#EA580C"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="496" rx="20" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="600" y="36" text-anchor="middle" class="f h1">PHÂN VÙNG TRÁCH NHIỆM &amp; BẢN ĐỒ MỞ CODE THEO 3 THÀNH VIÊN</text>
+  <text x="600" y="56" text-anchor="middle" class="f sub">Màu nào của người nấy — Giảng viên hỏi tới khối nào, thành viên phụ trách mở thẳng file khối đó</text>
+
+  <!-- ==================== COLUMN 1: TV3 THIEU (GREEN) ==================== -->
+  <g filter="url(#sh)">
+    <rect x="28" y="76" width="336" height="396" rx="16" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.8"/>
+  </g>
+  <rect x="44" y="90" width="304" height="28" rx="14" fill="#16A34A"/>
+  <text x="196" y="109" text-anchor="middle" class="f pill">TV3 — NGUYỄN GIA THIỀU (IoT &amp; Android)</text>
+
+  <rect x="44" y="132" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.3"/>
+  <rect x="44" y="132" width="6" height="96" rx="3" fill="#16A34A"/>
+  <text x="62" y="154" class="f ct">ESP32 Wokwi Đa vùng (1.182 dòng)</text>
+  <text x="62" y="173" class="f cs">Zone A &amp; B: 2×DHT22 + 2×MQ-2 (ADC1)</text>
+  <text x="62" y="191" class="f cs">PWM Quạt (GPIO26) · Sưởi (GPIO27) · LCD 20×4</text>
+  <text x="62" y="212" class="f cm" fill="#15803D">File: iot/simulator/tv3-wokwi/sketch.ino</text>
+
+  <rect x="44" y="242" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.3"/>
+  <rect x="44" y="242" width="6" height="96" rx="3" fill="#16A34A"/>
+  <text x="62" y="264" class="f ct">Watchdog Safe-State &amp; CLI Simulator</text>
+  <text x="62" y="283" class="f cs">3 lỗi cảm biến / Mất mạng 90s → FAN 50%, Sưởi OFF</text>
+  <text x="62" y="301" class="f cs">4 kịch bản Python + đồng bộ Simulation Clock</text>
+  <text x="62" y="322" class="f cm" fill="#15803D">File: iot/simulator/run_scenario.py</text>
+
+  <rect x="44" y="352" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.3"/>
+  <rect x="44" y="352" width="6" height="96" rx="3" fill="#16A34A"/>
+  <text x="62" y="374" class="f ct">Android App (Kotlin / Jetpack Compose)</text>
+  <text x="62" y="393" class="f cs">11 màn hình Material 3 · Polling Coroutine 7s</text>
+  <text x="62" y="411" class="f cs">EncryptedSharedPreferences · Coil 3 + OkHttp</text>
+  <text x="62" y="432" class="f cm" fill="#15803D">File: apps/android/.../ui/MainApp.kt</text>
+
+  <!-- ==================== COLUMN 2: TV2 DAT (BLUE) ==================== -->
+  <g filter="url(#sh)">
+    <rect x="432" y="76" width="336" height="396" rx="16" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.8"/>
+  </g>
+  <rect x="448" y="90" width="304" height="28" rx="14" fill="#2563EB"/>
+  <text x="600" y="109" text-anchor="middle" class="f pill">TV2 — ĐẶNG QUỐC ĐẠT (Backend &amp; Desktop)</text>
+
+  <rect x="448" y="132" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.3"/>
+  <rect x="448" y="132" width="6" height="96" rx="3" fill="#2563EB"/>
+  <text x="466" y="154" class="f ct">Spring Boot 3.4 (:8080) &amp; MySQL 29 bảng</text>
+  <text x="466" y="173" class="f cs">14 packages · UUID v7 · Flyway V1–V2</text>
+  <text x="466" y="191" class="f cs">JWT khóa 5 lần sai · Khóa chuồng STAFF (403)</text>
+  <text x="466" y="212" class="f cm" fill="#1D4ED8">File: IdentityService · UserHouseAccessService</text>
+
+  <rect x="448" y="242" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.3"/>
+  <rect x="448" y="242" width="6" height="96" rx="3" fill="#2563EB"/>
+  <text x="466" y="264" class="f ct">Control 3 Chế độ &amp; 9 Cổng An toàn</text>
+  <text x="466" y="283" class="f cs">MANUAL · AI_ASSISTED (chờ duyệt) · AUTOMATIC</text>
+  <text x="466" y="301" class="f cs">Chặn BAD/STALE · Gộp 2 vùng · Khóa chéo nhiệt</text>
+  <text x="466" y="322" class="f cm" fill="#1D4ED8">File: ControlService · AutomaticControlService</text>
+
+  <rect x="448" y="352" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.3"/>
+  <rect x="448" y="352" width="6" height="96" rx="3" fill="#2563EB"/>
+  <text x="466" y="374" class="f ct">Desktop Electron &amp; Simulation Clock</text>
+  <text x="466" y="393" class="f cs">Local Proxy 127.0.0.1 tránh CORS · System Tray</text>
+  <text x="466" y="411" class="f cs">Poll 15s bắn Native OS Alert · Tua đồng hồ 42 ngày</text>
+  <text x="466" y="432" class="f cm" fill="#1D4ED8">File: apps/desktop/src/{local-bridge,alert-watcher}.cjs</text>
+
+  <!-- ==================== COLUMN 3: TV1 MANH (ORANGE) ==================== -->
+  <g filter="url(#sh)">
+    <rect x="836" y="76" width="336" height="396" rx="16" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.8"/>
+  </g>
+  <rect x="852" y="90" width="304" height="28" rx="14" fill="#EA580C"/>
+  <text x="1004" y="109" text-anchor="middle" class="f pill">TV1 — ĐINH ĐỨC MẠNH (AI, B2 &amp; Web UI)</text>
+
+  <rect x="852" y="132" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#FED7AA" stroke-width="1.3"/>
+  <rect x="852" y="132" width="6" height="96" rx="3" fill="#EA580C"/>
+  <text x="870" y="154" class="f ct">AI Vision &amp; Time-Series (:8001)</text>
+  <text x="870" y="173" class="f cs">YOLO11s 960px (4.327 ảnh) + Shapely + DBSCAN</text>
+  <text x="870" y="191" class="f cs">Chronos-Bolt-Tiny (10p) + Anomaly + Risk Score</text>
+  <text x="870" y="212" class="f cm" fill="#C2410C">File: services/ai/app/pipelines/{vision,forecasting,risk}</text>
+
+  <rect x="852" y="242" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#FED7AA" stroke-width="1.3"/>
+  <rect x="852" y="242" width="6" height="96" rx="3" fill="#EA580C"/>
+  <text x="870" y="264" class="f ct">Cloud Backblaze B2 (Custom AWS SigV4)</text>
+  <text x="870" y="283" class="f cs">Tự ký HMAC-SHA256 không dùng AWS SDK</text>
+  <text x="870" y="301" class="f cs">Presigned PUT/GET 15p · Dọn vé treo &gt; 60p</text>
+  <text x="870" y="322" class="f cm" fill="#C2410C">File: S3MediaStorage.java · MediaCleanupService.java</text>
+
+  <rect x="852" y="352" width="304" height="96" rx="10" fill="#FFFFFF" stroke="#FED7AA" stroke-width="1.3"/>
+  <rect x="852" y="352" width="6" height="96" rx="3" fill="#EA580C"/>
+  <text x="870" y="374" class="f ct">Web React 18 (:5173) &amp; Design System</text>
+  <text x="870" y="393" class="f cs">Spatial Glassmorphism Sáng/Tối · Ctrl+K</text>
+  <text x="870" y="411" class="f cs">Overlay YOLO + 3 vùng + DBSCAN · AutoRefresh</text>
+  <text x="870" y="432" class="f cm" fill="#C2410C">File: apps/web/src/pages/CameraVisionPage.tsx</text>
+
+  <!-- ==================== ARROWS BETWEEN COLUMNS ==================== -->
+  <line x1="366" y1="180" x2="428" y2="180" stroke="#16A34A" stroke-width="2.2" marker-end="url(#ar-g)"/>
+  <rect x="369" y="154" width="58" height="20" rx="6" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="398" y="168" text-anchor="middle" class="f ed" fill="#166534">HTTPS</text>
+
+  <line x1="428" y1="290" x2="366" y2="290" stroke="#16A34A" stroke-width="2.2" marker-end="url(#ar-g)"/>
+  <rect x="369" y="296" width="58" height="20" rx="6" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="398" y="310" text-anchor="middle" class="f ed" fill="#166534">Poll/ACK</text>
+
+  <line x1="366" y1="400" x2="428" y2="400" stroke="#16A34A" stroke-width="2.2" marker-end="url(#ar-g)"/>
+  <rect x="369" y="374" width="58" height="20" rx="6" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="398" y="388" text-anchor="middle" class="f ed" fill="#166534">JWT</text>
+
+  <line x1="770" y1="180" x2="832" y2="180" stroke="#EA580C" stroke-width="2.2" marker-start="url(#ar-o)" marker-end="url(#ar-o)"/>
+  <rect x="771" y="154" width="62" height="20" rx="6" fill="#FFEDD5" stroke="#FDBA74"/>
+  <text x="802" y="168" text-anchor="middle" class="f ed" fill="#9A3412">AI Token</text>
+
+  <line x1="770" y1="290" x2="832" y2="290" stroke="#EA580C" stroke-width="2.2" marker-end="url(#ar-o)"/>
+  <rect x="771" y="296" width="62" height="20" rx="6" fill="#FFEDD5" stroke="#FDBA74"/>
+  <text x="802" y="310" text-anchor="middle" class="f ed" fill="#9A3412">SigV4</text>
+
+  <line x1="832" y1="400" x2="770" y2="400" stroke="#EA580C" stroke-width="2.2" marker-end="url(#ar-o)"/>
+  <rect x="771" y="374" width="62" height="20" rx="6" fill="#FFEDD5" stroke="#FDBA74"/>
+  <text x="802" y="388" text-anchor="middle" class="f ed" fill="#9A3412">/api JWT</text>
+</svg>

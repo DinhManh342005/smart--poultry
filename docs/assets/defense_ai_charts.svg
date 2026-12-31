@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="Đường ống AI và Biểu đồ thực nghiệm YOLO11s Chronos-Bolt">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .h1 { font-size: 17px; font-weight: 800; fill: #7C2D12; }
+      .ct { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .cs { font-size: 11.5px; font-weight: 500; fill: #475569; }
+      .val { font-size: 12px; font-weight: 800; }
+      .lbl { font-size: 11.5px; font-weight: 600; fill: #334155; }
+      .badge { font-size: 11px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+    <filter id="sh" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#EA580C"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="536" rx="20" fill="#FFFBF7" stroke="#FDBA74" stroke-width="1.5"/>
+  <text x="600" y="34" text-anchor="middle" class="f h1">ĐƯỜNG ỐNG XỬ LÝ AI &amp; BIỂU ĐỒ ĐÁNH GIÁ ĐỊNH LƯỢNG (PHẦN TV1 — MẠNH)</text>
+
+  <!-- ==================== TOP: AI PIPELINE FLOW ==================== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="52" width="205" height="84" rx="12" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.5"/>
+    <rect x="30" y="52" width="205" height="24" rx="12" fill="#EA580C"/>
+    <text x="132" y="68" text-anchor="middle" class="f badge">1. ĐẦU VÀO ĐA THỂ THỨC</text>
+    <text x="44" y="96" class="f ct">Ảnh/Video (B2 Presigned)</text>
+    <text x="44" y="116" class="f cs">Chuỗi cảm biến (&gt;= 30 điểm)</text>
+
+    <rect x="265" y="52" width="275" height="84" rx="12" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.5"/>
+    <rect x="265" y="52" width="275" height="24" rx="12" fill="#D97706"/>
+    <text x="402" y="68" text-anchor="middle" class="f badge">2. THỊ GIÁC MÁY TÍNH (VISION 3 TẦNG)</text>
+    <text x="279" y="96" class="f ct">YOLO11s (960px, conf=0.35)</text>
+    <text x="279" y="116" class="f cs">Shapely Tâm 3 vùng + DBSCAN (0.10, 4)</text>
+
+    <rect x="570" y="52" width="285" height="84" rx="12" fill="#FFFFFF" stroke="#C084FC" stroke-width="1.5"/>
+    <rect x="570" y="52" width="285" height="24" rx="12" fill="#7C3AED"/>
+    <text x="712" y="68" text-anchor="middle" class="f badge">3. CHUỖI THỜI GIAN &amp; BẤT THƯỜNG</text>
+    <text x="584" y="96" class="f ct">Chronos-Bolt-Tiny [q10, q50, q90]</text>
+    <text x="584" y="116" class="f cs">Auto-Fallback Baseline · MAD/IQR + RoC</text>
+
+    <rect x="885" y="52" width="285" height="84" rx="12" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5"/>
+    <rect x="885" y="52" width="285" height="24" rx="12" fill="#DC2626"/>
+    <text x="1027" y="68" text-anchor="middle" class="f badge">4. TỔNG HỢP RỦI RO &amp; KHUYẾN NGHỊ</text>
+    <text x="899" y="96" class="f ct">0.45·S + 0.20·F + 0.20·V + 0.15·Flock</text>
+    <text x="899" y="116" class="f cs">9 Action Catalog (100% chờ người duyệt)</text>
+  </g>
+
+  <line x1="237" y1="94" x2="261" y2="94" stroke="#EA580C" stroke-width="2.2" marker-end="url(#ao)"/>
+  <line x1="542" y1="94" x2="566" y2="94" stroke="#EA580C" stroke-width="2.2" marker-end="url(#ao)"/>
+  <line x1="857" y1="94" x2="881" y2="94" stroke="#EA580C" stroke-width="2.2" marker-end="url(#ao)"/>
+
+  <!-- ==================== BOTTOM LEFT: BAR CHART 1 (VISION mAP@0.5) ==================== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="158" width="555" height="354" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+  <text x="307" y="186" text-anchor="middle" class="f ct" font-size="14.5">Biểu đồ 1: Độ chính xác nhận diện gà mAP@0.5 (%) — Cao hơn là tốt hơn</text>
+  <text x="307" y="205" text-anchor="middle" class="f cs">Fine-tune trên 4.327 ảnh sạch (3 nguồn chuồng) khắc phục hoàn toàn lỗi nhầm máng ăn đỏ</text>
+
+  <!-- Grid lines Chart 1 (base y=455, top 100%=235 -> height 220px) -->
+  <line x1="78" y1="455" x2="552" y2="455" stroke="#94A3B8" stroke-width="1.5"/>
+  <line x1="78" y1="400" x2="552" y2="400" stroke="#F1F5F9" stroke-width="1"/>
+  <line x1="78" y1="345" x2="552" y2="345" stroke="#F1F5F9" stroke-width="1"/>
+  <line x1="78" y1="290" x2="552" y2="290" stroke="#F1F5F9" stroke-width="1"/>
+  <line x1="78" y1="235" x2="552" y2="235" stroke="#F1F5F9" stroke-width="1"/>
+  <text x="70" y="459" text-anchor="end" class="f cs">0%</text>
+  <text x="70" y="404" text-anchor="end" class="f cs">25%</text>
+  <text x="70" y="349" text-anchor="end" class="f cs">50%</text>
+  <text x="70" y="294" text-anchor="end" class="f cs">75%</text>
+  <text x="70" y="239" text-anchor="end" class="f cs">100%</text>
+
+  <!-- Bars Chart 1 -->
+  <!-- COCO v8n: 5.6% -> h=12 -->
+  <rect x="98" y="443" width="58" height="12" rx="5" fill="#CBD5E1"/>
+  <text x="127" y="436" text-anchor="middle" class="f val" fill="#64748B">5.6%</text>
+  <text x="127" y="475" text-anchor="middle" class="f lbl">COCO v8n</text>
+
+  <!-- YOLO-World: 2.7% -> h=6 -->
+  <rect x="190" y="449" width="58" height="6" rx="3" fill="#CBD5E1"/>
+  <text x="219" y="442" text-anchor="middle" class="f val" fill="#64748B">2.7%</text>
+  <text x="219" y="475" text-anchor="middle" class="f lbl">YOLO-World</text>
+
+  <!-- ChickSense: 82.7% -> h=182, y=273 -->
+  <rect x="282" y="273" width="58" height="182" rx="6" fill="#93C5FD"/>
+  <text x="311" y="265" text-anchor="middle" class="f val" fill="#1D4ED8">82.7%</text>
+  <text x="311" y="475" text-anchor="middle" class="f lbl">ChickSense</text>
+
+  <!-- YOLO11s Base: 83.9% -> h=185, y=270 -->
+  <rect x="374" y="270" width="58" height="185" rx="6" fill="#60A5FA"/>
+  <text x="403" y="262" text-anchor="middle" class="f val" fill="#1E40AF">83.9%</text>
+  <text x="403" y="475" text-anchor="middle" class="f lbl">YOLO11s Gốc</text>
+
+  <!-- Fine-tuned v2: 95.4% -> h=210, y=245 -->
+  <rect x="466" y="245" width="64" height="210" rx="6" fill="#EA580C"/>
+  <text x="498" y="237" text-anchor="middle" class="f val" fill="#C2410C">95.4% ★</text>
+  <text x="498" y="475" text-anchor="middle" class="f lbl" fill="#C2410C">Fine-tuned v2</text>
+  <text x="498" y="493" text-anchor="middle" class="f cs">(649 ảnh đa chuồng)</text>
+
+  <!-- ==================== BOTTOM RIGHT: BAR CHART 2 (FORECAST MAE) ==================== -->
+  <g filter="url(#sh)">
+    <rect x="615" y="158" width="555" height="354" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+  <text x="892" y="186" text-anchor="middle" class="f ct" font-size="14.5">Biểu đồ 2: Sai số dự báo nhiệt độ 10 phút MAE (°C) — Thấp hơn là tốt hơn</text>
+  <text x="892" y="205" text-anchor="middle" class="f cs">Đánh giá trượt 26 mốc độc lập (2.880 điểm đo) — Chronos-Bolt giảm 26,2% sai số so với baseline</text>
+
+  <!-- Grid lines Chart 2 (base y=455, max 0.30=235 -> height 220px) -->
+  <line x1="668" y1="455" x2="1142" y2="455" stroke="#94A3B8" stroke-width="1.5"/>
+  <line x1="668" y1="382" x2="1142" y2="382" stroke="#F1F5F9" stroke-width="1"/>
+  <line x1="668" y1="308" x2="1142" y2="308" stroke="#F1F5F9" stroke-width="1"/>
+  <line x1="668" y1="235" x2="1142" y2="235" stroke="#F1F5F9" stroke-width="1"/>
+  <text x="660" y="459" text-anchor="end" class="f cs">0.00</text>
+  <text x="660" y="386" text-anchor="end" class="f cs">0.10</text>
+  <text x="660" y="312" text-anchor="end" class="f cs">0.20</text>
+  <text x="660" y="239" text-anchor="end" class="f cs">0.30°C</text>
+
+  <!-- Persistence: 0.2684 -> h=197, y=258 -->
+  <rect x="688" y="258" width="58" height="197" rx="6" fill="#CBD5E1"/>
+  <text x="717" y="250" text-anchor="middle" class="f val" fill="#475569">0.268°C</text>
+  <text x="717" y="475" text-anchor="middle" class="f lbl">Persistence</text>
+
+  <!-- MA(10): 0.2084 -> h=153, y=302 -->
+  <rect x="780" y="302" width="58" height="153" rx="6" fill="#C4B5FD"/>
+  <text x="809" y="294" text-anchor="middle" class="f val" fill="#5B21B6">0.208°C</text>
+  <text x="809" y="475" text-anchor="middle" class="f lbl">MA (10)</text>
+
+  <!-- Exp Smoothing: 0.2074 -> h=152, y=303 -->
+  <rect x="872" y="303" width="58" height="152" rx="6" fill="#C4B5FD"/>
+  <text x="901" y="295" text-anchor="middle" class="f val" fill="#5B21B6">0.207°C</text>
+  <text x="901" y="475" text-anchor="middle" class="f lbl">Exp Smooth</text>
+
+  <!-- ARIMA(1,1,1): 0.2072 -> h=152, y=303 -->
+  <rect x="964" y="303" width="58" height="152" rx="6" fill="#A78BFA"/>
+  <text x="993" y="295" text-anchor="middle" class="f val" fill="#5B21B6">0.207°C</text>
+  <text x="993" y="475" text-anchor="middle" class="f lbl">ARIMA(1,1,1)</text>
+
+  <!-- Chronos-Bolt-Tiny: 0.1980 -> h=145, y=310 -->
+  <rect x="1056" y="310" width="64" height="145" rx="6" fill="#16A34A"/>
+  <text x="1088" y="302" text-anchor="middle" class="f val" fill="#15803D">0.198°C ★</text>
+  <text x="1088" y="475" text-anchor="middle" class="f lbl" fill="#15803D">Chronos-Bolt</text>
+  <text x="1088" y="493" text-anchor="middle" class="f cs">(Tốt nhất · -26.2%)</text>
+</svg>

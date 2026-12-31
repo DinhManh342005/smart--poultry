@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" role="img" aria-label="Cơ chế điều khiển 3 chế độ và 9 cổng an toàn Backend">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .h1 { font-size: 17px; font-weight: 800; fill: #1E3A8A; }
+      .sub { font-size: 12px; font-weight: 500; fill: #475569; }
+      .ct { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .cs { font-size: 11.3px; font-weight: 500; fill: #334155; }
+      .bd { font-size: 11px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+    <filter id="sh" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#DC2626"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#16A34A"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="426" rx="20" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1.5"/>
+  <text x="600" y="34" text-anchor="middle" class="f h1">ĐIỀU KHIỂN 3 CHẾ ĐỘ, 9 CỔNG AN TOÀN &amp; KHÓA CHÉO NHIỆT (PHẦN TV2 — ĐẠT)</text>
+  <text x="600" y="53" text-anchor="middle" class="f sub">ControlService.java (AI_ASSISTED chờ người duyệt) &amp; AutomaticControlService.java (Rule Engine tự động 9 cổng)</text>
+
+  <!-- ==================== ROW 1: AI_ASSISTED HUMAN-IN-THE-LOOP ==================== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="72" width="1140" height="74" rx="12" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+  </g>
+  <rect x="46" y="88" width="210" height="42" rx="8" fill="#D97706"/>
+  <text x="151" y="106" text-anchor="middle" class="f bd">CHẾ ĐỘ AI_ASSISTED</text>
+  <text x="151" y="121" text-anchor="middle" class="f bd" font-weight="500">(AI tuyệt đối không tự bật quạt)</text>
+
+  <rect x="286" y="84" width="260" height="50" rx="8" fill="#FFFFFF" stroke="#FDE68A"/>
+  <text x="416" y="105" text-anchor="middle" class="f ct">1. AI trả khuyến nghị + bằng chứng</text>
+  <text x="416" y="123" text-anchor="middle" class="f cs">Lưu PENDING_APPROVAL (executed=false)</text>
+
+  <rect x="576" y="84" width="275" height="50" rx="8" fill="#FFFFFF" stroke="#FDE68A"/>
+  <text x="713" y="105" text-anchor="middle" class="f ct">2. Manager/Admin bấm Duyệt</text>
+  <text x="713" y="123" text-anchor="middle" class="f cs">Check hạn 30p + cảm biến tươi + safetyBounds</text>
+
+  <rect x="881" y="84" width="270" height="50" rx="8" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="1016" y="105" text-anchor="middle" class="f ct" fill="#166534">3. Phát lệnh AI_ASSISTED</text>
+  <text x="1016" y="123" text-anchor="middle" class="f cs" fill="#15803D">STAFF bị chặn cứng 403 FORBIDDEN</text>
+
+  <line x1="258" y1="109" x2="282" y2="109" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <line x1="548" y1="109" x2="572" y2="109" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <line x1="853" y1="109" x2="877" y2="109" stroke="#16A34A" stroke-width="2" marker-end="url(#ag)"/>
+
+  <!-- ==================== ROW 2: AUTOMATIC 9 SAFETY GATES ==================== -->
+  <g filter="url(#sh)">
+    <rect x="30" y="166" width="1140" height="238" rx="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+  </g>
+  <rect x="46" y="178" width="440" height="24" rx="12" fill="#2563EB"/>
+  <text x="266" y="194" text-anchor="middle" class="f bd">CHẾ ĐỘ AUTOMATIC — CHUỖI CỔNG AN TOÀN KHI NHẬN TELEMETRY MỚI</text>
+
+  <!-- Step boxes -->
+  <rect x="46" y="216" width="200" height="86" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/>
+  <text x="146" y="240" text-anchor="middle" class="f ct">Cổng 1–2: Mode &amp; Policy</text>
+  <text x="146" y="260" text-anchor="middle" class="f cs">Phải bật AUTOMATIC và có</text>
+  <text x="146" y="277" text-anchor="middle" class="f cs">ControlPolicy active hợp lệ</text>
+
+  <rect x="274" y="216" width="215" height="86" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/>
+  <text x="381" y="240" text-anchor="middle" class="f ct">Cổng 3: Chất lượng Sensor</text>
+  <text x="381" y="260" text-anchor="middle" class="f cs">100% mẫu phải GOOD và</text>
+  <text x="381" y="277" text-anchor="middle" class="f cs">tươi &lt;= 300s (không STALE)</text>
+
+  <rect x="517" y="216" width="215" height="86" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/>
+  <text x="624" y="240" text-anchor="middle" class="f ct">Cổng 4–6: Đa vùng &amp; Online</text>
+  <text x="624" y="260" text-anchor="middle" class="f cs">Gộp Zone A + B theo ngưỡng</text>
+  <text x="624" y="277" text-anchor="middle" class="f cs">chuồng · Thiết bị phải ONLINE</text>
+
+  <rect x="760" y="216" width="205" height="86" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/>
+  <text x="862" y="240" text-anchor="middle" class="f ct">Cổng 7–9: Chống dao động</text>
+  <text x="862" y="260" text-anchor="middle" class="f cs">Nhường Manual 180s · Nghỉ</text>
+  <text x="862" y="277" text-anchor="middle" class="f cs">Cooldown 60s · Trễ 1.0°C</text>
+
+  <rect x="993" y="216" width="160" height="86" rx="10" fill="#DCFCE7" stroke="#4ADE80" stroke-width="1.6"/>
+  <text x="1073" y="243" text-anchor="middle" class="f ct" fill="#166534">PHÁT LỆNH AUTO</text>
+  <text x="1073" y="263" text-anchor="middle" class="f cs" fill="#15803D">Kẹp biên tốc độ quạt</text>
+  <text x="1073" y="280" text-anchor="middle" class="f cs" fill="#15803D">+ Ghi Audit Logs</text>
+
+  <line x1="248" y1="259" x2="270" y2="259" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <line x1="491" y1="259" x2="513" y2="259" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <line x1="734" y1="259" x2="756" y2="259" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <line x1="967" y1="259" x2="989" y2="259" stroke="#16A34A" stroke-width="2.2" marker-end="url(#ag)"/>
+
+  <!-- Bottom Blocked & Thermal Interlock Callouts -->
+  <line x1="381" y1="304" x2="381" y2="332" stroke="#DC2626" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="190" y="336" width="382" height="52" rx="10" fill="#FEF2F2" stroke="#F87171" stroke-width="1.5"/>
+  <text x="381" y="357" text-anchor="middle" class="f ct" fill="#991B1B">Nếu có mẫu BAD / STALE → CHẶN LỆNH MÙ</text>
+  <text x="381" y="375" text-anchor="middle" class="f cs" fill="#B91C1C">Ghi BLOCKED (UNSAFE_SENSOR_QUALITY) + Bắn Alert CONTROL_FAILURE</text>
+
+  <line x1="862" y1="304" x2="862" y2="332" stroke="#DC2626" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="635" y="336" width="518" height="52" rx="10" fill="#FFEDD5" stroke="#FB923C" stroke-width="1.6"/>
+  <text x="894" y="357" text-anchor="middle" class="f ct" fill="#9A3412">KHÓA CHÉO NHIỆT 2 CHIỀU (auto-heater-overheat-interlock)</text>
+  <text x="894" y="375" text-anchor="middle" class="f cs" fill="#C2410C">Bất kỳ Zone nào vượt ngưỡng nóng → Vượt qua cả Manual Override ép TẮT ĐÈN SƯỞI ngay!</text>
+</svg>

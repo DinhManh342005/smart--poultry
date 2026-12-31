@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Giao thức IoT ESP32 HTTP Polling và Watchdog Safe-State 90s">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .h1 { font-size: 17px; font-weight: 800; fill: #14532D; }
+      .sub { font-size: 12px; font-weight: 500; fill: #475569; }
+      .ct { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .cs { font-size: 11.5px; font-weight: 500; fill: #334155; }
+      .bd { font-size: 11.5px; font-weight: 700; fill: #FFFFFF; }
+      .msg { font-size: 11.8px; font-weight: 700; }
+    </style>
+    <filter id="sh" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#16A34A"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#2563EB"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="436" rx="20" fill="#F8FAFC" stroke="#86EFAC" stroke-width="1.5"/>
+  <text x="600" y="34" text-anchor="middle" class="f h1">GIAO THỨC NHÚNG ESP32 HTTPS POLLING &amp; TỰ BẢO VỆ SAFE-STATE 90 GIÂY (PHẦN TV3 — THIỀU)</text>
+  <text x="600" y="53" text-anchor="middle" class="f sub">sketch.ino (1.182 dòng, vòng lặp millis() không dùng delay) · Xác thực hằng thời gian X-Device-Token · Khử trùng lệnh 8 khóa</text>
+
+  <!-- ==================== LEFT PANEL: SEQUENCE DIAGRAM NORMAL FLOW ==================== -->
+  <g filter="url(#sh)">
+    <rect x="28" y="72" width="720" height="342" rx="14" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.5"/>
+  </g>
+  <rect x="44" y="84" width="380" height="24" rx="12" fill="#16A34A"/>
+  <text x="234" y="100" text-anchor="middle" class="f bd">CHU KỲ TRUYỀN THÔNG BÌNH THƯỜNG (TLS KEEP-ALIVE)</text>
+
+  <!-- Lifelines -->
+  <rect x="60" y="122" width="170" height="40" rx="8" fill="#FFFFFF" stroke="#4ADE80" stroke-width="1.5"/>
+  <text x="145" y="140" text-anchor="middle" class="f ct">Cảm biến &amp; Chấp hành</text>
+  <text x="145" y="155" text-anchor="middle" class="f cs">2×DHT22 · 2×MQ-2 · LCD</text>
+
+  <rect x="305" y="122" width="170" height="40" rx="8" fill="#FFFFFF" stroke="#4ADE80" stroke-width="1.5"/>
+  <text x="390" y="140" text-anchor="middle" class="f ct">ESP32 Wokwi</text>
+  <text x="390" y="155" text-anchor="middle" class="f cs">tv3-wokwi/sketch.ino</text>
+
+  <rect x="550" y="122" width="170" height="40" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"/>
+  <text x="635" y="140" text-anchor="middle" class="f ct">Backend Core</text>
+  <text x="635" y="155" text-anchor="middle" class="f cs">Spring Boot (:8080)</text>
+
+  <line x1="145" y1="162" x2="145" y2="396" stroke="#86EFAC" stroke-width="2" stroke-dasharray="5,4"/>
+  <line x1="390" y1="162" x2="390" y2="396" stroke="#86EFAC" stroke-width="2" stroke-dasharray="5,4"/>
+  <line x1="635" y1="162" x2="635" y2="396" stroke="#93C5FD" stroke-width="2" stroke-dasharray="5,4"/>
+
+  <!-- Step 1 -->
+  <line x1="149" y1="192" x2="384" y2="192" stroke="#16A34A" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="267" y="185" text-anchor="middle" class="f msg" fill="#166534">1. Đọc nhiệt/ẩm + TB 8 mẫu ADC1 → AQI</text>
+
+  <!-- Step 2 -->
+  <line x1="394" y1="228" x2="629" y2="228" stroke="#16A34A" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="512" y="221" text-anchor="middle" class="f msg" fill="#166534">2. POST /iot/telemetry (xen kẽ Zone 7.5s)</text>
+
+  <!-- Step 3 -->
+  <line x1="394" y1="274" x2="629" y2="274" stroke="#2563EB" stroke-width="2" marker-end="url(#ab)"/>
+  <text x="512" y="267" text-anchor="middle" class="f msg" fill="#1D4ED8">3. GET /commands/pending (mỗi 5s: Quạt/Sưởi)</text>
+
+  <!-- Step 4 -->
+  <line x1="629" y1="308" x2="396" y2="308" stroke="#2563EB" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#ab)"/>
+  <text x="512" y="301" text-anchor="middle" class="f cs" fill="#1E40AF">Trả lệnh SET_SPEED / TURN_ON + idempotencyKey</text>
+
+  <!-- Step 5 -->
+  <line x1="384" y1="344" x2="151" y2="344" stroke="#16A34A" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="267" y="337" text-anchor="middle" class="f msg" fill="#166534">4. Check 8 khóa trùng → Băm PWM GPIO26/27</text>
+
+  <!-- Step 6 -->
+  <line x1="394" y1="382" x2="629" y2="382" stroke="#16A34A" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="512" y="375" text-anchor="middle" class="f msg" fill="#166534">5. POST /commands/{id}/ack (kèm actualState)</text>
+
+  <!-- ==================== RIGHT PANEL: HARDWARE SAFE-STATE MATRIX ==================== -->
+  <g filter="url(#sh)">
+    <rect x="772" y="72" width="400" height="342" rx="14" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.8"/>
+  </g>
+  <rect x="788" y="84" width="368" height="24" rx="12" fill="#DC2626"/>
+  <text x="972" y="100" text-anchor="middle" class="f bd">CƠ CHẾ TỰ BẢO VỆ CỤC BỘ SAFE-STATE (DEC-015)</text>
+
+  <rect x="788" y="122" width="368" height="92" rx="10" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.3"/>
+  <text x="804" y="144" class="f ct" fill="#991B1B">3 Điều kiện kích hoạt tự động trên ESP32:</text>
+  <text x="804" y="165" class="f cs">• Đọc lỗi/đứt cảm biến &gt;= 3 chu kỳ liên tiếp</text>
+  <text x="804" y="184" class="f cs">• Rớt kết nối Wi-Fi (WL_CONNECTED != true)</text>
+  <text x="804" y="203" class="f cs">• Mất liên lạc với Backend &gt;= 90 giây (Watchdog)</text>
+
+  <rect x="788" y="228" width="368" height="106" rx="10" fill="#FFF7ED" stroke="#FB923C" stroke-width="1.5"/>
+  <text x="804" y="251" class="f ct" fill="#9A3412">Hành động bảo vệ tức thời (enterSafeState):</text>
+  <text x="804" y="274" class="f ct" fill="#15803D">✓ QUẠT (GPIO26) = BẬT DUY TRÌ 50% PWM</text>
+  <text x="820" y="291" class="f cs">(Đảm bảo lưu thông khí tối thiểu, chống ngạt đàn gà)</text>
+  <text x="804" y="313" class="f ct" fill="#DC2626">✓ ĐÈN SƯỞI (GPIO27) = CƯỠNG BỨC TẮT (OFF)</text>
+  <text x="820" y="328" class="f cs">(Chống quá nhiệt mất kiểm soát &amp; cháy chuồng)</text>
+
+  <rect x="788" y="346" width="368" height="52" rx="10" fill="#1E293B"/>
+  <text x="972" y="368" text-anchor="middle" class="f bd" fill="#4ADE80" font-family="monospace">LCD 20x4: FAN: 50%  HTR:OFF</text>
+  <text x="972" y="387" text-anchor="middle" class="f bd" fill="#FBBF24" font-family="monospace">NET:ERR  SAFE:TRIG (Tự hồi phục khi có mạng)</text>
+</svg>
