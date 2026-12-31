@@ -188,7 +188,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: "Smart Poultry ${{ github.ref_name }}"
-          generate_release_notes: true
+          generate_release_notes: false
           body: |
             ## Smart Poultry — Bản phát hành ${{ github.ref_name }}
 
@@ -200,6 +200,12 @@ jobs:
             | **Windows (Portable)** | `Smart-Poultry-Desktop-Windows-Portable-${{ github.ref_name }}.exe` | Nháy đúp chạy thẳng ngay không cần cài đặt |
             | **Linux (Ubuntu/Debian)** | `Smart-Poultry-Desktop-Linux-${{ github.ref_name }}.deb` | Nháy đúp cài qua App Center và mở từ Menu ứng dụng |
             | **Android (8.0+)** | `Smart-Poultry-Android-${{ github.ref_name }}.apk` | Tải về điện thoại Android, cho phép cài nguồn ngoài và mở app |
+
+            ### Điểm nổi bật
+            - **Đồng bộ giao diện đa nền tảng (Web · Desktop · Android):** Thiết kế Spatial Glassmorphism hỗ trợ Light/Dark mượt, độ tương phản chuẩn WCAG AA.
+            - **Desktop Electron:** Khung cửa sổ Acrylic không viền, thu gọn xuống System Tray và bắn thông báo hệ điều hành khi có cảnh báo `CRITICAL`.
+            - **Giám sát IoT & Điều khiển 3 chế độ:** Biểu đồ môi trường 3 chỉ số (Nhiệt độ, Độ ẩm, Khí NH₃), công tắc điều khiển Quạt/Đèn sưởi (`MANUAL` / `AI_ASSISTED` / `AUTOMATIC`) và cơ chế Safe-State.
+            - **AI tích hợp:** Nhận diện đếm gà & tụ đàn (`YOLO11s + DBSCAN`), dự báo vi khí hậu 10 phút (`Chronos-Bolt-Tiny`) và đánh giá rủi ro theo ngưỡng động từng chuồng.
 
             ### Kết nối tới máy chủ Backend (3 bước)
             1. Khởi động Backend Docker (`docker compose -f infra/compose.yaml up -d`).
